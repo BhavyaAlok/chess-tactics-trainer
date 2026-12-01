@@ -1,0 +1,347 @@
+# Chess Tactics Player
+
+A local, fully offline three-part chess tactics trainer built from Lichess puzzle
+data. It runs entirely on your machine: a FastAPI server, a SQLite progress file,
+and static JSON puzzle packs. No accounts, no telemetry, and no network calls at
+runtime.
+
+```
+python -m venv .venv
+.venv\Scripts\activate            # Windows (bash: source .venv/bin/activate)
+pip install -r requirements.txt
+python run.py                     # http://127.0.0.1:8000
+```
+
+Pick a set from the home page. Progress is saved immediately; you can stop at any
+puzzle and resume later. An optional **Admin** page lets you browse every puzzle,
+swap in similar-rated replacements, flag positions as pending, and open the
+current position on Lichess or Chess.com.
+
+## The three parts
+
+| Part | Puzzles | Range | Order |
+| --- | ---: | --- | --- |
+| Part 1 | 1,000 | 1200–2446 | 13 category ladders (row-wise), plus an interleaved “All Part 1” curriculum |
+| Part 2 *(hidden in UI)* | 1,101 | 1500–2400 | Mixed, strictly ascending rating, motifs hidden |
+| Part 3 *(hidden in UI)* | 1,101 | 1700–2700 | Seeded shuffle, ratings and motifs hidden until solved |
+
+All 3,202 puzzles across Parts 1–3 (plus 215 puzzles in Phase 0) are unique by
+Lichess puzzle ID **and** by normalised start position; no position appears twice.
+(Parts 2 and 3 remain in the packs and backend routes, hidden from the main UI
+while focusing on Phase 0 and Part 1.)
+
+### Phase 0 — Learn & Readiness Check *(unrated)*
+
+Phase 0 sits ahead of Part 1 as an **unrated** basic primer. Its theory notes
+and diagrams are intentionally brief and non-exhaustive—designed only to
+familiarize players with the core motifs before practicing the main 1,000-puzzle
+Part 1 curriculum.
+
+| Stage | Count | Range | Details |
+| --- | ---: | --- | --- |
+| 13 Motif Chapters (`/phase0/<track>`) | 65 examples | ~800–1900 | Scrollable basic theory, annotated step-through diagrams (`data/phase0/chapters/<track>/lesson.json`), and 5 playable examples per chapter |
+| Tagged Check (`/play?pack=p0_tagged`) | 50 | 1000–1400 | 3–4 puzzles per chapter, ascending rating, motif tags shown |
+| Untagged Test (`/play?pack=p0_mixed`) | 100 | 1000–1600 | Shuffled across all 13 chapters; motifs and ratings hidden until solved |
+
+- **Authoring & Admin review (`/admin/phase0`):** Each chapter lives in its own
+  `data/phase0/chapters/<track>/` folder (`lesson.json`, optional `notes.md`,
+  and pasted screenshots). Use `/admin/phase0` to review diagrams side-by-side,
+  edit FEN/moves/arrows (UCI or SAN validated via `python-chess`), and mark
+  concepts `Approved`.
+- **Rebuilding Phase 0 puzzle packs:** `python -m scripts.build_phase0` samples
+  from `data/candidates.db` while excluding all Parts 1–3 puzzles.
+
+### Part 1 tracks
+
+| Track | Count | Rating |
+| --- | ---: | --- |
+| Mate in 1 | 50 | 1200–2175 |
+| Mate in 2 | 150 | 1200–2298 |
+| Double attack / fork | 150 | 1200–2299 |
+| Pin / Skewer / X-ray | 100 | 1200–2300 |
+| Discovered attack / check | 50 | 1200–2299 |
+| Deflection / Attraction / Removal of defence | 150 | 1200–2300 |
+| Trapped piece | 25 | 1202–2295 |
+| Zwischenzug | 25 | 1204–2300 |
+| Clearance / Interference | 50 | 1501–2446 |
+| Sacrifices (Fun) | 50 | 1200–2300 |
+| Attacking the king | 100 | 1200–2300 |
+| Defensive | 50 | 1200–2300 |
+| Zugzwang / Quiet moves | 50 | 1200–2298 |
+
+Every track is filled at the strict quality bar (popularity ≥ 70, plays ≥ 50,
+rating deviation ≤ 100), so no count is padded with low-quality puzzles.
+Ratings climb with a sharper back-weighted curve (`~20%` in 1200–1600, `~20%` in
+1600–1900, `~30%` in 1900–2100, and `~30%` in 2100–2300 where supply allows;
+**Clearance / Interference** targets `1500–2450` for extra challenge).
+
+Two mapping notes:
+
+- **Deflection / Attraction / Removal of defence** balances all three motifs
+  (`50 / 50 / 50`) purely by rating distribution without extra sub-theme bias,
+  and the trainer badge displays each puzzle's specific motif once.
+- **Defensive** uses `defensiveMove` and `equality` puzzles that hold or save
+  the position; draw endings are detected from the played line.
+
+### Category priority analysis
+
+Every puzzle is counted **once** by priority order (`#1`–`#13` above, with
+**Attacking the king** merged into one category). When a puzzle carries multiple
+tags (for example `mateIn1` + `attraction`), it increments the higher-priority
+category (`Mate in 1`), keeping the total exact (`1,000` in Part 1, `3,202` across
+all packs, `100,000` in the sample). The same breakdown is also available as an
+HTML page at `/analysis` (linked from **Part 1** and **Stats**).
+
+| Priority | Category | Part 1 Quota | Part 1 (Priority) | All Packs (3,202) | 100k Sample | 400k Pool (384,725) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Mate in 1 | 50 | 52 | 119 | 14,771 | 39,229 |
+| 2 | Mate in 2 | 150 | 158 | 247 | 13,123 | 44,966 |
+| 3 | Double attack / fork | 150 | 158 | 391 | 12,202 | 49,863 |
+| 4 | Pin / Skewer / X-ray | 100 | 102 | 264 | 7,143 | 30,031 |
+| 5 | Discovered attack / check | 50 | 56 | 181 | 4,345 | 18,304 |
+| 6 | Deflection / Attraction / Removal of defence | 150 | 160 | 304 | 4,516 | 19,490 |
+| 7 | Trapped piece | 25 | 26 | 52 | 1,007 | 4,375 |
+| 8 | Zwischenzug | 25 | 26 | 47 | 861 | 3,980 |
+| 9 | Clearance / Interference | 50 | 42 | 84 | 911 | 3,779 |
+| 10 | Sacrifices (Fun) | 50 | 70 | 136 | 2,204 | 9,345 |
+| 11 | Attacking the king *(merged)* | 100 | 50 | 163 | 3,145 | 12,508 |
+| 12 | Defensive | 50 | 53 | 255 | 4,939 | 20,959 |
+| 13 | Zugzwang / Quiet moves | 50 | 47 | 160 | 3,075 | 12,197 |
+| — | Other / uncategorised | 0 | 0 | 799 | 27,758 | 115,699 |
+| | **Total** | **1,000** | **1,000** | **3,202** | **100,000** | **384,725** |
+
+## How solving works
+
+- Moves are validated on the server with `python-chess` (~0.3 ms per check);
+  your move lands immediately on the board while the opponent reply animates
+  after a brief beat. The stored Lichess line is checked move by move, and any
+  legal checkmate also counts as a solve.
+- Use `http://127.0.0.1:8000` (rather than `localhost`) on Windows to avoid IPv6
+  `::1` lookup delays on fresh connections.
+- Wrong legal moves can be retried. A wrong move never ends the puzzle.
+- **Turn & move review:** a large banner above the board with a white square /
+  black triangle shows whose move it is; step arrows (`⏮ ◀ ▶ ⏭` or `←`/`→`)
+  inspect earlier moves mid-puzzle (resuming on the latest ply) or after solving;
+  **Browse set** (beside the heading), **← Prev**, and `#` jump let you open
+  any specific puzzle in a chapter directly.
+- **Board annotations:** right-click drag draws arrows (`Alt` blue, `Shift` red,
+  `Shift+Alt` orange); right-click a square marks/unmarks a circle; **Clear arrows**
+  (or `C` / `Esc`) clears annotations.
+- **Interface themes:** modular CSS (`app/static/css/base.css` + `themes/*.css`)
+  supports **Dark**, **Light**, **Windows XP**, and **Classic 90s** from **Settings**
+  (applied immediately without refresh).
+- **Hint** draws the next move as an arrow; **Solution** plays the rest of the
+  line. Using a hint, making a wrong move, or revealing the solution marks the
+  puzzle as missed (not solved), queues it for review, and lowers your rating on
+  the first attempt.
+- **Admin notes:** optional before-solve cues and after-solve takeaways set in Admin
+  appear on the training screen.
+- The timer records time on the current puzzle and the session. The first
+  *completion* is scored — a replay never changes the rating.
+
+### Progress model
+
+- Per-puzzle state: attempts, solved, revealed, wrong moves, hints, best/total
+  time, first solved date, last seen date, and a Leitner box.
+- Solved cleanly (no wrong moves or hints): box + 1, due in 1, 3, 7, 14, 30, or
+  60 days (boxes 1–6).
+- Missed (wrong move or hint) or revealed: marked as a mistake (not solved),
+  box 1, and due immediately until solved cleanly.
+- Rating: an Elo estimate starting at 1500 (`K = 2` for tagged Part 1 puzzles,
+  `K = 24` for Parts 2–3), updated only on the first ever completion of a puzzle
+  (a clean solve scores 1; a wrong move, hint, or reveal scores 0).
+
+Review modes are available from **Review**:
+
+- `mode=mistakes` — every puzzle with an unresolved wrong attempt or reveal.
+- `mode=due` — everything the Leitner schedule says is due, including solved
+  puzzles coming back for reinforcement.
+- `mode=solved` — every solved puzzle, so non-admin users can browse and replay
+  any solved position.
+
+Deck filters: `all`, `new`, `unsolved`, `wrong`, `revealed`, `solved`, and
+`due` (the dropdown on the play page switches between them).
+
+## Admin mode
+
+Open **Admin** in the sidebar (or `/admin`). This is a local curation tool, not a
+separate mode with its own progress: your training history is unchanged.
+
+- **Browse** all 3,202 puzzles with pack, track, rating, text, and status filters
+  (`pending`, `swapped`, `solved`, `unsolved`, `mistakes`).
+- **Viewer** replays the full line with board controls, the move list, source
+  game, FEN, and external analysis links.
+- **Swap** finds replacement candidates around the same rating, optionally
+  filtered by themes and a minimum solver-move count (useful when a line ends
+  too quickly). The replacement inherits the original slot, track, ladder or
+  deck position, so the curriculum order does not change.
+- **Pending** marks a puzzle to revisit later. The pending list is one filter
+  click away.
+- **Custom FEN** replaces a slot with any legal position plus a solution line.
+  The line alternates solver and opponent moves and must end on a solver move.
+- **Notes** lets you write before-solve cues and after-solve takeaways that appear on the normal training screen.
+- **Restore** puts the original puzzle back at any time.
+
+Edits are stored in `data/admin.json`, not in the committed pack JSON. The packs
+stay canonical and reproducible, and every swap can be reverted. The Admin home
+page shows a recent audit trail.
+
+The replacement pool is a separate 400k-row sample of the Lichess database. It is
+never merged into the packs; it only supplies candidates when you ask for a swap.
+Build it once:
+
+```bash
+python -m scripts.build_candidates --rows 400000
+```
+
+This writes `data/candidates.db` (~174 MB, 384,725 puzzles after validation) and
+`data/candidates.meta.json`. Admin Mode works without it for browsing, pending
+flags, and custom FENs; only the suggestion list needs the pool.
+
+### Analysis links
+
+The trainer and viewer have an **Analyze** menu with:
+
+- Lichess board at the current position,
+- Lichess board including the moves already played,
+- Chess.com board,
+- Copy FEN.
+
+The app makes no network request. A link opens in a new tab only when you click
+it, and only moves already on the board are included — never the hidden
+continuation.
+
+## Data build
+
+The committed packs in `data/packs/` are enough to run the app. Rebuilding is
+only needed if you want a different sample.
+
+The source is the public Lichess puzzle database, licensed **CC0**:
+
+- Upstream: <https://database.lichess.org/#puzzles>
+- Mirror used by the build: <https://huggingface.co/datasets/Lichess/chess-puzzles>
+  (Parquet shards, monthly release of 2026-10-07; the primary host was
+  throttled to ~30 KB/s during the build)
+
+The build takes **one strict uniform random sample of 100,000 puzzles**, seed
+`20261130`, with reservoir sampling over the full 6,157,341-row data set. The
+sample is audited before selection: 89,607 puzzles were valid, 89,579 remained
+after cross-source ID/FEN de-duplication.
+
+```bash
+# one-time: download the three mirror shards into data/raw/hf/
+python -m scripts.download_hf
+
+# one-time: draw and record the fixed 100k sample
+python -m scripts.sample_hf
+
+# inspect what the sample can support before choosing puzzles
+python -m scripts.audit
+
+# rebuild all three packs + manifest (or pass --part1-only to preserve Parts 2 & 3)
+python -m scripts.build_packs
+
+# structural check of the finished packs
+python -m scripts.validate_packs
+```
+
+The Admin replacement pool is a second, larger uniform sample (470,588 raw rows,
+target 400,000). It excludes the committed packs by ID and normalised FEN, then
+applies the same legality and relaxed-quality checks:
+
+```bash
+python -m scripts.build_candidates --rows 400000
+```
+
+The result is `data/candidates.db`: 384,725 puzzles, ratings 800–2800, 73 themes,
+seed `20261141`. The build is deterministic for a given seed and source shards.
+
+The sample is reproducible and its SHA-256 is recorded in the manifest:
+
+```
+2b86b55441adbd6a104207734fc648004fd340cec8eeaa2dacd8ca3c6aeb3f35
+```
+
+Selection is deterministic (`BUILD_SEED = 20261130`). Allocation order is
+Part 1, then Part 3 top-down (to protect the 2400+ band), then Part 2. If a
+quota cannot be met at the requested ratings, the rating band is relaxed while
+the count is preserved — but for this sample every Part 1 track filled at the
+strict bar.
+
+### Parser detail
+
+Lichess `Moves` is a full line whose first entry is the opponent’s setup move.
+The solver moves are therefore `moves[1::2]`, not the whole list. The build
+replays the entire line to validate legality and stores both the full line and
+the solver-only moves.
+
+## Tests
+
+```bash
+.venv\Scripts\python -m pytest -q
+```
+
+The suite covers pack counts, uniqueness, ladder ordering, Part 3 shuffling,
+legal replay of all 3,202 lines, mate detection, castling, en passant,
+under-promotion, hints/solutions, metadata hiding for Parts 2–3, the solve /
+reveal / rating flow, deck filters, export/reset/import, Admin swaps and restore,
+pending flags, custom FEN validation, and analysis links. Admin tests use an
+in-memory replacement candidate, so they do not require the 174 MB pool.
+
+## Project layout
+
+```
+app/                 FastAPI app, templates, static assets
+  admin.py           Admin puzzle browser, swaps, pending, custom FENs, notes
+  admin_phase0.py    Admin Phase 0 theory & diagram review/editor routes
+  admin_state.py     persistent swaps, pending flags, custom FENs, audit
+  candidates.py      read-only queries against the replacement pool
+  data.py            pack loading, Phase 0 chapter loading, deck ordering
+  db.py              SQLite progress, rating, Leitner boxes, Phase 0 learn
+  game.py            server-side move/hint/solution validation
+  main.py            core pages, trainer API, router wiring
+  phase0.py          Phase 0 hub, lesson pages, unrated example API
+  templating.py      shared Jinja2 templates & asset versioning
+  static/js/
+    board_utils.js   shared cm-chessboard creation, arrows/markers, stepping
+    play.js          trainer board controller
+    phase0_lesson.js Phase 0 scrollable diagram + example boards
+    admin.js         Admin puzzle viewer & swap controls
+    admin_phase0.js  Admin Phase 0 diagram editor
+tactics/             dataset pipeline & chess helpers
+  analysis.py        category priority analysis
+  build.py           Part 1–3 assembly and curriculum merge
+  candidate_build.py Admin replacement-pool writer
+  chess_utils.py     shared UCI/SAN parser and tactical arrow generator
+  config.py          paths, tracks, curve, and bounds
+  lichess.py         CSV/Parquet row parser, tactic helpers
+  models.py          puzzle and selection dataclasses
+  packs.py           pack JSON/manifest writers
+  phase0.py          Phase 0 65/50/100 sampler from candidates.db
+  sampling.py        quota selection with fallbacks
+scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, validate_packs, build_candidates
+data/packs/          committed puzzle packs (Parts 1–3 + Phase 0) + manifest
+data/phase0/chapters/ per-chapter Phase 0 theory (`lesson.json`), `notes.md`, screenshots
+data/progress.db     created on first run (gitignored)
+data/candidates.db   optional Admin replacement pool (gitignored)
+data/admin.json      local Admin swaps/pending/custom FENs (gitignored)
+tests/               pipeline, game, Phase 0, and API tests
+```
+
+Vendored front-end dependencies (no build step, no CDN):
+
+- [cm-chessboard](https://github.com/shaack/cm-chessboard) 8.15.8 — MIT
+- [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 — BSD-2-Clause
+
+## Notes
+
+- Everything is served from `127.0.0.1`; the app makes no external requests.
+  Analysis links only leave the machine when you click them. You can verify by
+  disconnecting the network after launch and using the trainer normally.
+- The progress database lives at `data/progress.db`. Export/import JSON is on
+  the Settings page; erasing progress requires typing `RESET`.
+- Python 3.11+ is supported. On Python 3.14 the standard-library
+  `compression.zstd` module is used; older versions need the `zstandard`
+  package from `requirements.txt` for the build scripts.
+- `requirements.txt` includes `pyarrow` for the offline build only; the runtime
+  needs just FastAPI, Uvicorn, Jinja2, and python-chess.

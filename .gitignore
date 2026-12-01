@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/raw/
+data/work/
+data/progress.db
+data/progress.db-*
+data/candidates.db
+data/candidates.db-*
+data/candidates.meta.json
+data/admin.json
+*.log
