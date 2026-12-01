@@ -1,0 +1,58 @@
+:root[data-ui-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f6f9;
+  --bg-2: #eef2f6;
+  --bg-glow-1: rgba(31, 111, 235, 0.07);
+  --bg-glow-2: rgba(26, 127, 55, 0.06);
+  --sidebar-bg: rgba(255, 255, 255, 0.92);
+  --panel: #ffffff;
+  --panel-2: #f1f4f8;
+  --bar-bg: #e6ebf1;
+  --board-bg: #dfe5ec;
+  --line: #d0d7de;
+  --line-soft: #e4e9ef;
+  --hover-border: #8c959f;
+  --text: #1f2328;
+  --muted: #57606a;
+  --muted-2: #6e7781;
+  --accent: #1a7f37;
+  --accent-2: #2da44e;
+  --accent-ink: #ffffff;
+  --blue: #0969da;
+  --blue-2: #1f6feb;
+  --blue-ink: #0550ae;
+  --purple: #8250df;
+  --purple-2: #6639ba;
+  --yellow: #9a6700;
+  --red: #cf222e;
+  --orange: #bc4c00;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 10px 28px rgba(31, 35, 40, 0.08);
+  --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --sans: "Segoe UI", system-ui, -apple-system, "Inter", sans-serif;
+  --feedback-info-bg: rgba(9, 105, 218, 0.08);
+  --feedback-info-border: rgba(9, 105, 218, 0.25);
+  --feedback-info-text: #0550ae;
+  --feedback-ok-bg: rgba(26, 127, 55, 0.09);
+  --feedback-ok-border: rgba(26, 127, 55, 0.28);
+  --feedback-ok-text: #116329;
+  --feedback-bad-bg: rgba(207, 34, 46, 0.08);
+  --feedback-bad-border: rgba(207, 34, 46, 0.28);
+  --feedback-bad-text: #a40e26;
+  --feedback-warn-bg: rgba(154, 103, 0, 0.09);
+  --feedback-warn-border: rgba(154, 103, 0, 0.30);
+  --feedback-warn-text: #7d4e00;
+}
+
+:root[data-ui-theme="light"] .btn.blue {
+  background: rgba(9, 105, 218, 0.10);
+  border-color: rgba(9, 105, 218, 0.35);
+  color: #0550ae;
+}
+:root[data-ui-theme="light"] .badge.green { background: rgba(26, 127, 55, 0.10); }
+:root[data-ui-theme="light"] .badge.blue { background: rgba(9, 105, 218, 0.10); }
+:root[data-ui-theme="light"] .badge.purple { background: rgba(130, 80, 223, 0.10); }
+:root[data-ui-theme="light"] .badge.yellow { background: rgba(154, 103, 0, 0.10); }
+:root[data-ui-theme="light"] .badge.red { background: rgba(207, 34, 46, 0.10); }
+:root[data-ui-theme="light"] .table tr:hover td { background: rgba(31, 35, 40, 0.03); }

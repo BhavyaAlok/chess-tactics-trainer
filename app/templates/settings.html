@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Local configuration</p>
+    <h1>Settings</h1>
+    <p class="muted small">Board preferences live in this browser. Progress lives in SQLite.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="panel-box">
+    <h2>Interface &amp; Board</h2>
+    <div class="field">
+      <label for="ui-theme">Interface theme</label>
+      <select id="ui-theme">
+        <option value="dark">Dark (Default)</option>
+        <option value="light">Light mode</option>
+        <option value="xp">Windows XP (Clean Luna)</option>
+        <option value="retro90s">Classic 90s (High-Graphics)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="theme">Board theme</label>
+      <select id="theme">
+        <option value="green">Green</option>
+        <option value="blue">Blue</option>
+        <option value="chess-club">Chess club</option>
+        <option value="default">Default</option>
+        <option value="default-contrast">Default contrast</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="pieces">Piece set</label>
+      <select id="pieces">
+        <option value="pieces/standard.svg">Standard</option>
+        <option value="pieces/staunty.svg">Staunty</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="animation">Animation</label>
+      <select id="animation">
+        <option value="300">Smooth (300 ms)</option>
+        <option value="150">Quick (150 ms)</option>
+        <option value="0">Off</option>
+      </select>
+    </div>
+    <label class="switch" style="margin-bottom: 10px"><input type="checkbox" id="coords"> Show coordinates</label>
+    <label class="switch" style="margin-bottom: 10px"><input type="checkbox" id="sound"> Move sounds</label>
+    <label class="switch"><input type="checkbox" id="autonext"> Auto-advance after a solve</label>
+  </section>
+
+  <section class="panel-box">
+    <h2>Progress data</h2>
+    <p class="small muted" style="line-height:1.7; margin-bottom: 16px">
+      The database stores every puzzle state, attempt, session, and rating change.
+      Export before clearing the browser or moving to another machine.
+    </p>
+    <div class="btn-row" style="margin-bottom: 16px">
+      <a class="btn primary" href="/api/export">Download JSON</a>
+      <label class="btn" style="cursor:pointer">
+        Import JSON
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </label>
+    </div>
+    <div class="divider"></div>
+    <h2 style="margin-top: 16px">Danger zone</h2>
+    <p class="small muted" style="margin-bottom: 10px">Type <span class="mono">RESET</span> to erase all progress.</p>
+    <div class="btn-row">
+      <input type="text" id="reset-word" placeholder="RESET" style="max-width: 130px; background:var(--bg-2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; color:var(--text)">
+      <button class="btn danger" id="reset-btn" type="button">Erase progress</button>
+    </div>
+  </section>
+</div>
+
+<section class="panel-box" style="margin-top: 18px">
+  <h2>Dataset &amp; packs</h2>
+  <div class="grid-2">
+    <div class="small muted" style="line-height:1.9">
+      <div>Source: <b style="color:var(--text)">{{ manifest.source or 'Lichess/chess-puzzles' }}</b></div>
+      <div>License: <b style="color:var(--text)">{{ manifest.source_license or 'CC0' }}</b></div>
+      <div>Sample: <b style="color:var(--text)">{{ manifest.report.sample_puzzles if manifest.report else '—' }}</b> valid puzzles from a uniform 100,000-row draw</div>
+      <div>Seed: <b class="mono" style="color:var(--text)">{{ manifest.seed }}</b></div>
+      <div>Generated: <b class="mono" style="color:var(--text)">{{ manifest.generated_at[:19] | replace('T', ' ') if manifest.generated_at else '—' }}</b></div>
+    </div>
+    <div class="small muted" style="line-height:1.9">
+      <div>Part 1: <b style="color:var(--text)">{{ pack_totals.p1 }}</b> puzzles · {{ manifest.report.part1.min_rating if manifest.report else '—' }}–{{ manifest.report.part1.max_rating if manifest.report else '—' }}</div>
+      <div>Part 2: <b style="color:var(--text)">{{ pack_totals.p2 }}</b> puzzles · {{ manifest.report.part2.min_rating if manifest.report else '—' }}–{{ manifest.report.part2.max_rating if manifest.report else '—' }}</div>
+      <div>Part 3: <b style="color:var(--text)">{{ pack_totals.p3 }}</b> puzzles · {{ manifest.report.part3.min_rating if manifest.report else '—' }}–{{ manifest.report.part3.max_rating if manifest.report else '—' }}</div>
+      <div>Sample SHA-256: <span class="mono" style="font-size:10px; color:var(--muted)">{{ (manifest.sample_sha256 or '—')[:16] }}…</span></div>
+      <div>Runtime: local only · no network calls</div>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+import { readSettings, writeSettings } from "/static/js/settings.js?v={{ asset_v }}";
+
+const fields = {
+  uiTheme: document.getElementById("ui-theme"),
+  theme: document.getElementById("theme"),
+  pieces: document.getElementById("pieces"),
+  animation: document.getElementById("animation"),
+  coords: document.getElementById("coords"),
+  sound: document.getElementById("sound"),
+  autonext: document.getElementById("autonext"),
+};
+
+function load() {
+  const s = readSettings();
+  fields.uiTheme.value = s.uiTheme;
+  fields.theme.value = s.theme;
+  fields.pieces.value = s.pieces;
+  fields.animation.value = String(s.animation);
+  fields.coords.checked = s.coords;
+  fields.sound.checked = s.sound;
+  fields.autonext.checked = s.autonext;
+}
+function save() {
+  document.documentElement.dataset.uiTheme = fields.uiTheme.value;
+  writeSettings({
+    uiTheme: fields.uiTheme.value,
+    theme: fields.theme.value,
+    pieces: fields.pieces.value,
+    animation: Number(fields.animation.value),
+    coords: fields.coords.checked,
+    sound: fields.sound.checked,
+    autonext: fields.autonext.checked,
+  });
+  window.toast("Settings saved");
+}
+load();
+Object.values(fields).forEach(el => el.addEventListener("change", save));
+
+document.getElementById("import-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const payload = JSON.parse(await file.text());
+    const res = await fetch("/api/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error((await res.json()).detail || "import failed");
+    window.toast("Progress imported");
+    setTimeout(() => location.reload(), 700);
+  } catch (err) {
+    window.toast(err.message || "Import failed", true);
+  } finally {
+    e.target.value = "";
+  }
+});
+
+document.getElementById("reset-btn").addEventListener("click", async () => {
+  const word = document.getElementById("reset-word").value.trim();
+  if (word !== "RESET") {
+    window.toast("Type RESET to confirm", true);
+    return;
+  }
+  if (!confirm("Erase every attempt, session, and rating change?")) return;
+  try {
+    const res = await fetch("/api/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: "RESET" }),
+    });
+    if (!res.ok) throw new Error("reset failed");
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("ctp.resume:")) localStorage.removeItem(k);
+    }
+    window.toast("Progress erased");
+    setTimeout(() => location.reload(), 700);
+  } catch (err) {
+    window.toast(err.message || "Reset failed", true);
+  }
+});
+</script>
+{% endblock %}

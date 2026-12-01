@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Fully offline · {{ pack_totals.p1 }} curated puzzles</p>
+    <h1>Calculate. Commit.<br>Learn from the miss.</h1>
+    <p class="lede">
+      A categorised tactical curriculum built from Lichess puzzle data — saved locally, with spaced review.
+    </p>
+    <div class="btn-row" style="margin-top: 22px">
+      <a class="btn primary" href="/phase0">Start Phase 0 · Learn</a>
+      <a class="btn" href="/part1">Browse Part 1 tracks</a>
+      {% if d.due %}<a class="btn blue" href="/play?mode=due">Review {{ d.due }} due</a>{% endif %}
+    </div>
+  </div>
+  <div class="rating-card">
+    <div class="label">Estimated puzzle rating</div>
+    <div class="value">{{ d.rating }}</div>
+    <div class="row"><span>Solved</span><b>{{ d.per_pack.get('p1', {}).get('solved', 0) }} / {{ pack_totals.p1 }}</b></div>
+    <div class="row"><span>First-try rate</span><b>{% if d.first_try_rate is not none %}{{ (d.first_try_rate * 100) | round(1) }}%{% else %}—{% endif %}</b></div>
+    <div class="row"><span>Due for review</span><b>{{ d.due }}</b></div>
+  </div>
+</section>
+
+<div class="stat-strip">
+  <div class="stat"><div class="n green">{{ d.solved }}</div><div class="l">Solved</div></div>
+  <div class="stat"><div class="n blue">{{ d.attempts }}</div><div class="l">Attempts logged</div></div>
+  <div class="stat"><div class="n yellow">{% if d.accuracy is not none %}{{ (d.accuracy * 100) | round(1) }}%{% else %}—{% endif %}</div><div class="l">Accuracy</div></div>
+  <div class="stat"><div class="n red">{{ d.mistakes }}</div><div class="l">Mistakes to fix</div></div>
+  <div class="stat"><div class="n purple">{{ d.mastered }}</div><div class="l">Mastered (box 4+)</div></div>
+</div>
+
+<section class="card-grid">
+  {% for card in cards %}
+  {% set prog = card.progress %}
+  {% set solved = prog.get('solved', 0) %}
+  {% set total = prog.get('total', card.meta.count) %}
+  {% set pct = (solved / total * 100) if total else 0 %}
+  <a class="card" href="{{ card.href }}">
+    <div class="top">
+      <h3>{{ card.title }}</h3>
+      <span class="count">{{ total }} puzzles</span>
+    </div>
+    <div class="small muted" style="margin-top:-8px">{{ card.subtitle }}</div>
+    <p class="blurb">{{ card.blurb }}</p>
+    <div>
+      <div class="progress-row"><span>{{ solved }} solved</span><span>{{ pct | round(0) | int }}%</span></div>
+      <div class="bar {% if card.key == 'p2' %}blue{% elif card.key == 'p3' %}purple{% endif %}"><span style="width: {{ pct }}%"></span></div>
+    </div>
+    <div class="foot">
+      <span class="small muted">
+        {% if card.key == 'p0' %}{{ track_count }} lessons · 50 check · 100 test
+        {% elif card.key == 'p1' %}{{ track_count }} tracks · {{ card.meta.actual_lo }}–{{ card.meta.actual_hi }}
+        {% elif card.key == 'p2' %}Ladder · 1500–2400
+        {% else %}Test · 1700–2700 · shuffled{% endif %}
+      </span>
+      <span class="btn sm {% if card.key == 'p1' %}primary{% else %}blue{% endif %}">
+        {% if solved %}Continue{% else %}Open{% endif %}
+      </span>
+    </div>
+  </a>
+  {% endfor %}
+</section>
+
+<section class="panel-box" style="margin-top: 18px">
+  <div class="grid-2">
+    <div>
+      <h2>How it works</h2>
+      <p class="small muted" style="line-height:1.65">
+        Every puzzle is checked move by move on the server with <span class="mono">python-chess</span>.
+        Wrong moves can be retried on the board, but any wrong move, hint, or revealed solution
+        marks the puzzle as missed (queued for review) and lowers your rating on your first attempt.
+        Replays never change your rating.
+      </p>
+    </div>
+    <div>
+      <h2>Review loop</h2>
+      <p class="small muted" style="line-height:1.65">
+        Solved puzzles move up a Leitner box (1, 3, 7, 14, 30, 60 days). Missed or revealed
+        puzzles come back immediately. Use <a href="/review" style="color:var(--accent)">Review</a>
+        to drill mistakes or everything that is due.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}

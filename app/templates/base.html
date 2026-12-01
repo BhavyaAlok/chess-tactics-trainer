@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}Train{% endblock %} · Tactics</title>
+  <script>
+    (function () {
+      try {
+        var raw = JSON.parse(localStorage.getItem("ctp.settings") || "{}");
+        var allowed = ["dark", "light", "xp", "retro90s"];
+        var t = allowed.indexOf(raw.uiTheme) >= 0 ? raw.uiTheme : "dark";
+        document.documentElement.dataset.uiTheme = t;
+      } catch (e) {
+        document.documentElement.dataset.uiTheme = "dark";
+      }
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/themes/dark.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/themes/light.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/themes/xp.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/themes/retro90s.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/base.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/vendor/cm-chessboard/assets/chessboard.css">
+  <link rel="stylesheet" href="/static/vendor/cm-chessboard/assets/extensions/arrows/arrows.css">
+  <link rel="stylesheet" href="/static/vendor/cm-chessboard/assets/extensions/markers/markers.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="mark">♞</span><span>Tactics</span></a>
+      <nav class="nav">
+        <a href="/" class="{% if active == 'home' %}active{% endif %}"><span class="ico">⌂</span><span class="txt">Home</span></a>
+        <a href="/phase0" class="{% if active == 'phase0' %}active{% endif %}"><span class="ico">◎</span><span class="txt">Phase 0</span></a>
+        <a href="/part1" class="{% if active == 'part1' %}active{% endif %}"><span class="ico">▦</span><span class="txt">Part 1</span></a>
+        <div class="sep"></div>
+        <a href="/review" class="{% if active == 'review' %}active{% endif %}"><span class="ico">↺</span><span class="txt">Review</span></a>
+        <a href="/stats" class="{% if active == 'stats' %}active{% endif %}"><span class="ico">▤</span><span class="txt">Stats</span></a>
+        <a href="/settings" class="{% if active == 'settings' %}active{% endif %}"><span class="ico">⚙</span><span class="txt">Settings</span></a>
+        <div class="sep"></div>
+        <a href="/admin" class="{% if active == 'admin' %}active{% endif %}"><span class="ico">✎</span><span class="txt">Admin</span></a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="rating-chip">
+          <div class="label">Your rating</div>
+          <div class="value">{{ rating }}</div>
+          <div class="sub">Puzzle Elo estimate</div>
+        </div>
+        <div class="sidebar-note">Offline · Lichess CC0 data</div>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="wrap">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script>
+    window.CTP = { rating: {{ rating | tojson }} };
+    window.toast = function (message, bad) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = message;
+      el.classList.toggle("bad", !!bad);
+      el.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    };
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

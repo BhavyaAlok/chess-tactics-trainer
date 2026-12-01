@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Admin · Phase 0{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Admin mode · Phase 0</p>
+    <h1>Phase 0 Theory &amp; Diagram Review</h1>
+    <p class="muted small">
+      Each chapter reads from <span class="mono">data/phase0/chapters/&lt;track&gt;/lesson.json</span>.
+      Drop book screenshots and <span class="mono">notes.md</span> inside each chapter folder, then review and approve diagrams here.
+    </p>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/admin">← Admin home</a>
+    <a class="btn blue" href="/phase0">View Phase 0</a>
+  </div>
+</div>
+
+<div class="stat-strip" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 18px">
+  <div class="stat"><div class="n blue">{{ chapters | length }}</div><div class="l">Chapters</div></div>
+  <div class="stat"><div class="n green">{{ total_approved }} / {{ total_concepts }}</div><div class="l">Approved diagrams</div></div>
+  <div class="stat"><div class="n yellow">{{ total_concepts - total_approved }}</div><div class="l">Drafts remaining</div></div>
+</div>
+
+<section class="panel-box">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Chapter</th>
+          <th>Folder</th>
+          <th class="num">Approved</th>
+          <th>Notes / Screenshots</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in chapters %}
+        <tr>
+          <td class="mono muted">{{ c.index }}</td>
+          <td><b>{{ c.title }}</b></td>
+          <td class="mono tiny muted">{{ c.folder }}</td>
+          <td class="num mono">{{ c.approved_concepts }} / {{ c.total_concepts }}</td>
+          <td class="small muted">
+            {% if c.has_notes %}notes.md{% endif %}
+            {% if c.image_count %} · {{ c.image_count }} image{{ '' if c.image_count == 1 else 's' }}{% endif %}
+          </td>
+          <td>
+            {% if c.total_concepts and c.approved_concepts == c.total_concepts %}
+            <span class="badge green">Approved</span>
+            {% else %}
+            <span class="badge yellow">Draft</span>
+            {% endif %}
+          </td>
+          <td><a class="btn sm primary" href="/admin/phase0/{{ c.track }}">Review &amp; edit</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,1157 @@
+import {
+  FEN,
+  INPUT_EVENT_TYPE,
+} from "/static/vendor/cm-chessboard/src/Chessboard.js";
+import { Chess } from "/static/vendor/chess.js";
+import { readSettings, writeSettings } from "/static/js/settings.js";
+import {
+  ARROW_TYPE,
+  clearAnnotations,
+  createBoard,
+  showPromotionDialog,
+} from "/static/js/board_utils.js";
+
+const TRACK_LABELS = {
+  mate_in_1: "Mate in 1",
+  mate_in_2: "Mate in 2",
+  fork: "Double attack / fork",
+  pin_skewer_xray: "Pin / Skewer / X-ray",
+  discovered: "Discovered attack / check",
+  deflection: "Deflection / Attraction / Removal of defence",
+  trapped_piece: "Trapped piece",
+  zwischenzug: "Zwischenzug",
+  clearance_interference: "Clearance / Interference",
+  sacrifice: "Sacrifices (Fun)",
+  attacking: "Attacking the king",
+  defensive: "Defensive",
+  zugzwang_quiet: "Zugzwang / Quiet moves",
+  extra: "Extra tactics",
+};
+
+const SUBTHEME_LABELS = {
+  pin: { label: "Pin", theme: "pin" },
+  skewer: { label: "Skewer", theme: "skewer" },
+  xray_attack: { label: "X-ray attack", theme: "xRayAttack" },
+  discovered_check: { label: "Discovered check", theme: "discoveredCheck" },
+  discovered_attack: { label: "Discovered attack", theme: "discoveredAttack" },
+  deflection: { label: "Deflection", theme: "deflection" },
+  attraction: { label: "Attraction", theme: "attraction" },
+  remove_defender: { label: "Removal of defence", theme: "capturingDefender" },
+  clearance: { label: "Clearance", theme: "clearance" },
+  interference: { label: "Interference", theme: "interference" },
+  f_sac: { label: "f7 / f2 sacrifice", theme: "attackingF2F7" },
+  g_h_sac: { label: "g7 / h7 sacrifice", theme: "attackingF2F7" },
+  king_cover: { label: "Kingside attack", theme: "kingsideAttack" },
+  queenside_attack: { label: "Queenside attack", theme: "queensideAttack" },
+  exposed_king: { label: "Exposed king", theme: "exposedKing" },
+  draw_trick: { label: "Drawing trick", theme: "defensiveMove" },
+  defensive_move: { label: "Defensive move", theme: "defensiveMove" },
+  zugzwang: { label: "Zugzwang", theme: "zugzwang" },
+  quiet_move: { label: "Quiet move", theme: "quietMove" },
+};
+
+const TRACK_SINGLE_THEME = {
+  mate_in_1: "mateIn1",
+  mate_in_2: "mateIn2",
+  fork: "fork",
+  trapped_piece: "trappedPiece",
+  zwischenzug: "intermezzo",
+  sacrifice: "sacrifice",
+};
+
+const trackLabelsEl = document.getElementById("track-labels-data");
+if (trackLabelsEl?.textContent) {
+  try {
+    Object.assign(TRACK_LABELS, JSON.parse(trackLabelsEl.textContent));
+  } catch {
+    /* ignore malformed inline labels */
+  }
+}
+
+const $ = (id) => document.getElementById(id);
+const root = $("trainer");
+const cfg = {
+  pack: root.dataset.pack || "",
+  track: root.dataset.track || "",
+  mode: root.dataset.mode || "",
+  filter: root.dataset.filter || "all",
+  start: root.dataset.start || "",
+};
+
+let settings = readSettings();
+let board;
+let deck = [];
+let idx = 0;
+let puzzle = null;
+let item = null;
+let game = null;
+let ply = 0;
+let wrongMoves = 0;
+let hints = 0;
+let solved = false;
+let visitRecorded = false;
+let locked = true;
+let flipped = false;
+let startedAt = 0;
+let timerId = null;
+let advanceTimer = null;
+let pendingPromotion = null;
+let audioCtx = null;
+let session = null;
+let missed = [];
+let analysisCache = null;
+let history = [];
+let viewIdx = 0;
+
+const el = {
+  timer: $("timer"),
+  badge: $("puzzle-badge"),
+  title: $("puzzle-title"),
+  meta: $("meta-row"),
+  prompt: $("prompt"),
+  noteBeforeBox: $("note-before-box"),
+  noteBeforeText: $("note-before-text"),
+  noteAfterBox: $("note-after-box"),
+  noteAfterText: $("note-after-text"),
+  feedback: $("feedback"),
+  deckBar: $("deck-bar"),
+  deckLabel: $("deck-label"),
+  deckCount: $("deck-count"),
+  prevPuzzle: $("prev-puzzle-btn"),
+  browseDeck: $("browse-deck-btn"),
+  browseDeckHead: $("browse-deck-head-btn"),
+  jumpInput: $("deck-jump-input"),
+  jumpBtn: $("deck-jump-btn"),
+  deckBrowser: $("deck-browser"),
+  deckBrowserTitle: $("deck-browser-title"),
+  deckBrowserList: $("deck-browser-list"),
+  deckBrowserClose: $("deck-browser-close"),
+  pips: $("move-progress"),
+  hint: $("hint-btn"),
+  solution: $("solution-btn"),
+  skip: $("skip-btn"),
+  next: $("next-btn"),
+  sSolved: $("s-solved"),
+  sMissed: $("s-missed"),
+  sWrong: $("s-wrong"),
+  turn: $("turn-badge"),
+  lastMove: $("last-move"),
+  navFirst: $("nav-first"),
+  navPrev: $("nav-prev"),
+  navNext: $("nav-next"),
+  navLast: $("nav-last"),
+  clearArrows: $("clear-arrows-btn"),
+  promo: $("promotion"),
+  summary: $("summary"),
+  analysisBtn: $("analysis-btn"),
+  analysisPanel: $("analysis-panel"),
+  analysisLichess: $("analysis-lichess"),
+  analysisLichessPgn: $("analysis-lichess-pgn"),
+  analysisChesscom: $("analysis-chesscom"),
+  analysisCopyFen: $("analysis-copy-fen"),
+};
+
+function resumeKey() {
+  return cfg.mode
+    ? `ctp.resume:mode:${cfg.mode}`
+    : `ctp.resume:pack:${cfg.pack}:${cfg.track || "all"}:${cfg.filter}`;
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function fmtTime(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function elapsedSeconds() {
+  return startedAt ? (performance.now() - startedAt) / 1000 : 0;
+}
+
+function setFeedback(kind, text) {
+  el.feedback.className = `feedback ${kind}`;
+  el.feedback.textContent = text;
+}
+
+function setRating(value) {
+  window.CTP.rating = value;
+  const node = document.querySelector(".rating-chip .value");
+  if (node) node.textContent = value;
+}
+
+function tone(freq, duration = 0.07, type = "sine", volume = 0.045) {
+  if (!settings.sound) return;
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.value = volume;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch {
+    /* audio is optional */
+  }
+}
+
+function shake() {
+  const shell = document.querySelector(".board-shell");
+  if (!shell) return;
+  shell.classList.remove("shake");
+  void shell.offsetWidth;
+  shell.classList.add("shake");
+  setTimeout(() => shell.classList.remove("shake"), 360);
+}
+
+function startTimer() {
+  stopTimer();
+  timerId = setInterval(() => {
+    if (!startedAt || solved) return;
+    el.timer.textContent = fmtTime(elapsedSeconds());
+  }, 250);
+}
+
+function stopTimer() {
+  if (timerId) clearInterval(timerId);
+  timerId = null;
+}
+
+function setupBoard() {
+  board = createBoard($("board"), {
+    position: FEN.empty,
+    orientation: "w",
+    settings,
+    annotator: true,
+    markers: false,
+  });
+}
+
+function clearUserAnnotations() {
+  clearAnnotations(board);
+}
+
+function updateSessionStats() {
+  el.sSolved.textContent = session.solved;
+  el.sMissed.textContent = session.missed;
+  el.sWrong.textContent = session.wrong;
+}
+
+function deckTitle() {
+  if (cfg.mode) return cfg.mode === "due" ? "Due review" : "Mistake review";
+  if (cfg.pack === "p0_tagged") return "Phase 0 · Tagged check";
+  if (cfg.pack === "p0_mixed") return "Phase 0 · Untagged test";
+  if (cfg.pack === "p1") {
+    return cfg.track && cfg.track !== "all"
+      ? TRACK_LABELS[cfg.track] || "Part 1"
+      : "All Part 1";
+  }
+  return cfg.pack === "p2" ? "Mixed ladder" : "Practice test";
+}
+
+function primaryTagInfo(p) {
+  if (!p || (p.pack !== "p1" && p.pack !== "p0_tagged")) return { label: "", theme: null };
+  const sub = p.subtheme ? SUBTHEME_LABELS[p.subtheme] : null;
+  if (sub) return sub;
+  const themes = new Set(p.themes || []);
+  for (const [key, info] of Object.entries(SUBTHEME_LABELS)) {
+    if (themes.has(info.theme)) return info;
+  }
+  return {
+    label: TRACK_LABELS[p.track] || "Part 1",
+    theme: TRACK_SINGLE_THEME[p.track] || p.track || null,
+  };
+}
+
+function puzzleTitle() {
+  if (!puzzle) return "Loading…";
+  if (puzzle.pack === "p1" || puzzle.pack === "p0_tagged") return `Puzzle #${idx + 1}`;
+  if (puzzle.pack === "p0_mixed") return `Test puzzle #${idx + 1}`;
+  if (puzzle.pack === "p2") return `Mixed puzzle ${idx + 1}`;
+  if (puzzle.pack === "p3") return `Test puzzle ${idx + 1}`;
+  return `Review puzzle ${idx + 1}`;
+}
+
+function renderPips() {
+  if (!puzzle) return;
+  if (puzzle.pack === "p1" || puzzle.pack === "p0_tagged") {
+    const total = puzzle.solver_moves || 0;
+    const done = Math.ceil(ply / 2);
+    const bits = [];
+    for (let i = 0; i < total; i++) {
+      const cls = i < done ? "pip done" : i === done ? "pip now" : "pip";
+      bits.push(`<span class="${cls}"></span>`);
+    }
+    el.pips.innerHTML = `${bits.join("")}<span class="tiny muted" style="margin-left:6px">${
+      Math.min(done + 1, total)
+    } / ${total}</span>`;
+  } else {
+    el.pips.innerHTML = "";
+  }
+}
+
+function renderMeta(reveal = null) {
+  if (!puzzle) return;
+  const chips = [];
+  const rating = reveal?.rating ?? puzzle.rating;
+  if (rating != null) chips.push(`<span class="badge">◆ ${rating}</span>`);
+  if (puzzle.mate_in) chips.push(`<span class="badge yellow">Mate in ${puzzle.mate_in}</span>`);
+  const themes = reveal?.themes ?? puzzle.themes;
+  if (themes && puzzle.pack === "p1") {
+    const primaryTheme = primaryTagInfo(puzzle).theme;
+    const extra = themes
+      .filter((t) => t !== puzzle.track && t !== primaryTheme)
+      .slice(0, 5);
+    for (const t of extra) chips.push(`<span class="theme">${t}</span>`);
+  } else if (themes) {
+    for (const t of themes.slice(0, 5)) chips.push(`<span class="theme">${t}</span>`);
+  }
+  if (!reveal) {
+    if (item?.state === "solved") chips.push('<span class="badge green">solved before</span>');
+    else if (item?.state === "wrong") chips.push('<span class="badge red">mistake</span>');
+  }
+  el.meta.innerHTML = chips.join("");
+}
+
+function setOrientation() {
+  if (!puzzle) return;
+  const color = flipped
+    ? puzzle.orientation === "w"
+      ? "b"
+      : "w"
+    : puzzle.orientation;
+  board.setOrientation(color, true);
+  if (puzzle.orientation === "w") {
+    el.turn.innerHTML = '<span class="turn-shape white-sq" aria-hidden="true"></span><span>White to move</span>';
+  } else {
+    el.turn.innerHTML = '<span class="turn-shape black-tri" aria-hidden="true"></span><span>Black to move</span>';
+  }
+}
+
+function renderNotes(beforeText, afterText) {
+  if (beforeText) {
+    el.noteBeforeText.textContent = beforeText;
+    el.noteBeforeBox.classList.remove("hidden");
+  } else {
+    el.noteBeforeText.textContent = "";
+    el.noteBeforeBox.classList.add("hidden");
+  }
+  if (afterText) {
+    el.noteAfterText.textContent = afterText;
+    el.noteAfterBox.classList.remove("hidden");
+  } else {
+    el.noteAfterText.textContent = "";
+    el.noteAfterBox.classList.add("hidden");
+  }
+}
+
+function updateMoveNav() {
+  const maxIdx = Math.max(0, history.length - 1);
+  if (el.navFirst) el.navFirst.disabled = viewIdx <= 0;
+  if (el.navPrev) el.navPrev.disabled = viewIdx <= 0;
+  if (el.navNext) el.navNext.disabled = viewIdx >= maxIdx;
+  if (el.navLast) el.navLast.disabled = viewIdx >= maxIdx;
+}
+
+async function showHistoryStep(nextIdx) {
+  if (!history.length || !puzzle) return;
+  const maxIdx = history.length - 1;
+  viewIdx = Math.max(0, Math.min(nextIdx, maxIdx));
+  const step = history[viewIdx];
+  await board.setPosition(step.fen, true);
+  const atLatest = viewIdx === maxIdx;
+  if (atLatest) {
+    el.lastMove.textContent = step.label || "—";
+    if (!solved && !locked) {
+      board.enableMoveInput(handleInput, puzzle.orientation);
+    }
+  } else {
+    board.disableMoveInput();
+    el.lastMove.textContent = `${step.label || "Start"} (${viewIdx}/${maxIdx})`;
+  }
+  updateMoveNav();
+}
+
+async function loadDeck() {
+  const params = new URLSearchParams();
+  if (cfg.mode) params.set("mode", cfg.mode);
+  else {
+    params.set("pack", cfg.pack);
+    if (cfg.track) params.set("track", cfg.track);
+  }
+  params.set("filter", cfg.filter);
+
+  const res = await fetch(`/api/deck?${params}`);
+  if (!res.ok) throw new Error("Could not load this deck");
+  const data = await res.json();
+  deck = data.items || [];
+  if (data.title) {
+    document.querySelector(".play-head h1").textContent = data.title;
+  }
+
+  session = {
+    startedAt: new Date().toISOString(),
+    startedMs: performance.now(),
+    solved: 0,
+    missed: 0,
+    wrong: 0,
+    seen: 0,
+  };
+  missed = [];
+  updateSessionStats();
+
+  if (!deck.length) {
+    showEmpty();
+    return;
+  }
+
+  const saved = cfg.start || localStorage.getItem(resumeKey());
+  if (saved) {
+    const found = deck.findIndex((p) => p.id === saved);
+    if (found >= 0) {
+      idx = found;
+      if (found > 0) window.toast(`Resumed at puzzle ${found + 1}`);
+    }
+  }
+  await loadPuzzle();
+}
+
+function showEmpty() {
+  el.badge.textContent = "EMPTY";
+  el.title.textContent = "Nothing here";
+  el.prompt.textContent = "This filter has no puzzles.";
+  setFeedback("warn", "Try a different filter or another part.");
+  el.hint.disabled = true;
+  el.solution.disabled = true;
+  el.skip.disabled = true;
+  el.deckCount.textContent = "0 / 0";
+  el.deckBar.style.width = "0%";
+  el.turn.textContent = "—";
+}
+
+async function loadPuzzle() {
+  if (idx >= deck.length) return showSummary();
+  item = deck[idx];
+  const res = await fetch(`/api/puzzle/${encodeURIComponent(item.id)}`);
+  if (!res.ok) {
+    window.toast("Puzzle failed to load", true);
+    return;
+  }
+  const data = await res.json();
+  puzzle = data.puzzle;
+  if (session) session.seen += 1;
+  game = new Chess(puzzle.start_fen);
+  ply = 0;
+  wrongMoves = 0;
+  hints = 0;
+  solved = false;
+  visitRecorded = false;
+  locked = false;
+  pendingPromotion = null;
+  el.promo.classList.add("hidden");
+  analysisCache = null;
+  closeAnalysis();
+
+  localStorage.setItem(resumeKey(), item.id);
+
+  board.disableMoveInput();
+  board.removeArrows();
+  board.removeMarkers?.();
+  flipped = false;
+  await board.setPosition(puzzle.start_fen, false);
+  setOrientation();
+  board.enableMoveInput(handleInput, puzzle.orientation);
+
+  el.badge.textContent =
+    puzzle.pack === "p1" || puzzle.pack === "p0_tagged"
+      ? primaryTagInfo(puzzle).label.toUpperCase()
+      : puzzle.pack === "p0_mixed"
+        ? "PHASE 0 TEST"
+        : puzzle.pack === "p2"
+          ? "MIXED"
+          : puzzle.pack === "p3"
+            ? "TEST"
+            : "REVIEW";
+  el.title.textContent = puzzleTitle();
+  const sideName = puzzle.orientation === "w" ? "White" : "Black";
+  el.prompt.textContent =
+    puzzle.mate_in != null
+      ? `Find the mate for ${sideName}.`
+      : `Find the best move for ${sideName}.`;
+  renderNotes(puzzle.note_before || "", "");
+  renderMeta();
+  renderPips();
+  history = [{ fen: puzzle.start_fen, label: "Start" }];
+  viewIdx = 0;
+  updateMoveNav();
+  el.lastMove.textContent = "—";
+  el.deckLabel.textContent = "Set progress";
+  el.deckCount.textContent = `${idx + 1} / ${deck.length}`;
+  el.deckBar.style.width = `${((idx + 1) / deck.length) * 100}%`;
+  if (el.prevPuzzle) el.prevPuzzle.disabled = idx <= 0;
+  if (el.jumpInput) {
+    el.jumpInput.max = String(deck.length);
+    el.jumpInput.value = String(idx + 1);
+  }
+  el.hint.disabled = false;
+  el.solution.disabled = false;
+  el.skip.disabled = false;
+  el.next.hidden = true;
+  el.timer.textContent = "0:00";
+  setFeedback("info", puzzle.pack === "p3" ? "First attempt is scored. Your move." : "Your move.");
+
+  startedAt = performance.now();
+  startTimer();
+}
+
+function handleInput(event) {
+  if (event.type === INPUT_EVENT_TYPE.moveInputStarted) return true;
+  if (event.type !== INPUT_EVENT_TYPE.validateMoveInput) return false;
+  if (locked || solved || !puzzle) return false;
+
+  const { squareFrom: from, squareTo: to } = event;
+  const probe = game.move({ from, to, promotion: "q" });
+  if (!probe) return false;
+  game.undo();
+
+  if (probe.flags.includes("p")) {
+    pendingPromotion = { from, to };
+    showPromotion();
+    return false;
+  }
+  submitMove(from, to, null);
+  return true;
+}
+
+function showPromotion() {
+  showPromotionDialog(el.promo, puzzle.orientation);
+}
+
+el.promo.querySelectorAll("[data-promo]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (!pendingPromotion) return;
+    const { from, to } = pendingPromotion;
+    pendingPromotion = null;
+    el.promo.classList.add("hidden");
+    submitMove(from, to, btn.dataset.promo);
+  });
+});
+
+async function submitMove(from, to, promotion) {
+  if (locked || solved || !puzzle) return;
+  locked = true;
+  board.disableMoveInput();
+  const preFen = game.fen();
+  let previewFen = null;
+  try {
+    const preview = game.move({ from, to, promotion: promotion || undefined });
+    if (preview) {
+      previewFen = game.fen();
+      game.undo();
+      if (promotion || preview.flags.includes("k") || preview.flags.includes("q") || preview.flags.includes("e")) {
+        board.setPosition(previewFen, false);
+      }
+    }
+  } catch {
+    /* ignore preview failures */
+  }
+  setFeedback("info", "Checking…");
+
+  const uci = `${from}${to}${promotion || ""}`;
+  try {
+    const res = await fetch("/api/attempt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        puzzle_id: puzzle.id,
+        uci,
+        ply,
+        elapsed_ms: Math.round(elapsedSeconds() * 1000),
+        hints,
+        wrong_moves: wrongMoves,
+      }),
+    });
+    if (!res.ok) throw new Error("The server rejected that move");
+    const data = await res.json();
+    const v = data.validation;
+
+    if (!v.correct) {
+      wrongMoves += 1;
+      session.wrong += 1;
+      updateSessionStats();
+      await board.setPosition(preFen, false);
+      setFeedback(
+        "bad",
+        v.legal ? "Not the best move — try again." : "That move is not legal.",
+      );
+      shake();
+      tone(170, 0.12, "square");
+      locked = false;
+      board.enableMoveInput(handleInput, puzzle.orientation);
+      return;
+    }
+
+    tone(520, 0.06, "sine");
+    board.removeArrows();
+    board.removeMarkers?.();
+    if (previewFen !== v.fen_after) {
+      await board.setPosition(v.fen_after, false);
+    }
+    history.push({ fen: v.fen_after, label: `You: ${v.san}` });
+    viewIdx = history.length - 1;
+    updateMoveNav();
+    el.lastMove.textContent = `You: ${v.san}`;
+
+    if (v.solved) {
+      ply = v.next_ply;
+      await handleSolved(data);
+      return;
+    }
+
+    if (v.reply) {
+      setFeedback("info", `${v.san} — correct. Opponent replies…`);
+      if (settings.animation > 0) await wait(90);
+      await board.setPosition(v.reply.fen, settings.animation > 0);
+      history.push({ fen: v.reply.fen, label: `${v.san} · ${v.reply.san}` });
+      viewIdx = history.length - 1;
+      updateMoveNav();
+      el.lastMove.textContent = `${v.san} · ${v.reply.san}`;
+      ply = v.next_ply;
+      game = new Chess(v.reply.fen);
+      renderPips();
+      setFeedback("info", "Your move.");
+      locked = false;
+      board.enableMoveInput(handleInput, puzzle.orientation);
+    } else {
+      ply = v.next_ply;
+      locked = false;
+      board.enableMoveInput(handleInput, puzzle.orientation);
+    }
+  } catch (err) {
+    await board.setPosition(preFen, false);
+    setFeedback("bad", err.message || "Move failed. Try again.");
+    locked = false;
+    board.enableMoveInput(handleInput, puzzle.orientation);
+  }
+}
+
+async function handleSolved(data) {
+  solved = true;
+  visitRecorded = true;
+  locked = true;
+  board.disableMoveInput();
+  stopTimer();
+  const seconds = elapsedSeconds();
+  el.timer.textContent = fmtTime(seconds);
+
+  const clean = Boolean(data.first_try);
+  if (clean) session.solved += 1;
+  else session.missed += 1;
+  updateSessionStats();
+  pointResumeAtNext();
+
+  const ratingRecord = data.recorded || {};
+  if (ratingRecord.rating_after) setRating(ratingRecord.rating_after);
+  const delta = ratingRecord.delta || 0;
+  const deltaText = delta > 0 ? ` +${delta}` : delta < 0 ? ` ${delta}` : "";
+
+  if (!clean) {
+    const missReason =
+      hints > 0 && wrongMoves > 0
+        ? "wrong move + hint"
+        : hints > 0
+          ? "hint used"
+          : "wrong move";
+    missed.push({
+      label: puzzle.pack === "p1" ? puzzleTitle() : puzzle.pack.toUpperCase(),
+      rating: data.rating ?? puzzle.rating,
+      themes: data.themes || [],
+      note: missReason,
+    });
+    if (item && item.state !== "solved") item.state = "wrong";
+  } else if (item) {
+    item.state = "solved";
+  }
+
+  renderNotes(puzzle.note_before || "", data.note_after || "");
+  renderMeta({ themes: data.themes, rating: data.rating });
+  if (clean) {
+    setFeedback(
+      "ok",
+      `Solved in ${fmtTime(seconds)}.${deltaText ? ` Rating${deltaText}.` : ""}`,
+    );
+    el.prompt.textContent = "Solved. Use ◀ ▶ to review moves, then continue.";
+    tone(880, 0.09, "sine");
+    setTimeout(() => tone(1175, 0.12, "sine", 0.035), 90);
+  } else {
+    setFeedback(
+      "warn",
+      `Completed in ${fmtTime(seconds)} — marked as mistake.${deltaText ? ` Rating${deltaText}.` : ""}`,
+    );
+    el.prompt.textContent = "Missed. Use ◀ ▶ to review moves, then continue.";
+    tone(440, 0.1, "triangle");
+  }
+  showNext();
+}
+
+function pointResumeAtNext() {
+  const next = deck[idx + 1];
+  if (next) localStorage.setItem(resumeKey(), next.id);
+  else localStorage.removeItem(resumeKey());
+}
+
+function showNext() {
+  el.next.hidden = false;
+  el.hint.disabled = true;
+  el.solution.disabled = true;
+  if (settings.autonext) {
+    clearTimeout(advanceTimer);
+    advanceTimer = setTimeout(nextPuzzle, 1900);
+  }
+}
+
+async function useHint() {
+  if (!puzzle || locked || solved) return;
+  try {
+    const res = await fetch(
+      `/api/hint?puzzle_id=${encodeURIComponent(puzzle.id)}&ply=${ply}`,
+    );
+    if (!res.ok) throw new Error("No hint available");
+    const h = await res.json();
+    hints += 1;
+    board.removeArrows();
+    board.addArrow(ARROW_TYPE.info, h.from, h.to);
+    const promo = h.promotion ? ` =${h.promotion.toUpperCase()}` : "";
+    setFeedback("warn", `Hint: ${h.from} → ${h.to}${promo} — puzzle marked as mistake.`);
+    tone(700, 0.07, "triangle");
+  } catch (err) {
+    window.toast(err.message || "Hint failed", true);
+  }
+}
+
+async function revealSolution() {
+  if (!puzzle || locked || solved) return;
+  if (!confirm("Reveal the full solution? This marks the puzzle for review.")) return;
+  locked = true;
+  board.disableMoveInput();
+  try {
+    const res = await fetch(
+      `/api/solution?puzzle_id=${encodeURIComponent(puzzle.id)}&ply=${ply}`,
+    );
+    if (!res.ok) throw new Error("No solution available");
+    const data = await res.json();
+    for (const step of data.moves) {
+      await wait(360);
+      await board.setPosition(step.fen, true);
+      history.push({ fen: step.fen, label: `Solution: ${step.san || step.uci}` });
+      viewIdx = history.length - 1;
+      updateMoveNav();
+      el.lastMove.textContent = `Solution: ${step.san || step.uci}`;
+    }
+    stopTimer();
+    solved = true;
+    visitRecorded = true;
+    session.missed += 1;
+    updateSessionStats();
+    ply += data.moves.length;
+    const finish = await fetch("/api/finish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        puzzle_id: puzzle.id,
+        result: "revealed",
+        elapsed_ms: Math.round(elapsedSeconds() * 1000),
+        hints,
+        wrong_moves: wrongMoves,
+        ply: ply,
+      }),
+    });
+    const fdata = finish.ok ? await finish.json() : {};
+    if (item && item.state !== "solved") item.state = "revealed";
+    const fRating = fdata.recorded || {};
+    if (fRating.rating_after) setRating(fRating.rating_after);
+    const fDelta = fRating.delta || 0;
+    const fDeltaText = fDelta > 0 ? ` +${fDelta}` : fDelta < 0 ? ` ${fDelta}` : "";
+    renderNotes(puzzle.note_before || "", fdata.note_after || "");
+    renderMeta({ themes: fdata.themes, rating: fdata.rating });
+    missed.push({
+      label: puzzle.pack === "p1" ? puzzleTitle() : puzzle.pack.toUpperCase(),
+      rating: fdata.rating ?? puzzle.rating,
+      themes: fdata.themes || [],
+      note: "revealed",
+    });
+    pointResumeAtNext();
+    setFeedback(
+      "warn",
+      `Solution revealed — queued for review.${fDeltaText ? ` Rating${fDeltaText}.` : ""}`,
+    );
+    el.prompt.textContent = "Revealed. Study the line, then continue.";
+    el.timer.textContent = fmtTime(elapsedSeconds());
+    showNext();
+  } catch (err) {
+    setFeedback("bad", err.message || "Could not reveal the solution");
+    locked = false;
+    board.enableMoveInput(handleInput, puzzle.orientation);
+  }
+}
+
+function abandonPayload() {
+  return {
+    puzzle_id: puzzle.id,
+    result: "skipped",
+    elapsed_ms: Math.round(elapsedSeconds() * 1000),
+    hints,
+    wrong_moves: wrongMoves,
+    ply,
+  };
+}
+
+async function recordAbandonedIfFailed() {
+  if (!puzzle || solved || visitRecorded || (wrongMoves === 0 && hints === 0)) return;
+  visitRecorded = true;
+  session.missed += 1;
+  updateSessionStats();
+  const missReason =
+    hints > 0 && wrongMoves > 0
+      ? "wrong move + hint (skipped)"
+      : hints > 0
+        ? "hint used (skipped)"
+        : "wrong move (skipped)";
+  missed.push({
+    label: puzzle.pack === "p1" ? puzzleTitle() : puzzle.pack.toUpperCase(),
+    rating: puzzle.rating,
+    themes: puzzle.themes || [],
+    note: missReason,
+  });
+  if (item && item.state !== "solved") item.state = "wrong";
+  try {
+    const res = await fetch("/api/finish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(abandonPayload()),
+    });
+    if (res.ok) {
+      const fdata = await res.json();
+      const rec = fdata.recorded || {};
+      if (rec.rating_after) setRating(rec.rating_after);
+      if (rec.delta) window.toast(`Missed — Rating ${rec.delta > 0 ? `+${rec.delta}` : rec.delta}`);
+    }
+  } catch {
+    /* ignore network failures on local server */
+  }
+}
+
+async function skipPuzzle() {
+  if (advanceTimer) {
+    clearTimeout(advanceTimer);
+    advanceTimer = null;
+  }
+  await recordAbandonedIfFailed();
+  await nextPuzzle();
+}
+
+async function nextPuzzle() {
+  if (advanceTimer) {
+    clearTimeout(advanceTimer);
+    advanceTimer = null;
+  }
+  idx += 1;
+  if (idx >= deck.length) {
+    await showSummary();
+    return;
+  }
+  await loadPuzzle();
+}
+
+async function showSummary() {
+  stopTimer();
+  if (!session) return;
+  const totalSeen = Math.min(session.seen, deck.length);
+  const elapsed = performance.now() - session.startedMs;
+  try {
+    await fetch("/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pack: cfg.pack || null,
+        track: cfg.track || null,
+        mode: cfg.mode || (cfg.pack === "p3" ? "test" : "train"),
+        started_at: session.startedAt,
+        total: totalSeen,
+        solved: session.solved,
+        first_try: session.solved,
+        assisted: 0,
+        elapsed_ms: Math.round(elapsed),
+      }),
+    });
+  } catch {
+    /* the summary still renders if the session cannot be saved */
+  }
+  localStorage.removeItem(resumeKey());
+
+  const pct = totalSeen ? Math.round((session.solved / totalSeen) * 100) : 0;
+  $("sum-solved").textContent = `${session.solved}/${totalSeen}`;
+  $("sum-missed").textContent = `${session.missed}`;
+  $("sum-accuracy").textContent = `${pct}%`;
+  const ratingNow = window.CTP.rating;
+  $("sum-rating").textContent = `${ratingNow}`;
+  $("summary-sub").textContent =
+    `${pct}% solved cleanly across this set · ${fmtTime(elapsed / 1000)} total.` +
+    (session.wrong ? ` ${session.wrong} wrong move${session.wrong === 1 ? "" : "s"} logged.` : "");
+
+  const list = $("summary-list");
+  list.innerHTML = "";
+  if (missed.length) {
+    for (const m of missed.slice(0, 12)) {
+      const li = document.createElement("li");
+      const left = document.createElement("span");
+      left.textContent = `${m.label}${m.rating ? ` · ${m.rating}` : ""} · ${m.note}`;
+      const right = document.createElement("span");
+      right.className = "tiny muted";
+      right.textContent = (m.themes || []).slice(0, 3).join(", ");
+      li.append(left, right);
+      list.append(li);
+    }
+    if (missed.length > 12) {
+      const li = document.createElement("li");
+      li.textContent = `…and ${missed.length - 12} more in Review`;
+      list.append(li);
+    }
+  } else if (session.solved) {
+    const li = document.createElement("li");
+    li.textContent = "Clean sheet — every puzzle solved without mistakes or hints.";
+    list.append(li);
+  }
+
+  const nextHref = cfg.mode
+    ? "/review"
+    : `/play?pack=${cfg.pack}${cfg.track ? `&track=${cfg.track}` : ""}&filter=unsolved`;
+  $("summary-next").href = nextHref;
+  $("summary-next").textContent = cfg.mode ? "Back to review" : "Start another set";
+  $("summary-title").textContent =
+    session.solved === totalSeen && totalSeen
+      ? "Flawless set."
+      : session.solved
+        ? "Set complete."
+        : "Session complete.";
+  $("summary-eyebrow").textContent = deckTitle();
+  el.summary.classList.remove("hidden");
+}
+
+$("summary-close").addEventListener("click", () => {
+  el.summary.classList.add("hidden");
+});
+
+const filterSelect = $("filter-select");
+if (filterSelect) {
+  filterSelect.addEventListener("change", () => {
+    const params = new URLSearchParams();
+    if (cfg.mode) params.set("mode", cfg.mode);
+    else {
+      params.set("pack", cfg.pack);
+      if (cfg.track) params.set("track", cfg.track);
+    }
+    params.set("filter", filterSelect.value);
+    location.href = `/play?${params}`;
+  });
+}
+
+async function jumpToPuzzle(targetIdx) {
+  if (!deck.length) return;
+  if (advanceTimer) {
+    clearTimeout(advanceTimer);
+    advanceTimer = null;
+  }
+  await recordAbandonedIfFailed();
+  const bounded = Math.max(0, Math.min(targetIdx, deck.length - 1));
+  idx = bounded;
+  el.deckBrowser?.classList.add("hidden");
+  await loadPuzzle();
+}
+
+function openDeckBrowser() {
+  if (!el.deckBrowser || !el.deckBrowserList || !deck.length) return;
+  el.deckBrowserTitle.textContent = `${deckTitle()} (${deck.length})`;
+  el.deckBrowserList.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  deck.forEach((entry, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `deck-item-btn${i === idx ? " current" : ""}`;
+    const dot = document.createElement("span");
+    dot.className = `status-dot ${entry.state || "new"}`;
+    const num = document.createElement("span");
+    num.textContent = `#${i + 1}`;
+    const info = document.createElement("span");
+    info.className = "tiny muted";
+    info.textContent = entry.rating != null ? String(entry.rating) : entry.id;
+    btn.append(dot, num, info);
+    btn.addEventListener("click", () => jumpToPuzzle(i));
+    frag.append(btn);
+  });
+  el.deckBrowserList.append(frag);
+  el.deckBrowser.classList.remove("hidden");
+  const curBtn = el.deckBrowserList.querySelector(".current");
+  curBtn?.scrollIntoView({ block: "center" });
+}
+
+el.hint.addEventListener("click", useHint);
+el.solution.addEventListener("click", revealSolution);
+el.skip.addEventListener("click", skipPuzzle);
+el.next.addEventListener("click", nextPuzzle);
+el.clearArrows?.addEventListener("click", clearUserAnnotations);
+el.navFirst?.addEventListener("click", () => showHistoryStep(0));
+el.navPrev?.addEventListener("click", () => showHistoryStep(viewIdx - 1));
+el.navNext?.addEventListener("click", () => showHistoryStep(viewIdx + 1));
+el.navLast?.addEventListener("click", () => showHistoryStep(history.length - 1));
+el.prevPuzzle?.addEventListener("click", () => jumpToPuzzle(idx - 1));
+el.browseDeck?.addEventListener("click", openDeckBrowser);
+el.browseDeckHead?.addEventListener("click", openDeckBrowser);
+el.deckBrowserClose?.addEventListener("click", () => el.deckBrowser?.classList.add("hidden"));
+el.jumpBtn?.addEventListener("click", () => {
+  const n = Number.parseInt(el.jumpInput?.value || "", 10);
+  if (Number.isFinite(n) && n >= 1 && n <= deck.length) jumpToPuzzle(n - 1);
+  else window.toast(`Enter a number from 1 to ${deck.length}`, true);
+});
+el.jumpInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    el.jumpBtn?.click();
+  }
+});
+
+$("flip-btn").addEventListener("click", () => {
+  if (!puzzle) return;
+  flipped = !flipped;
+  setOrientation();
+});
+
+$("sound-btn").addEventListener("click", () => {
+  settings.sound = !settings.sound;
+  writeSettings(settings);
+  updateSoundButton();
+  if (settings.sound) tone(620, 0.08);
+});
+
+function updateSoundButton() {
+  $("sound-btn").textContent = settings.sound ? "♪ Sound on" : "♪ Sound off";
+}
+
+window.addEventListener("keydown", (event) => {
+  const target = event.target;
+  if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+  if (!el.summary.classList.contains("hidden")) {
+    if (event.key === "Escape") el.summary.classList.add("hidden");
+    return;
+  }
+  if (el.deckBrowser && !el.deckBrowser.classList.contains("hidden")) {
+    if (event.key === "Escape") el.deckBrowser.classList.add("hidden");
+    return;
+  }
+  if (!el.promo.classList.contains("hidden")) {
+    if (event.key === "Escape") {
+      el.promo.classList.add("hidden");
+      pendingPromotion = null;
+    }
+    return;
+  }
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    showHistoryStep(viewIdx - 1);
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    showHistoryStep(viewIdx + 1);
+  } else if (event.key === "h" || event.key === "H") useHint();
+  else if (event.key === "s" || event.key === "S") revealSolution();
+  else if (event.key === "c" || event.key === "C" || event.key === "Escape") clearUserAnnotations();
+  else if (
+    (event.key === "n" || event.key === "N" || event.key === "Enter") &&
+    !el.next.hidden
+  )
+    nextPuzzle();
+});
+
+function closeAnalysis() {
+  el.analysisPanel.classList.add("hidden");
+  el.analysisBtn.setAttribute("aria-expanded", "false");
+}
+
+async function ensureAnalysis() {
+  if (!puzzle) throw new Error("No puzzle loaded");
+  const key = `${puzzle.id}:${ply}`;
+  if (analysisCache?.key === key) return analysisCache.data;
+  const res = await fetch(
+    `/api/analysis?puzzle_id=${encodeURIComponent(puzzle.id)}&ply=${ply}`,
+  );
+  if (!res.ok) throw new Error("Analysis links are unavailable");
+  const data = await res.json();
+  analysisCache = { key, data };
+  return data;
+}
+
+el.analysisBtn.addEventListener("click", async () => {
+  if (!el.analysisPanel.classList.contains("hidden")) {
+    closeAnalysis();
+    return;
+  }
+  el.analysisBtn.disabled = true;
+  try {
+    const data = await ensureAnalysis();
+    el.analysisLichess.href = data.lichess_position;
+    el.analysisLichessPgn.href = data.lichess_pgn;
+    el.analysisChesscom.href = data.chesscom;
+    el.analysisPanel.classList.remove("hidden");
+    el.analysisBtn.setAttribute("aria-expanded", "true");
+  } catch (err) {
+    window.toast(err.message || "Analysis links are unavailable", true);
+  } finally {
+    el.analysisBtn.disabled = false;
+  }
+});
+
+el.analysisCopyFen.addEventListener("click", async () => {
+  try {
+    const data = await ensureAnalysis();
+    await navigator.clipboard.writeText(data.fen);
+    window.toast("FEN copied");
+    closeAnalysis();
+  } catch (err) {
+    window.toast(err.message || "Could not copy the FEN", true);
+  }
+});
+
+document.addEventListener("click", (event) => {
+  if (el.analysisPanel.classList.contains("hidden")) return;
+  if (el.analysisPanel.contains(event.target) || el.analysisBtn.contains(event.target))
+    return;
+  closeAnalysis();
+});
+
+async function boot() {
+  updateSoundButton();
+  window.CTP.ratingStart = window.CTP.rating;
+  setupBoard();
+  try {
+    await loadDeck();
+  } catch (err) {
+    showEmpty();
+    setFeedback("bad", err.message || "Could not load this deck.");
+  }
+}
+
+window.addEventListener("pagehide", () => {
+  if (!puzzle || solved || visitRecorded || (wrongMoves === 0 && hints === 0)) return;
+  visitRecorded = true;
+  if (navigator.sendBeacon) {
+    navigator.sendBeacon(
+      "/api/finish",
+      new Blob([JSON.stringify(abandonPayload())], { type: "application/json" }),
+    );
+  }
+});
+
+boot();

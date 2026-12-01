@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}Admin · {{ puzzle.id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Admin viewer · {{ pack | upper }}</p>
+    <h1 class="mono">{{ puzzle.id }}</h1>
+    <p class="muted small">
+      {{ puzzle.track or ('Mixed' if pack == 'p2' else 'Practice test') }} ·
+      rating {{ puzzle.rating }} · {{ puzzle.solver_moves | length }} solver move{{ '' if (puzzle.solver_moves | length) == 1 else 's' }}
+    </p>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/admin/puzzles">← Browser</a>
+    {% if effective %}
+    <a class="btn blue sm" href="/play?pack={{ pack }}{% if puzzle.track %}&track={{ puzzle.track }}{% endif %}&start={{ puzzle.id }}">Play this puzzle</a>
+    {% endif %}
+    <button class="btn sm {% if pending %}yellow{% endif %}" type="button" id="pending-btn" data-pending="{{ '1' if pending else '0' }}" data-slot="{{ slot_id }}">
+      {% if pending %}✓ Pending{% else %}Mark pending{% endif %}
+    </button>
+    {% if can_restore %}
+    <button class="btn sm danger" type="button" id="restore-btn" data-slot="{{ slot_id }}">Restore original</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if swapped_out %}
+<section class="panel-box" style="margin-bottom:16px; border-color: rgba(242,204,96,.35); background: rgba(242,204,96,.05)">
+  <p class="small" style="line-height:1.7">
+    This original puzzle is currently <b>swapped out</b>. The viewer shows the
+    original position. Use <b>Restore original</b> to put it back, or pick a
+    replacement below to change the slot again.
+  </p>
+</section>
+{% endif %}
+
+<div class="admin-detail">
+  <section class="panel-box">
+    <div class="admin-board-wrap" id="admin-viewer" data-puzzle-id="{{ puzzle.id }}" data-slot-id="{{ slot_id }}">
+      {% for step in steps %}
+      <div class="admin-step{% if not loop.first %} hidden{% endif %}" data-index="{{ step.index }}">
+        {{ step.svg | safe }}
+      </div>
+      {% endfor %}
+      <div class="btn-row admin-board-controls">
+        <button class="btn sm" type="button" id="step-first" title="Start">⏮</button>
+        <button class="btn sm" type="button" id="step-prev" title="Previous">◀</button>
+        <button class="btn sm" type="button" id="step-play" title="Play the line">▶ Play</button>
+        <button class="btn sm" type="button" id="step-next" title="Next">▶</button>
+        <button class="btn sm" type="button" id="step-last" title="End">⏭</button>
+        <span class="badge" id="step-label">Start</span>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:14px">
+      <a class="btn sm ghost" id="analyze-lichess" target="_blank" rel="noopener noreferrer" href="{{ steps[0].analysis.lichess_position }}">Analyze on Lichess ↗</a>
+      <a class="btn sm ghost" id="analyze-lichess-pgn" target="_blank" rel="noopener noreferrer" href="{{ steps[0].analysis.lichess_pgn }}">Lichess with moves ↗</a>
+      <a class="btn sm ghost" id="analyze-chesscom" target="_blank" rel="noopener noreferrer" href="{{ steps[0].analysis.chesscom }}">Chess.com ↗</a>
+      <button class="btn sm ghost" type="button" id="copy-fen">Copy FEN</button>
+      <button class="btn sm ghost" type="button" id="copy-pgn">Copy PGN</button>
+    </div>
+    <p class="tiny muted" style="margin-top:10px">
+      Analysis opens an external board in a new tab. The app itself makes no
+      network requests; these links use the position and moves already shown.
+    </p>
+  </section>
+
+  <aside class="stack">
+    <section class="panel-box">
+      <h2>Position</h2>
+      <div class="meta-row" style="margin-bottom:12px">
+        <span class="badge {% if pack == 'p1' %}green{% elif pack == 'p2' %}blue{% else %}purple{% endif %}">{{ pack | upper }}</span>
+        {% if puzzle.swapped_from %}<span class="badge blue">swapped from {{ puzzle.swapped_from }}</span>{% endif %}
+        {% if pending %}<span class="badge yellow">pending</span>{% endif %}
+      </div>
+      <dl class="admin-facts">
+        <dt>Rating</dt><dd class="mono">{{ puzzle.rating }}</dd>
+        <dt>RD</dt><dd class="mono">{{ puzzle.rd }}</dd>
+        <dt>Popularity</dt><dd class="mono">{{ puzzle.popularity }}</dd>
+        <dt>Plays</dt><dd class="mono">{{ puzzle.plays }}</dd>
+        <dt>Slot</dt><dd class="mono">{{ slot_id }}</dd>
+        <dt>Track</dt><dd>{{ puzzle.track or '—' }}</dd>
+        <dt>Solver moves</dt><dd class="mono">{{ puzzle.solver_moves | length }}</dd>
+      </dl>
+      <div class="field" style="margin-top:14px">
+        <label>Themes</label>
+        <div class="theme-list">
+          {% for t in (puzzle.themes or []) %}<span class="theme">{{ t }}</span>{% endfor %}
+        </div>
+      </div>
+      {% if puzzle.opening_tags %}
+      <div class="field">
+        <label>Opening</label>
+        <div class="small muted">{{ puzzle.opening_tags | join(' · ') }}</div>
+      </div>
+      {% endif %}
+      <div class="field">
+        <label>Start FEN</label>
+        <code class="mono tiny fen-box">{{ puzzle.start_fen }}</code>
+      </div>
+      {% if puzzle.game_url %}
+      <a class="small mono" style="color:var(--blue)" href="{{ puzzle.game_url }}" target="_blank" rel="noopener noreferrer">Source game ↗</a>
+      {% endif %}
+    </section>
+
+    <section class="panel-box">
+      <h2>Full line</h2>
+      <div class="line-list">
+        {% for step in steps %}
+        <div class="line-item{% if loop.first %} start{% endif %}" data-line-index="{{ step.index }}">
+          <span class="mono tiny muted">{{ loop.index0 }}</span>
+          {% if step.san %}<span class="mono">{{ step.san }}</span> <span class="tiny muted">{{ step.uci }}</span>{% else %}<span class="small muted">start position</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel-box">
+      <h2>Solver notes</h2>
+      <p class="tiny muted" style="margin-bottom:10px">Shown on the normal training screen.</p>
+      <form id="note-form">
+        <div class="field">
+          <label for="note-before">Before solving (hint / context)</label>
+          <textarea id="note-before" rows="2" placeholder="Optional cue visible before moving…">{{ note.before }}</textarea>
+        </div>
+        <div class="field">
+          <label for="note-after">After solving / revealing (takeaway)</label>
+          <textarea id="note-after" rows="3" placeholder="Optional explanation shown after solve or solution…">{{ note.after }}</textarea>
+        </div>
+        <button class="btn sm primary" type="submit">Save notes</button>
+      </form>
+    </section>
+  </aside>
+</div>
+
+<section class="panel-box" style="margin-top:18px">
+  <div class="section-head">
+    <div>
+      <h2>Replace this position</h2>
+      <p class="small muted">
+        Suggestions are centred on rating {{ puzzle.rating }} and prefer the
+        track's tactical themes. Swapping keeps the slot and the ladder position.
+      </p>
+    </div>
+  </div>
+
+  <form method="get" action="/admin/puzzle/{{ puzzle.id }}" class="admin-filter" style="margin:12px 0 16px">
+    <div class="field field-narrow">
+      <label for="window">Rating window</label>
+      <input type="text" id="window" name="window" value="{{ window }}">
+    </div>
+    <div class="field field-narrow">
+      <label for="min_moves">Min solver moves</label>
+      <input type="text" id="min_moves" name="min_moves" value="{{ min_moves }}">
+    </div>
+    <div class="field">
+      <label for="theme">Themes</label>
+      <input type="text" id="theme" name="theme" value="{{ theme }}" placeholder="{{ chosen_themes | join(', ') }}">
+    </div>
+    <div class="field field-narrow">
+      <label for="pop">Min popularity</label>
+      <input type="text" id="pop" name="pop" value="{{ pop }}">
+    </div>
+    <div class="field">
+      <label>&nbsp;</label>
+      <button class="btn" type="submit">Find replacements</button>
+    </div>
+  </form>
+  <p class="tiny muted" style="margin-bottom:14px">
+    Leave themes blank to use the defaults above; type <span class="mono">any</span>
+    to ignore themes.
+  </p>
+
+  {% if not candidate_available %}
+  <p class="small muted">
+    The candidate pool is not built. Run
+    <span class="mono">.venv\Scripts\python -m scripts.build_candidates --rows 400000</span>
+    once, then reload.
+  </p>
+  {% elif candidates %}
+  <div class="candidate-grid">
+    {% for c in candidates %}
+    <article class="candidate">
+      <div class="candidate-board">{{ c.svg | safe }}</div>
+      <div class="candidate-body">
+        <div class="candidate-rating">
+          <b class="mono">{{ c.rating }}</b>
+          <span class="tiny {% if c.delta > 0 %}up{% elif c.delta < 0 %}down{% else %}muted{% endif %}">
+            {% if c.delta > 0 %}+{% endif %}{{ c.delta }}
+          </span>
+        </div>
+        <div class="tiny muted">{{ c.popularity }} pop · {{ c.plays }} plays · {{ c.solver_count }} moves</div>
+        <div class="theme-list" style="margin:6px 0 9px">
+          {% for t in c.themes[:5] %}
+          <span class="theme{% if t in c.shared %} shared{% endif %}">{{ t }}</span>
+          {% endfor %}
+        </div>
+        <button class="btn sm primary swap-btn" type="button" data-new-id="{{ c.id }}">Swap in</button>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="small muted">
+    No candidates in this window. Widen the rating window or type
+    <span class="mono">any</span> in the themes field.
+  </p>
+  {% endif %}
+</section>
+
+<details class="panel-box custom-panel" style="margin-top:18px">
+  <summary>Use a custom FEN instead</summary>
+  <p class="small muted" style="margin-top:10px; line-height:1.7">
+    Paste any legal position and a solution line. The side to move is the solver.
+    Alternate solver moves and opponent replies, and end on a solver move. Moves
+    can be UCI (<span class="mono">e2e4</span>) or SAN (<span class="mono">Nf3</span>).
+  </p>
+  <form id="custom-form" class="admin-filter" style="margin-top:14px">
+    <div class="field" style="flex:1 1 100%">
+      <label for="custom-fen">FEN — side to move is the solver</label>
+      <input type="text" id="custom-fen" name="fen" value="{{ puzzle.start_fen }}" spellcheck="false" autocomplete="off">
+    </div>
+    <div class="field" style="flex:1 1 100%">
+      <label for="custom-moves">Solution line</label>
+      <input type="text" id="custom-moves" name="moves" placeholder="e2e4 e7e5 g1f3 (or e4 e5 Nf3)" spellcheck="false" autocomplete="off">
+    </div>
+    <div class="field field-narrow">
+      <label for="custom-rating">Rating</label>
+      <input type="text" id="custom-rating" name="rating" value="{{ puzzle.rating }}">
+    </div>
+    <div class="field">
+      <label for="custom-themes">Themes (optional)</label>
+      <input type="text" id="custom-themes" name="themes" placeholder="fork, mateIn2">
+    </div>
+    <div class="field">
+      <label>&nbsp;</label>
+      <button class="btn primary" type="submit">Swap in custom puzzle</button>
+    </div>
+  </form>
+</details>
+
+<script type="application/json" id="admin-step-data">{{ step_data | tojson }}</script>
+<script type="module" src="/static/js/admin.js"></script>
+{% endblock %}

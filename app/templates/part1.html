@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Part 1{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Part 1 · {{ merged.total }} puzzles</p>
+    <h1>Category ladders</h1>
+    <p class="muted small" style="max-width: 720px">
+      {{ tracks | length }} tracks, each ordered from easier to harder with a steeper climb toward the top.
+      Solve a track on its own, or take the merged “All Part 1” curriculum, which interleaves every track by difficulty.
+    </p>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/analysis">Category analysis</a>
+    <a class="btn" href="/stats">View progress</a>
+  </div>
+</div>
+
+<section class="all-card">
+  <div>
+    <h2>All Part 1</h2>
+    <p>A single {{ merged.total }}-puzzle curriculum that mixes all {{ tracks | length }} motifs while climbing in rating.</p>
+    <div class="small muted" style="margin-top:8px">
+      Actual range {{ meta.actual_lo }}–{{ meta.actual_hi }} · {{ merged.solved }} solved · {{ merged.mistakes }} mistakes
+    </div>
+  </div>
+  <div class="progress">
+    <div class="progress-row"><span>{{ merged.solved }} / {{ merged.total }}</span><span>{{ ((merged.solved / merged.total * 100) if merged.total else 0) | round(0) | int }}%</span></div>
+    <div class="bar"><span style="width: {{ (merged.solved / merged.total * 100) if merged.total else 0 }}%"></span></div>
+    <div class="btn-row" style="margin-top: 12px">
+      <a class="btn primary" href="/play?pack=p1&track=all">{% if merged.solved %}Continue{% else %}Start{% endif %}</a>
+      <a class="btn" href="/play?pack=p1&track=all&filter=due">Due only</a>
+    </div>
+  </div>
+</section>
+
+<div class="track-grid">
+  {% for t in tracks %}
+  {% set pct = (t.solved / t.count * 100) if t.count else 0 %}
+  <a class="track" href="/play?pack=p1&track={{ t.key }}">
+    <div class="head">
+      <span class="num">#{{ loop.index }}</span>
+      <span class="name">{{ t.label }}</span>
+    </div>
+    <div class="range">
+      {% if t.min_rating and t.max_rating %}{{ t.min_rating }}–{{ t.max_rating }}{% else %}range unavailable{% endif %}
+      · {{ t.solved }} solved{% if t.mistakes %} · <span style="color:var(--red)">{{ t.mistakes }} to fix</span>{% endif %}
+    </div>
+    <div class="bar"><span style="width: {{ pct }}%"></span></div>
+    <span class="qty">{{ t.count }} puzzles</span>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,150 @@
+/* Clean Windows XP (Luna) theme */
+:root[data-ui-theme="xp"] {
+  color-scheme: light;
+  --bg: #ece9d8;
+  --bg-2: #e2dec8;
+  --bg-glow-1: rgba(36, 94, 219, 0.06);
+  --bg-glow-2: rgba(60, 158, 50, 0.05);
+  --sidebar-bg: linear-gradient(180deg, #7aa1e6 0%, #638be0 48%, #547bd3 100%);
+  --panel: #ffffff;
+  --panel-2: #f5f3ea;
+  --bar-bg: #d9d6c7;
+  --board-bg: #d4d0c8;
+  --line: #7f9db9;
+  --line-soft: #c5c2b2;
+  --hover-border: #316ac5;
+  --text: #111111;
+  --muted: #3d4858;
+  --muted-2: #5b6675;
+  --accent: #31982c;
+  --accent-2: #52bd4a;
+  --accent-ink: #ffffff;
+  --blue: #0054e3;
+  --blue-2: #3c81f3;
+  --blue-ink: #ffffff;
+  --purple: #6b3fa0;
+  --purple-2: #8a5cc2;
+  --yellow: #a86400;
+  --red: #c41e1e;
+  --orange: #e68b2c;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --shadow: 2px 3px 8px rgba(0, 29, 79, 0.18);
+  --mono: "Lucida Console", Consolas, monospace;
+  --sans: Tahoma, "Trebuchet MS", Verdana, sans-serif;
+  --feedback-info-bg: #eef4ff;
+  --feedback-info-border: #7aa1e6;
+  --feedback-info-text: #003c74;
+  --feedback-ok-bg: #eaf8e6;
+  --feedback-ok-border: #52bd4a;
+  --feedback-ok-text: #195d15;
+  --feedback-bad-bg: #fff0ee;
+  --feedback-bad-border: #d9534f;
+  --feedback-bad-text: #8b1111;
+  --feedback-warn-bg: #fff8e1;
+  --feedback-warn-border: #e68b2c;
+  --feedback-warn-text: #734200;
+}
+
+:root[data-ui-theme="xp"] body {
+  background: var(--bg);
+}
+
+:root[data-ui-theme="xp"] .sidebar {
+  background: var(--sidebar-bg);
+  border-right: 2px solid #003c74;
+  color: #ffffff;
+}
+
+:root[data-ui-theme="xp"] .brand {
+  color: #ffffff;
+  text-shadow: 1px 1px 1px rgba(0, 27, 85, 0.6);
+}
+
+:root[data-ui-theme="xp"] .brand .mark {
+  background: linear-gradient(180deg, #52bd4a, #278022);
+  border-color: #ffffff;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+:root[data-ui-theme="xp"] .nav a {
+  color: #eef4ff;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+:root[data-ui-theme="xp"] .nav a:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+:root[data-ui-theme="xp"] .nav a.active {
+  background: linear-gradient(180deg, #ffffff 0%, #d6e4f8 100%);
+  color: #003c74;
+  font-weight: 700;
+  border-color: #003c74;
+  box-shadow: none;
+}
+
+:root[data-ui-theme="xp"] .sidebar .rating-chip {
+  background: #ece9d8;
+  color: #111111;
+  border: 1px solid #003c74;
+}
+
+:root[data-ui-theme="xp"] .sidebar .rating-chip .value { color: #0054e3; }
+:root[data-ui-theme="xp"] .sidebar .rating-chip .label,
+:root[data-ui-theme="xp"] .sidebar .rating-chip .sub,
+:root[data-ui-theme="xp"] .sidebar-note { color: #1f3354; }
+:root[data-ui-theme="xp"] .sidebar-note { color: #e8f0ff; }
+
+:root[data-ui-theme="xp"] .panel-box,
+:root[data-ui-theme="xp"] .card,
+:root[data-ui-theme="xp"] .track,
+:root[data-ui-theme="xp"] .stat,
+:root[data-ui-theme="xp"] .trainer-panel,
+:root[data-ui-theme="xp"] .rating-card,
+:root[data-ui-theme="xp"] .all-card {
+  border-color: #7f9db9;
+  box-shadow: 0 2px 6px rgba(0, 44, 115, 0.10);
+}
+
+:root[data-ui-theme="xp"] .btn {
+  background: linear-gradient(180deg, #ffffff 0%, #ece9d8 60%, #dcd8c8 100%);
+  border: 1px solid #003c74;
+  color: #000000;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+:root[data-ui-theme="xp"] .btn:hover {
+  border-color: #003c74;
+  box-shadow: inset 0 0 0 2px #f8b636;
+}
+
+:root[data-ui-theme="xp"] .btn.primary {
+  background: linear-gradient(180deg, #5cc754 0%, #379c31 55%, #2a8325 100%);
+  border-color: #185715;
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-ui-theme="xp"] .btn.blue {
+  background: linear-gradient(180deg, #4b91ff 0%, #245edb 60%, #1948b8 100%);
+  border-color: #003c74;
+  color: #ffffff;
+}
+
+:root[data-ui-theme="xp"] .btn.ghost {
+  background: #f5f3ea;
+}
+
+:root[data-ui-theme="xp"] .panel-box > h2,
+:root[data-ui-theme="xp"] .all-card h2 {
+  color: #003c74;
+}
+
+:root[data-ui-theme="xp"] .eyebrow { color: #0054e3; }
+:root[data-ui-theme="xp"] .table tr:hover td { background: #eef4ff; }

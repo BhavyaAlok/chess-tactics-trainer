@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Phase 0 · {{ chapter.title }}{% endblock %}
+{% block content %}
+<div class="play-head">
+  <div>
+    <div class="btn-row" style="margin-bottom: 10px">
+      <a class="btn sm ghost" href="/phase0">← Phase 0</a>
+      <span class="badge green">Chapter {{ chapter.chapter_index + 1 }} of 13</span>
+      <span class="badge" id="chapter-progress-badge">{{ completed_ids | length }} / {{ public_examples | length }} examples</span>
+    </div>
+    <h1>{{ chapter.title }}</h1>
+    <p class="sub">{{ chapter.tagline }}</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn sm ghost" href="/admin/phase0/{{ chapter.track }}">Edit in Admin</a>
+    {% if prev_ch %}<a class="btn sm" href="/phase0/{{ prev_ch.track }}">← {{ prev_ch.title }}</a>{% endif %}
+    {% if next_ch %}<a class="btn sm primary" href="/phase0/{{ next_ch.track }}">Next: {{ next_ch.title }} →</a>{% else %}<a class="btn sm blue" href="/play?pack=p0_tagged">Next: 50-Puzzle Check →</a>{% endif %}
+  </div>
+</div>
+
+<nav class="lesson-toc" aria-label="Chapter sections">
+  <a class="btn sm ghost" href="#basic-theory">Basic theory</a>
+  {% for c in chapter.concepts %}
+  <a class="btn sm ghost" href="#concept-{{ loop.index }}">{{ c.title }}</a>
+  {% endfor %}
+  {% for ex in public_examples %}
+  <a class="btn sm ghost" href="#example-{{ loop.index }}" id="toc-ex-{{ ex.id }}">Ex {{ loop.index }} (~{{ ex.target_rating }})</a>
+  {% endfor %}
+</nav>
+
+<section class="panel-box lesson-theory" id="basic-theory">
+  <div class="btn-row">
+    <p class="eyebrow" style="margin-bottom: 0">Basic Theory · Primer Only</p>
+  </div>
+  <h2>How {{ chapter.title }} works</h2>
+  <p class="muted small">
+    This guide is only meant to familiarize you with the basic idea—it is not exhaustive. The main goal is practicing the 1,000-puzzle curriculum in Part 1.
+  </p>
+  <p class="lesson-prose">{{ chapter.basic_theory }}</p>
+  {% if chapter.checklist %}
+  <div class="lesson-checklist">
+    <div class="small" style="font-weight: 600; margin-bottom: 6px">Over-the-board checklist</div>
+    <ul>
+      {% for item in chapter.checklist %}
+      <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</section>
+
+<h2 class="lesson-section-heading">Key Patterns &amp; Diagrams</h2>
+<div class="concept-list">
+  {% for c in chapter.concepts %}
+  <article class="panel-box concept-card" id="concept-{{ loop.index }}" data-concept-idx="{{ loop.index0 }}">
+    <div class="concept-copy">
+      <div class="btn-row">
+        <span class="badge blue">Pattern {{ loop.index }}</span>
+        {% if c.status != 'approved' %}<span class="badge yellow">Draft</span>{% endif %}
+      </div>
+      <h3>{{ c.title }}</h3>
+      <p class="lesson-prose">{{ c.summary }}</p>
+      {% if c.bullets %}
+      <ul class="lesson-bullets">
+        {% for b in c.bullets %}
+        <li>{{ b }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <p class="concept-caption" id="concept-caption-{{ loop.index0 }}">{{ c.caption }}</p>
+    </div>
+    <div class="concept-board-col">
+      <div class="mini-board-shell">
+        <div class="mini-board" id="concept-board-{{ loop.index0 }}"></div>
+      </div>
+      <div class="board-toolbar">
+        <span class="badge" id="concept-step-label-{{ loop.index0 }}">Start</span>
+        <div class="move-nav">
+          <button class="btn sm ghost" type="button" data-concept-nav="{{ loop.index0 }}:first" title="Start">⏮</button>
+          <button class="btn sm ghost" type="button" data-concept-nav="{{ loop.index0 }}:prev" title="Previous">◀</button>
+          <button class="btn sm ghost" type="button" data-concept-nav="{{ loop.index0 }}:next" title="Next">▶</button>
+          <button class="btn sm ghost" type="button" data-concept-nav="{{ loop.index0 }}:last" title="End">⏭</button>
+        </div>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+
+<h2 class="lesson-section-heading">5 Worked Examples (800 → 1900)</h2>
+<p class="muted small" style="margin-bottom: 14px">
+  Try each position on the board. Use <strong>Pattern hint</strong> once to highlight key squares, twice for the move arrow. Unrated practice.
+</p>
+<div class="example-list">
+  {% for ex in public_examples %}
+  <article class="panel-box example-card{% if ex.completed %} is-done{% endif %}" id="example-{{ loop.index }}" data-ex-idx="{{ loop.index0 }}" data-ex-id="{{ ex.id }}">
+    <div class="example-board-col">
+      <div class="turn-banner" id="ex-turn-{{ loop.index0 }}">
+        {% if ex.orientation == 'w' %}
+        <span class="turn-shape white-sq" aria-hidden="true"></span><span>White to move</span>
+        {% else %}
+        <span class="turn-shape black-tri" aria-hidden="true"></span><span>Black to move</span>
+        {% endif %}
+      </div>
+      <div class="board-shell example-board-shell">
+        <div class="mini-board" id="ex-board-{{ loop.index0 }}"></div>
+        <div class="promotion hidden" id="ex-promo-{{ loop.index0 }}">
+          <div class="box">
+            <button type="button" data-promo="q">♕</button>
+            <button type="button" data-promo="r">♖</button>
+            <button type="button" data-promo="b">♗</button>
+            <button type="button" data-promo="n">♘</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="example-panel">
+      <div class="panel-head">
+        <div>
+          <span class="badge">Example {{ loop.index }} · target ~{{ ex.target_rating }}</span>
+          <h3 style="margin-top: 8px">Rating {{ ex.rating }}</h3>
+        </div>
+        <span class="badge {% if ex.completed %}green{% endif %}" id="ex-status-{{ loop.index0 }}">
+          {% if ex.completed %}Completed{% else %}{{ ex.solver_moves_count }} move{{ '' if ex.solver_moves_count == 1 else 's' }}{% endif %}
+        </span>
+      </div>
+
+      <div class="meta-row">
+        {% for t in ex.themes[:5] %}
+        <span class="theme">{{ t }}</span>
+        {% endfor %}
+      </div>
+
+      <div class="feedback info" id="ex-feedback-{{ loop.index0 }}">Play the winning move on the board.</div>
+      <div class="puzzle-note after hidden" id="ex-explain-box-{{ loop.index0 }}">
+        <span class="note-label">Breakdown</span>
+        <div id="ex-explain-text-{{ loop.index0 }}"></div>
+      </div>
+
+      <div class="btn-row" style="margin-top: auto">
+        <button class="btn sm" type="button" id="ex-hint-{{ loop.index0 }}">Pattern hint</button>
+        <button class="btn sm" type="button" id="ex-sol-{{ loop.index0 }}">Show solution</button>
+        <button class="btn sm ghost" type="button" id="ex-reset-{{ loop.index0 }}">Reset</button>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+
+<div class="panel-box lesson-footer-nav">
+  <div>
+    {% if prev_ch %}<a class="btn" href="/phase0/{{ prev_ch.track }}">← Previous: {{ prev_ch.title }}</a>{% else %}<a class="btn" href="/phase0">← All chapters</a>{% endif %}
+  </div>
+  <div class="btn-row">
+    {% if next_ch %}
+    <a class="btn primary" href="/phase0/{{ next_ch.track }}">Next chapter: {{ next_ch.title }} →</a>
+    {% else %}
+    <a class="btn blue" href="/play?pack=p0_tagged">Start 50-Puzzle Tagged Check →</a>
+    {% endif %}
+  </div>
+</div>
+
+<script id="phase0-chapter-data" type="application/json">{{ {
+  "track": chapter.track,
+  "concepts": chapter.concepts,
+  "examples": public_examples
+} | tojson }}</script>
+<script type="module" src="/static/js/phase0_lesson.js?v={{ asset_v }}"></script>
+{% endblock %}

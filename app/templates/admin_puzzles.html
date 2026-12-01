@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Admin · Puzzles{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Admin mode</p>
+    <h1>Puzzle browser</h1>
+    <p class="muted small">
+      {{ total }} matching puzzles. Click an id to open the viewer.
+    </p>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/admin">← Admin home</a>
+    <a class="btn" href="/admin/puzzles">Clear filters</a>
+  </div>
+</div>
+
+<section class="panel-box" style="margin-bottom:16px">
+  <form method="get" action="/admin/puzzles" class="admin-filter">
+    <div class="field">
+      <label for="pack">Pack</label>
+      <select id="pack" name="pack">
+        <option value="" {% if not pack %}selected{% endif %}>All packs</option>
+        <option value="p1" {% if pack == 'p1' %}selected{% endif %}>Part 1</option>
+        <option value="p2" {% if pack == 'p2' %}selected{% endif %}>Part 2</option>
+        <option value="p3" {% if pack == 'p3' %}selected{% endif %}>Part 3</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="track">Part 1 track</label>
+      <select id="track" name="track">
+        <option value="">All tracks</option>
+        {% for t in tracks %}
+        <option value="{{ t.key }}" {% if track == t.key %}selected{% endif %}>{{ t.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        {% for value, label in [('all','Any status'), ('pending','Pending'), ('swapped','Swapped'), ('solved','Solved'), ('unsolved','Not solved'), ('mistakes','Mistakes')] %}
+        <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="q">Search</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="id, FEN, theme…">
+    </div>
+    <div class="field field-narrow">
+      <label for="rating_min">Rating min</label>
+      <input type="text" id="rating_min" name="rating_min" value="{{ rating_min if rating_min is not none else '' }}" placeholder="800">
+    </div>
+    <div class="field field-narrow">
+      <label for="rating_max">Rating max</label>
+      <input type="text" id="rating_max" name="rating_max" value="{{ rating_max if rating_max is not none else '' }}" placeholder="2800">
+    </div>
+    <div class="field field-narrow">
+      <label for="per_page">Rows</label>
+      <select id="per_page" name="per_page">
+        {% for n in (25, 50, 100) %}
+        <option value="{{ n }}" {% if per_page == n %}selected{% endif %}>{{ n }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>&nbsp;</label>
+      <button class="btn primary" type="submit">Filter</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel-box">
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Puzzle</th>
+          <th>Pack</th>
+          <th>Track</th>
+          <th class="num">Rating</th>
+          <th>Themes</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% set e = row.entry %}
+        <tr>
+          <td>
+            <a class="mono" href="/admin/puzzle/{{ e.id }}">{{ e.id }}</a>
+            {% if row.swapped %}<div class="tiny muted">slot <a class="mono" href="/admin/puzzle/{{ row.slot_id }}">{{ row.slot_id }}</a></div>{% endif %}
+          </td>
+          <td><span class="badge {% if row.pack == 'p1' %}green{% elif row.pack == 'p2' %}blue{% else %}purple{% endif %}">{{ row.pack | upper }}</span></td>
+          <td class="small">{{ e.track or '—' }}</td>
+          <td class="num">{{ e.rating }}</td>
+          <td>
+            <div class="theme-list">
+              {% for t in (e.themes or [])[:5] %}<span class="theme">{{ t }}</span>{% endfor %}
+            </div>
+          </td>
+          <td>
+            <div class="btn-row">
+              {% if row.pending %}<span class="badge yellow">pending</span>{% endif %}
+              {% if row.swapped %}<span class="badge blue">swapped</span>{% endif %}
+              {% if row.state and row.state.solved %}<span class="badge green">solved</span>{% endif %}
+              {% if row.state and row.state.wrong and not row.state.solved %}<span class="badge red">mistake</span>{% endif %}
+              {% if not row.pending and not row.swapped and not (row.state and row.state.solved) and not (row.state and row.state.wrong) %}<span class="tiny muted">—</span>{% endif %}
+            </div>
+          </td>
+          <td><a class="btn sm" href="/admin/puzzle/{{ e.id }}">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="small muted">No puzzles match those filters.</p>
+  {% endif %}
+
+  <div class="pager">
+    <span class="tiny muted">Page {{ page }} of {{ pages }}</span>
+    <div class="btn-row">
+      {% if page > 1 %}
+      <a class="btn sm" href="/admin/puzzles?{% if base_query %}{{ base_query }}&{% endif %}page={{ page - 1 }}">← Prev</a>
+      {% endif %}
+      {% if page < pages %}
+      <a class="btn sm" href="/admin/puzzles?{% if base_query %}{{ base_query }}&{% endif %}page={{ page + 1 }}">Next →</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

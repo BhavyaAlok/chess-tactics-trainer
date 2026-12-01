@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Local curation tools</p>
+    <h1>Admin mode</h1>
+    <p class="muted small">
+      Browse every puzzle, swap in a similar-rated replacement, and flag positions
+      for later. Edits are stored in <span class="mono">data/admin.json</span>;
+      the committed packs are never rewritten.
+    </p>
+  </div>
+  <div class="btn-row">
+    <a class="btn primary" href="/admin/puzzles">Browse all puzzles</a>
+    <a class="btn blue" href="/admin/phase0">Review Phase 0 lessons</a>
+    <a class="btn" href="/admin/puzzles?status=pending">Pending list</a>
+    <a class="btn" href="/admin/puzzles?status=swapped">Swapped</a>
+  </div>
+</div>
+
+{% if not candidate_available %}
+<section class="panel-box" style="margin-bottom:16px; border-color: rgba(242,204,96,.35); background: rgba(242,204,96,.05)">
+  <h2>Replacement pool not built</h2>
+  <p class="small muted" style="line-height:1.7">
+    The viewer works now, but swap suggestions need the candidate database.
+    Build it once with:
+  </p>
+  <p class="mono small" style="margin-top:8px">.venv\Scripts\python -m scripts.build_candidates --rows 400000</p>
+</section>
+{% endif %}
+
+<div class="stat-strip" style="margin-bottom:18px">
+  <div class="stat"><div class="n green">{{ total }}</div><div class="l">Puzzles in packs</div></div>
+  <div class="stat"><div class="n yellow">{{ pending_count }}</div><div class="l">Pending</div></div>
+  <div class="stat"><div class="n blue">{{ swapped }}</div><div class="l">Swapped in</div></div>
+  <div class="stat"><div class="n purple">{{ candidate_meta.count or 0 }}</div><div class="l">Candidate pool</div></div>
+</div>
+
+<div class="grid-2">
+  <section class="panel-box">
+    <h2>Replacement pool</h2>
+    {% if candidate_available %}
+    <p class="small muted" style="line-height:1.8">
+      {{ candidate_meta.count }} puzzles · {{ candidate_meta.min_rating }}–{{ candidate_meta.max_rating }} ·
+      {{ candidate_meta.themes }} themes.<br>
+      Seed <span class="mono">{{ candidate_meta.seed }}</span> · built
+      <span class="mono">{{ candidate_meta.built_at[:19] | replace('T', ' ') if candidate_meta.built_at else '—' }}</span>.
+    </p>
+    <p class="tiny muted" style="margin-top:10px; line-height:1.6">
+      This pool is separate from the 3,302 curated puzzles. It is used only when
+      you ask for replacements, so the curriculum and your progress are stable.
+    </p>
+    {% else %}
+    <p class="small muted">Run the build command above, then reload this page.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel-box">
+    <h2>Tracks</h2>
+    <div class="theme-list">
+      {% for t in tracks %}
+      <a class="theme" href="/admin/puzzles?pack=p1&track={{ t.key }}">{{ t.label }} · {{ t.present }}</a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<section class="panel-box" style="margin-top:18px">
+  <h2>Recent admin changes</h2>
+  {% if audit %}
+  <table class="table">
+    <thead><tr><th>When</th><th>Action</th><th>Puzzle</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for a in audit %}
+      <tr>
+        <td class="mono tiny">{{ a.at[:19] | replace('T', ' ') }}</td>
+        <td>{{ a.action }}</td>
+        <td class="mono tiny">
+          {% if a.new_id %}<a href="/admin/puzzle/{{ a.new_id }}">{{ a.new_id }}</a>{% elif a.puzzle_id %}<a href="/admin/puzzle/{{ a.puzzle_id }}">{{ a.puzzle_id }}</a>{% else %}—{% endif %}
+        </td>
+        <td class="small muted">
+          {% if a.action == 'swap' %}
+            {{ a.old_id }} → {{ a.new_id }}
+            {% if a.old_rating is not none and a.new_rating is not none %}({{ a.old_rating }} → {{ a.new_rating }}){% endif %}
+          {% elif a.action == 'restore' %}
+            restored {{ a.old_id }}
+          {% elif a.action == 'custom' %}
+            custom FEN · rating {{ a.rating }}
+          {% elif a.note %}
+            {{ a.note }}
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="small muted">No swaps or pending flags yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Admin · Phase 0 · {{ chapter.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Admin · Phase 0 · Chapter {{ chapter.chapter_index + 1 }}</p>
+    <h1>{{ chapter.title }}</h1>
+    <p class="muted small">
+      Folder: <span class="mono">data/phase0/chapters/{{ chapter.track }}/</span> · Edits save directly to <span class="mono">lesson.json</span>.
+    </p>
+  </div>
+  <div class="btn-row">
+    <a class="btn sm" href="/admin/phase0">← All chapters</a>
+    <a class="btn sm blue" href="/phase0/{{ chapter.track }}">Preview lesson</a>
+    {% if prev_ch %}<a class="btn sm ghost" href="/admin/phase0/{{ prev_ch.track }}">← {{ prev_ch.title }}</a>{% endif %}
+    {% if next_ch %}<a class="btn sm ghost" href="/admin/phase0/{{ next_ch.track }}">{{ next_ch.title }} →</a>{% endif %}
+  </div>
+</div>
+
+{% if images or notes_text %}
+<details class="panel-box custom-panel" style="margin-bottom: 18px" {% if images %}open{% endif %}>
+  <summary>Folder inputs ({{ images | length }} screenshot{{ '' if images | length == 1 else 's' }}{% if notes_text %}, notes.md{% endif %})</summary>
+  {% if notes_text %}
+  <pre class="notes-preview">{{ notes_text }}</pre>
+  {% endif %}
+  {% if images %}
+  <div class="ref-image-grid">
+    {% for img in images %}
+    <figure class="ref-image-card">
+      <img src="/admin/phase0/{{ chapter.track }}/image/{{ img }}" alt="{{ img }}" loading="lazy">
+      <figcaption class="mono tiny muted">{{ img }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+</details>
+{% endif %}
+
+<section class="panel-box" style="margin-bottom: 20px">
+  <h2 style="margin-bottom: 12px">Basic theory &amp; checklist</h2>
+  <form id="theory-form" class="admin-form-grid">
+    <div class="field">
+      <label for="th-title">Chapter title</label>
+      <input type="text" id="th-title" value="{{ chapter.title }}">
+    </div>
+    <div class="field">
+      <label for="th-tagline">Tagline</label>
+      <input type="text" id="th-tagline" value="{{ chapter.tagline }}">
+    </div>
+    <div class="field wide">
+      <label for="th-basic">Basic theory</label>
+      <textarea id="th-basic" rows="4">{{ chapter.basic_theory }}</textarea>
+    </div>
+    <div class="field wide">
+      <label for="th-checklist">Checklist (one bullet per line)</label>
+      <textarea id="th-checklist" rows="3">{{ chapter.checklist | join('\n') }}</textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" type="submit">Save theory</button>
+    </div>
+  </form>
+</section>
+
+<div class="section-head" style="margin-bottom: 12px">
+  <h2>Concept Diagrams (<span id="concept-count">{{ chapter.concepts | length }}</span>)</h2>
+  <button class="btn primary sm" type="button" id="add-concept-btn">+ Add concept</button>
+</div>
+
+<div id="concept-editor-list" class="concept-list"></div>
+
+<script id="admin-phase0-data" type="application/json">{{ {
+  "track": chapter.track,
+  "concepts": chapter.concepts
+} | tojson }}</script>
+<script type="module" src="/static/js/admin_phase0.js?v={{ asset_v }}"></script>
+{% endblock %}

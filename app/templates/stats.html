@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Stats{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Progress</p>
+    <h1>Your numbers</h1>
+    <p class="muted small">Everything is stored in a local SQLite file. No accounts, no network.</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/analysis">Category analysis</a>
+    <a class="btn" href="/settings">Export data</a>
+  </div>
+</div>
+
+<div class="stat-strip">
+  <div class="stat"><div class="n green">{{ d.solved }}</div><div class="l">Solved</div></div>
+  <div class="stat"><div class="n blue">{{ d.attempts }}</div><div class="l">Attempts</div></div>
+  <div class="stat"><div class="n yellow">{% if d.accuracy is not none %}{{ (d.accuracy * 100) | round(1) }}%{% else %}—{% endif %}</div><div class="l">Accuracy</div></div>
+  <div class="stat"><div class="n red">{{ d.mistakes }}</div><div class="l">Unsolved mistakes</div></div>
+  <div class="stat"><div class="n purple">{{ (d.total_time_ms // 60000) }}m</div><div class="l">Time in puzzles</div></div>
+</div>
+
+<div class="grid-2" style="margin-bottom: 18px">
+  <section class="panel-box">
+    <h2>Rating history</h2>
+    {% if d.rating_history %}
+      <svg class="chart" id="rating-chart" viewBox="0 0 640 180" preserveAspectRatio="none" role="img" aria-label="Rating history"></svg>
+      <div class="small muted" style="margin-top: 8px">Current <b class="mono" style="color:var(--accent)">{{ d.rating }}</b> · {{ d.rating_history | length }} rated puzzles</div>
+    {% else %}
+      <p class="muted small" style="padding: 36px 0; text-align: center">Solve a new puzzle to start the rating graph.</p>
+    {% endif %}
+  </section>
+  <section class="panel-box">
+    <h2>Parts</h2>
+    {% for key, label in [('p1','Part 1 · Categories')] %}
+      {% set p = d.per_pack.get(key, {}) %}
+      {% set pct = (p.solved / p.total * 100) if p.total else 0 %}
+      <div style="margin-bottom: 15px">
+        <div class="progress-row"><span>{{ label }}</span><span class="mono">{{ p.solved }} / {{ p.total }}</span></div>
+        <div class="bar {% if key == 'p2' %}blue{% elif key == 'p3' %}purple{% endif %}"><span style="width: {{ pct }}%"></span></div>
+        <div class="tiny muted" style="margin-top: 4px">{{ p.attempted }} seen · {{ p.mistakes }} to fix · {{ p.revealed }} revealed</div>
+      </div>
+    {% endfor %}
+    <div class="divider" style="margin: 16px 0"></div>
+    <div class="small muted">First-try rate <b class="mono" style="color:var(--text)">{% if d.first_try_rate is not none %}{{ (d.first_try_rate * 100) | round(1) }}%{% else %}—{% endif %}</b> · mastered <b class="mono" style="color:var(--text)">{{ d.mastered }}</b> · due <b class="mono" style="color:var(--text)">{{ d.due }}</b></div>
+  </section>
+</div>
+
+<section class="panel-box" style="margin-bottom: 18px">
+  <h2>Part 1 tracks</h2>
+  {% if d.per_track %}
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead><tr><th>Track</th><th>Seen</th><th>Solved</th><th>To fix</th><th>Progress</th></tr></thead>
+      <tbody>
+        {% for key in d.per_track.keys() | sort %}
+        {% set p = d.per_track[key] %}
+        <tr>
+          <td>{{ labels.get(key, key) }}</td>
+          <td class="num">{{ p.attempted }}</td>
+          <td class="num">{{ p.solved }}</td>
+          <td class="num">{% if p.mistakes %}<span style="color:var(--red)">{{ p.mistakes }}</span>{% else %}0{% endif %}</td>
+          <td style="min-width: 160px">
+            {% set total = track_totals.get(key, 0) %}
+            <div class="bar"><span style="width: {{ (p.solved / total * 100) if total else 0 }}%"></span></div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted small">No Part 1 attempts yet.</p>
+  {% endif %}
+</section>
+
+<div class="grid-2">
+  <section class="panel-box">
+    <h2>Recent sessions</h2>
+    {% if d.sessions %}
+    <table class="table">
+      <thead><tr><th>When</th><th>Set</th><th>Solved</th><th>First try</th></tr></thead>
+      <tbody>
+        {% for s in d.sessions %}
+        <tr>
+          <td class="tiny muted">{{ s.ended_at[:16] | replace('T', ' ') }}</td>
+          <td>
+            {% if s.pack %}<span class="badge">{{ s.pack }}</span>{% else %}<span class="badge">review</span>{% endif %}
+            {% if s.track %}<span class="tiny muted">{{ s.track }}</span>{% endif %}
+          </td>
+          <td class="num">{{ s.solved }}/{{ s.total }}</td>
+          <td class="num">{{ s.first_try }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="muted small">No completed sessions yet.</p>
+    {% endif %}
+  </section>
+  <section class="panel-box">
+    <h2>Recent attempts</h2>
+    {% if d.recent %}
+    <table class="table">
+      <thead><tr><th>Puzzle</th><th>Result</th><th>Time</th></tr></thead>
+      <tbody>
+        {% for a in d.recent %}
+        <tr>
+          <td class="mono tiny">{{ a.puzzle_id }}</td>
+          <td>
+            {% if a.result == 'solved' %}<span class="badge green">solved</span>
+            {% elif a.result == 'revealed' %}<span class="badge yellow">revealed</span>
+            {% else %}<span class="badge red">{{ a.result }}</span>{% endif %}
+            {% if a.first_try %}<span class="tiny muted">first try</span>{% endif %}
+          </td>
+          <td class="num tiny">{% if a.time_ms %}{{ (a.time_ms / 1000) | round(1) }}s{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="muted small">No attempts yet.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel-box" style="margin-top: 18px">
+  <h2>Dataset</h2>
+  <div class="small muted" style="line-height:1.8">
+    Source: {{ manifest.source or 'Lichess/chess-puzzles' }} · License: {{ manifest.source_license or 'CC0' }}<br>
+    Sample: {{ manifest.report.sample_puzzles if manifest.report else '—' }} parsed puzzles from a uniform 100,000-row draw ·
+    seed <span class="mono">{{ manifest.seed }}</span><br>
+    Generated: <span class="mono">{{ manifest.generated_at[:19] | replace('T', ' ') if manifest.generated_at else '—' }}</span>
+  </div>
+</section>
+
+<script>window.CTP_HISTORY = {{ d.rating_history | tojson }};</script>
+<script>
+(function () {
+  const data = window.CTP_HISTORY || [];
+  const svg = document.getElementById("rating-chart");
+  if (!svg || data.length < 2) return;
+  const W = 640, H = 180, P = 26;
+  const values = data.map(d => d.rating);
+  let lo = Math.min(...values), hi = Math.max(...values);
+  if (lo === hi) { lo -= 10; hi += 10; }
+  const pad = Math.max(8, (hi - lo) * 0.1);
+  lo -= pad; hi += pad;
+  const x = i => P + (W - 2 * P) * (i / (data.length - 1));
+  const y = v => H - P - (H - 2 * P) * ((v - lo) / (hi - lo));
+  const pts = data.map((d, i) => `${x(i).toFixed(1)},${y(d.rating).toFixed(1)}`);
+  const ns = "http://www.w3.org/2000/svg";
+  const area = document.createElementNS(ns, "polygon");
+  area.setAttribute("points", `${P},${H - P} ${pts.join(" ")} ${W - P},${H - P}`);
+  area.setAttribute("class", "area");
+  svg.appendChild(area);
+  const line = document.createElementNS(ns, "polyline");
+  line.setAttribute("points", pts.join(" "));
+  line.setAttribute("class", "line");
+  svg.appendChild(line);
+  [lo, (lo + hi) / 2, hi].forEach(v => {
+    const g = document.createElementNS(ns, "line");
+    g.setAttribute("x1", P); g.setAttribute("x2", W - P);
+    g.setAttribute("y1", y(v)); g.setAttribute("y2", y(v));
+    g.setAttribute("class", "grid");
+    svg.appendChild(g);
+    const t = document.createElementNS(ns, "text");
+    t.setAttribute("x", 2); t.setAttribute("y", y(v) + 3);
+    t.textContent = Math.round(v);
+    svg.appendChild(t);
+  });
+  const last = data[data.length - 1];
+  const dot = document.createElementNS(ns, "circle");
+  dot.setAttribute("cx", x(data.length - 1)); dot.setAttribute("cy", y(last.rating));
+  dot.setAttribute("r", 3.5); dot.setAttribute("fill", "#7ee787");
+  svg.appendChild(dot);
+})();
+</script>
+{% endblock %}

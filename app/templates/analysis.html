@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Category Analysis{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Category breakdown</p>
+    <h1>Priority-exclusive puzzle counts</h1>
+    <p class="muted small" style="max-width: 760px">
+      Every puzzle is counted <b>once</b> by your exact priority order (#1 to #13).
+      If a puzzle matches multiple motifs (for example <span class="mono">mateIn1</span> and
+      <span class="mono">attraction</span>), it goes to the higher-priority category so totals stay exact.
+      <b>Attacking the king</b> is merged into a single category.
+    </p>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/part1">← Part 1 chapters</a>
+    <a class="btn" href="/stats">View stats</a>
+  </div>
+</div>
+
+<div class="stat-strip">
+  <div class="stat"><div class="n green">{{ report.totals.p1 }}</div><div class="l">Part 1 puzzles</div></div>
+  <div class="stat"><div class="n blue">{{ report.totals.all_packs }}</div><div class="l">All packs (P1–P3)</div></div>
+  <div class="stat"><div class="n purple">{{ "{:,}".format(report.totals.strict_p1) if report.totals.strict_p1 is not none else "—" }}</div><div class="l">Strict 12–23 (100k)</div></div>
+  <div class="stat"><div class="n yellow">{{ "{:,}".format(report.totals.sample) if report.totals.sample is not none else "—" }}</div><div class="l">100k sample</div></div>
+  <div class="stat"><div class="n green">{{ "{:,}".format(report.totals.candidates) if report.totals.candidates is not none else "—" }}</div><div class="l">400k pool (valid)</div></div>
+</div>
+
+<section class="panel-box" style="margin-bottom: 18px; overflow-x: auto">
+  <h2>Part 1 &amp; Pool Breakdown (Priority Order)</h2>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Prio</th>
+        <th>Category</th>
+        <th class="num">Track quota</th>
+        <th class="num">Part 1 (prio)</th>
+        <th class="num">12–1599</th>
+        <th class="num">16–1899</th>
+        <th class="num">19–2099</th>
+        <th class="num">2100+</th>
+        <th class="num">All packs</th>
+        <th class="num">100k sample</th>
+        <th class="num">400k pool</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in report.rows %}
+      <tr>
+        <td class="mono muted">#{{ r.priority }}</td>
+        <td>
+          <a href="/play?pack=p1&track={{ r.key }}" style="font-weight:600">{{ r.label }}</a>
+          <div class="theme-list" style="margin-top:4px">
+            {% for t in r.themes %}<span class="theme">{{ t }}</span>{% endfor %}
+          </div>
+        </td>
+        <td class="num">{{ r.p1_assigned }}</td>
+        <td class="num">
+          <b>{{ r.p1_priority }}</b>
+          <span class="tiny muted">({{ r.p1_pct | round(1) }}%)</span>
+        </td>
+        <td class="num muted">{{ r.p1_bands[0] }}</td>
+        <td class="num muted">{{ r.p1_bands[1] }}</td>
+        <td class="num muted">{{ r.p1_bands[2] }}</td>
+        <td class="num muted">{{ r.p1_bands[3] }}</td>
+        <td class="num">{{ r.all_packs_priority }}</td>
+        <td class="num">
+          {% if r.sample_priority is not none %}
+            {{ "{:,}".format(r.sample_priority) }}
+            <span class="tiny muted">({{ r.sample_pct | round(1) }}%)</span>
+          {% else %}—{% endif %}
+        </td>
+        <td class="num">
+          {% if r.candidates_priority is not none %}
+            <b>{{ "{:,}".format(r.candidates_priority) }}</b>
+            <span class="tiny muted">({{ r.candidates_pct | round(1) }}%)</span>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      {% if report.other.all_packs_priority or (report.other.sample_priority or 0) or (report.other.candidates_priority or 0) %}
+      <tr style="border-top: 1px solid var(--line)">
+        <td class="mono muted">—</td>
+        <td><b>{{ report.other.label }}</b></td>
+        <td class="num">{{ report.other.p1_assigned }}</td>
+        <td class="num">{{ report.other.p1_priority }}</td>
+        <td class="num muted">{{ report.other.p1_bands[0] }}</td>
+        <td class="num muted">{{ report.other.p1_bands[1] }}</td>
+        <td class="num muted">{{ report.other.p1_bands[2] }}</td>
+        <td class="num muted">{{ report.other.p1_bands[3] }}</td>
+        <td class="num">{{ report.other.all_packs_priority }}</td>
+        <td class="num">
+          {% if report.other.sample_priority is not none %}
+            {{ "{:,}".format(report.other.sample_priority) }}
+            <span class="tiny muted">({{ report.other.sample_pct | round(1) }}%)</span>
+          {% else %}—{% endif %}
+        </td>
+        <td class="num">
+          {% if report.other.candidates_priority is not none %}
+            <b>{{ "{:,}".format(report.other.candidates_priority) }}</b>
+            <span class="tiny muted">({{ report.other.candidates_pct | round(1) }}%)</span>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endif %}
+    </tbody>
+    <tfoot>
+      <tr style="border-top: 2px solid var(--line); font-weight: 700">
+        <td></td>
+        <td>Total (exact, no double counting)</td>
+        <td class="num">{{ report.totals.p1 }}</td>
+        <td class="num">{{ report.totals.p1 }}</td>
+        <td class="num" colspan="4"></td>
+        <td class="num">{{ report.totals.all_packs }}</td>
+        <td class="num">{% if report.totals.sample is not none %}{{ "{:,}".format(report.totals.sample) }}{% else %}—{% endif %}</td>
+        <td class="num">{% if report.totals.candidates is not none %}{{ "{:,}".format(report.totals.candidates) }}{% else %}—{% endif %}</td>
+      </tr>
+    </tfoot>
+  </table>
+</section>
+{% endblock %}
