@@ -162,6 +162,21 @@ Review modes are available from **Review**:
 Deck filters: `all`, `new`, `unsolved`, `wrong`, `revealed`, `solved`, and
 `due` (the dropdown on the play page switches between them).
 
+## Dev vs Prod (GitHub Pages)
+
+The repository supports two modes from the same codebase:
+
+- **Development (`dev` branch / local `python run.py`):** Full FastAPI app + SQLite (`data/progress.db`) + `/admin` and `/admin/phase0` curation tools. Install everything with `pip install -r requirements-dev.txt`. Set `ENABLE_ADMIN=false` if you want to run FastAPI locally without exposing Admin routes.
+- **Production (`main` branch / GitHub Pages static site):** Pushing to `main` triggers `.github/workflows/pages.yml`, which runs `python -m scripts.build_static --out dist --base-path ...` (using only lightweight `requirements.txt`, no `pyarrow` or test dependencies) and deploys `dist/` to GitHub Pages.
+  - Excludes `/admin` and `/admin/phase0` completely.
+  - Runs 100% statically with client-side `chess.js` move/hint/solution/analysis checking and `localStorage` persistence (`ctp.progress.v1`, using the same JSON schema so Settings Export/Import works cleanly across SQLite and GitHub Pages).
+
+Build and inspect the static bundle locally anytime:
+
+```bash
+python -m scripts.build_static --out dist
+```
+
 ## Admin mode
 
 Open **Admin** in the sidebar (or `/admin`). This is a local curation tool, not a
@@ -277,6 +292,8 @@ the solver-only moves.
 
 ## Tests
 
+Install dev dependencies (`pip install -r requirements-dev.txt`), then run:
+
 ```bash
 .venv\Scripts\python -m pytest -q
 ```
@@ -303,9 +320,11 @@ app/                 FastAPI app, templates, static assets
   phase0.py          Phase 0 hub, lesson pages, unrated example API
   templating.py      shared Jinja2 templates & asset versioning
   static/js/
+    backend.js       dual FastAPI / static-browser API + Elo/Leitner adapter
     board_utils.js   shared cm-chessboard creation, arrows/markers, stepping
     play.js          trainer board controller
     phase0_lesson.js Phase 0 scrollable diagram + example boards
+    static_hydrate.js hydrates pre-rendered static HTML pages from localStorage
     admin.js         Admin puzzle viewer & swap controls
     admin_phase0.js  Admin Phase 0 diagram editor
 tactics/             dataset pipeline & chess helpers
@@ -319,7 +338,7 @@ tactics/             dataset pipeline & chess helpers
   packs.py           pack JSON/manifest writers
   phase0.py          Phase 0 65/50/100 sampler from candidates.db
   sampling.py        quota selection with fallbacks
-scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, validate_packs, build_candidates
+scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, validate_packs, build_candidates, build_static
 data/packs/          committed puzzle packs (Parts 1–3 + Phase 0) + manifest
 data/phase0/chapters/ per-chapter Phase 0 theory (`lesson.json`), `notes.md`, screenshots
 data/progress.db     created on first run (gitignored)
@@ -342,6 +361,8 @@ Vendored front-end dependencies (no build step, no CDN):
   the Settings page; erasing progress requires typing `RESET`.
 - Python 3.11+ is supported. On Python 3.14 the standard-library
   `compression.zstd` module is used; older versions need the `zstandard`
-  package from `requirements.txt` for the build scripts.
-- `requirements.txt` includes `pyarrow` for the offline build only; the runtime
-  needs just FastAPI, Uvicorn, Jinja2, and python-chess.
+  package from `requirements-dev.txt` for the dataset build scripts.
+- `requirements.txt` contains only the minimal runtime and static-build
+  dependencies (`fastapi`, `uvicorn`, `jinja2`, `python-chess`) so GitHub Pages
+  CI builds stay fast. `requirements-dev.txt` adds `pytest`, `httpx`, `pyarrow`,
+  and `zstandard`.
