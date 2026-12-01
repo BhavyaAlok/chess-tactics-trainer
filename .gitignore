@@ -10,4 +10,5 @@ data/candidates.db
 data/candidates.db-*
 data/candidates.meta.json
 data/admin.json
+dist/
 *.log
