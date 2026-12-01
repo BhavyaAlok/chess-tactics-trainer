@@ -1,0 +1,150 @@
+{
+  "track": "discovered",
+  "title": "Discovered attack / check",
+  "tagline": "Step one piece aside to unleash a hidden slider waiting behind it.",
+  "basic_theory": "A discovered attack occurs when moving Piece A clears a line for a friendly bishop, rook, or queen behind it. If the revealed piece gives check, Piece A gets a free move to capture or create a second threat. If BOTH pieces give check simultaneously, it is a double check\u2014unblockable and capturable by neither side, so only a king move is legal.",
+  "checklist": [
+    "Spot any battery where your slider faces the enemy king, queen, or loose piece through one of your own pieces.",
+    "Ask where the blocking piece can move to win material or threaten mate with tempo.",
+    "Check whether the blocking piece can also give check for an unblockable double check."
+  ],
+  "concepts": [
+    {
+      "id": "discovered_c1",
+      "title": "Discovered attack (dual threat)",
+      "status": "draft",
+      "summary": "Unmasking an attack on a high-value piece lets the moving piece capture or threaten something else at the same time.",
+      "bullets": [
+        "Look for masked batteries aimed at an enemy queen, rook, or mating square.",
+        "Moving the blocker with a capture or check threat prevents the opponent from saving both targets."
+      ],
+      "fen": "8/p2r2p1/1p4R1/1P4PP/2K3k1/8/8/8 w - - 3 64",
+      "moves": [
+        "h5h6",
+        "g7h6",
+        "g5h6"
+      ],
+      "orientation": "w",
+      "caption": "1. h6 gxh6 2. gxh6+ \u2014 discovered attack creating two threats (Lichess #0YDnk, ~1178)",
+      "arrows": [
+        {
+          "from": "h5",
+          "to": "h6",
+          "kind": "success"
+        },
+        {
+          "from": "h6",
+          "to": "g7",
+          "kind": "danger"
+        },
+        {
+          "from": "g5",
+          "to": "h6",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "h5",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "g7",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "discovered_c2",
+      "title": "Discovered check (free tempo)",
+      "status": "draft",
+      "summary": "When the unmasked slider checks the king, the moving piece can safely capture material or jump into attack.",
+      "bullets": [
+        "The opponent must answer the check before dealing with your moving piece's threat.",
+        "Repeated discovered checks between a rook and bishop form the famous 'windmill' pattern."
+      ],
+      "fen": "8/1r6/8/2RK1k2/8/8/8/8 w - - 9 70",
+      "moves": [
+        "d5c6",
+        "f5e4",
+        "c6b7"
+      ],
+      "orientation": "w",
+      "caption": "1. Kc6+ Ke4 2. Kxb7 \u2014 discovered check winning material with tempo (Lichess #GsYvl, ~866)",
+      "arrows": [
+        {
+          "from": "d5",
+          "to": "c6",
+          "kind": "success"
+        },
+        {
+          "from": "c6",
+          "to": "b7",
+          "kind": "danger"
+        },
+        {
+          "from": "c6",
+          "to": "b7",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "d5",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "b7",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "discovered_c3",
+      "title": "Double check (unblockable)",
+      "status": "draft",
+      "summary": "Both the moving piece and the uncovered slider check the king at once\u2014only a king move is legal.",
+      "bullets": [
+        "You cannot block two checks at the same time, and you cannot capture both attackers in one move.",
+        "Double checks frequently allow the moving piece to land on guarded squares for mate or king hunts."
+      ],
+      "fen": "5R2/4B3/1k6/7p/P6P/4P1Pb/4Kp1r/8 b - - 3 48",
+      "moves": [
+        "f2f1q"
+      ],
+      "orientation": "b",
+      "caption": "1. f1=Q# \u2014 double check forcing the king to move (Lichess #1dKZM, ~1212)",
+      "arrows": [
+        {
+          "from": "f2",
+          "to": "f1",
+          "kind": "success"
+        },
+        {
+          "from": "f1",
+          "to": "e2",
+          "kind": "danger"
+        },
+        {
+          "from": "f1",
+          "to": "f8",
+          "kind": "danger"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f2",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "e2",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "f8",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,392 @@
+{
+ "schema_version": 1,
+ "generated_at": "2026-12-01T10:37:44.533072+00:00",
+ "seed": 20261130,
+ "source": "Lichess/chess-puzzles (Hugging Face Parquet mirror)",
+ "source_url": "https://huggingface.co/datasets/Lichess/chess-puzzles",
+ "source_license": "CC0",
+ "sample_rows": 100000,
+ "source_sha256": null,
+ "sample_sha256": "2b86b55441adbd6a104207734fc648004fd340cec8eeaa2dacd8ca3c6aeb3f35",
+ "packs": {
+  "p1": {
+   "file": "part1.json",
+   "count": 1000,
+   "sha256": "86d5877ff5a374b659d2fd576ad48c090989ed08018e2f02d23c35387ba39015",
+   "bytes": 719727
+  },
+  "p2": {
+   "file": "part2.json",
+   "count": 1101,
+   "sha256": "6d6b36f999312249429c984d3f0da3a1a6ac1c3f4f0417781ef6269e9f61ff44",
+   "bytes": 731041
+  },
+  "p3": {
+   "file": "part3.json",
+   "count": 1101,
+   "sha256": "c76071d2c7d155f5af4493bb0458e8bc43b052cd01d3532c0848112f63c3ff2f",
+   "bytes": 740122
+  }
+ },
+ "report": {
+  "sample_puzzles": 89607,
+  "deduped_pool": 89579,
+  "part1": {
+   "count": 1000,
+   "tracks": [
+    {
+     "key": "mate_in_1",
+     "label": "Mate in 1",
+     "requested": 50,
+     "selected": 50,
+     "min_rating": 1200,
+     "max_rating": 2175,
+     "quality": "strict",
+     "sub_buckets": {},
+     "filled": 50,
+     "notes": [
+      "50 filled from the general track pool"
+     ]
+    },
+    {
+     "key": "mate_in_2",
+     "label": "Mate in 2",
+     "requested": 150,
+     "selected": 150,
+     "min_rating": 1200,
+     "max_rating": 2298,
+     "quality": "strict",
+     "sub_buckets": {},
+     "filled": 150,
+     "notes": [
+      "150 filled from the general track pool"
+     ]
+    },
+    {
+     "key": "fork",
+     "label": "Double attack / fork",
+     "requested": 150,
+     "selected": 150,
+     "min_rating": 1200,
+     "max_rating": 2299,
+     "quality": "strict",
+     "sub_buckets": {},
+     "filled": 150,
+     "notes": [
+      "150 filled from the general track pool"
+     ]
+    },
+    {
+     "key": "pin_skewer_xray",
+     "label": "Pin / Skewer / X-ray",
+     "requested": 100,
+     "selected": 100,
+     "min_rating": 1200,
+     "max_rating": 2300,
+     "quality": "strict",
+     "sub_buckets": {
+      "pin": 38,
+      "skewer": 37,
+      "xray_attack": 25
+     },
+     "filled": 0,
+     "notes": []
+    },
+    {
+     "key": "discovered",
+     "label": "Discovered attack / check",
+     "requested": 50,
+     "selected": 50,
+     "min_rating": 1200,
+     "max_rating": 2299,
+     "quality": "strict",
+     "sub_buckets": {
+      "discovered_check": 25,
+      "discovered_attack": 25
+     },
+     "filled": 0,
+     "notes": []
+    },
+    {
+     "key": "deflection",
+     "label": "Deflection / Attraction / Removal of defence",
+     "requested": 150,
+     "selected": 150,
+     "min_rating": 1200,
+     "max_rating": 2300,
+     "quality": "strict",
+     "sub_buckets": {
+      "deflection": 50,
+      "attraction": 50,
+      "remove_defender": 50
+     },
+     "filled": 0,
+     "notes": []
+    },
+    {
+     "key": "trapped_piece",
+     "label": "Trapped piece",
+     "requested": 25,
+     "selected": 25,
+     "min_rating": 1202,
+     "max_rating": 2295,
+     "quality": "strict",
+     "sub_buckets": {},
+     "filled": 25,
+     "notes": [
+      "25 filled from the general track pool"
+     ]
+    },
+    {
+     "key": "zwischenzug",
+     "label": "Zwischenzug",
+     "requested": 25,
+     "selected": 25,
+     "min_rating": 1204,
+     "max_rating": 2300,
+     "quality": "strict",
+     "sub_buckets": {},
+     "filled": 25,
+     "notes": [
+      "25 filled from the general track pool"
+     ]
+    },
+    {
+     "key": "clearance_interference",
+     "label": "Clearance / Interference",
+     "requested": 50,
+     "selected": 50,
+     "min_rating": 1501,
+     "max_rating": 2446,
+     "quality": "strict",
+     "sub_buckets": {
+      "clearance": 25,
+      "interference": 25
+     },
+     "filled": 0,
+     "notes": []
+    },
+    {
+     "key": "sacrifice",
+     "label": "Sacrifices (Fun)",
+     "requested": 50,
+     "selected": 50,
+     "min_rating": 1200,
+     "max_rating": 2300,
+     "quality": "strict",
+     "sub_buckets": {},
+     "filled": 50,
+     "notes": [
+      "50 filled from the general track pool"
+     ]
+    },
+    {
+     "key": "attacking",
+     "label": "Attacking the king",
+     "requested": 100,
+     "selected": 100,
+     "min_rating": 1200,
+     "max_rating": 2300,
+     "quality": "strict",
+     "sub_buckets": {
+      "f_sac": 20,
+      "g_h_sac": 20,
+      "king_cover": 20,
+      "queenside_attack": 20,
+      "exposed_king": 20
+     },
+     "filled": 0,
+     "notes": []
+    },
+    {
+     "key": "defensive",
+     "label": "Defensive",
+     "requested": 50,
+     "selected": 50,
+     "min_rating": 1200,
+     "max_rating": 2300,
+     "quality": "strict",
+     "sub_buckets": {
+      "draw_trick": 0,
+      "defensive_move": 25
+     },
+     "filled": 25,
+     "notes": [
+      "25 filled from the general track pool"
+     ]
+    },
+    {
+     "key": "zugzwang_quiet",
+     "label": "Zugzwang / Quiet moves",
+     "requested": 50,
+     "selected": 50,
+     "min_rating": 1200,
+     "max_rating": 2298,
+     "quality": "strict",
+     "sub_buckets": {
+      "zugzwang": 25,
+      "quiet_move": 25
+     },
+     "filled": 0,
+     "notes": []
+    }
+   ],
+   "min_rating": 1200,
+   "max_rating": 2446
+  },
+  "part2": {
+   "count": 1101,
+   "min_rating": 1500,
+   "max_rating": 2400,
+   "quality": "strict",
+   "filled": 0,
+   "themes": {
+    "endgame": 443,
+    "advantage": 439,
+    "crushing": 439,
+    "middlegame": 438,
+    "long": 408,
+    "short": 350,
+    "veryLong": 277,
+    "mate": 222,
+    "opening": 220,
+    "sacrifice": 138,
+    "master": 132,
+    "fork": 128,
+    "defensiveMove": 110,
+    "pin": 84,
+    "attraction": 80,
+    "kingsideAttack": 79,
+    "oneMove": 66,
+    "discoveredAttack": 65,
+    "quietMove": 65,
+    "mateIn1": 65,
+    "advancedPawn": 64,
+    "mateIn3": 62,
+    "pawnEndgame": 62,
+    "exposedKing": 55,
+    "deflection": 47,
+    "mateIn4": 45,
+    "mateIn2": 40,
+    "discoveredCheck": 38,
+    "rookEndgame": 29,
+    "hangingPiece": 26,
+    "promotion": 22,
+    "zugzwang": 22,
+    "trappedPiece": 21,
+    "clearance": 21,
+    "skewer": 19,
+    "intermezzo": 18,
+    "queensideAttack": 15,
+    "queenEndgame": 15,
+    "doubleCheck": 15,
+    "masterVsMaster": 13,
+    "bishopEndgame": 12,
+    "backRankMate": 10,
+    "mateIn5": 10,
+    "capturingDefender": 9,
+    "knightEndgame": 8,
+    "attackingF2F7": 7,
+    "interference": 7,
+    "xRayAttack": 6,
+    "hookMate": 5,
+    "queenRookEndgame": 4,
+    "pillsburysMate": 4,
+    "collinearMove": 3,
+    "cornerMate": 3,
+    "operaMate": 3,
+    "bodenMate": 3,
+    "killBoxMate": 2,
+    "epauletteMate": 2,
+    "anastasiaMate": 2,
+    "triangleMate": 2,
+    "castling": 2,
+    "smotheredMate": 1,
+    "superGM": 1,
+    "blindSwineMate": 1,
+    "swallowstailMate": 1,
+    "equality": 1,
+    "vukovicMate": 1,
+    "enPassant": 1
+   }
+  },
+  "part3": {
+   "count": 1101,
+   "min_rating": 1700,
+   "max_rating": 2700,
+   "quality": "strict",
+   "filled": 0,
+   "themes": {
+    "crushing": 464,
+    "endgame": 454,
+    "middlegame": 425,
+    "long": 418,
+    "advantage": 412,
+    "veryLong": 353,
+    "short": 327,
+    "mate": 224,
+    "opening": 222,
+    "sacrifice": 151,
+    "defensiveMove": 132,
+    "master": 126,
+    "fork": 110,
+    "quietMove": 104,
+    "advancedPawn": 90,
+    "attraction": 86,
+    "exposedKing": 85,
+    "kingsideAttack": 85,
+    "pin": 72,
+    "mateIn4": 72,
+    "mateIn3": 62,
+    "pawnEndgame": 60,
+    "deflection": 54,
+    "discoveredAttack": 51,
+    "discoveredCheck": 50,
+    "rookEndgame": 49,
+    "mateIn2": 49,
+    "mateIn5": 39,
+    "hangingPiece": 36,
+    "promotion": 32,
+    "clearance": 31,
+    "doubleCheck": 29,
+    "bishopEndgame": 23,
+    "queensideAttack": 20,
+    "zugzwang": 16,
+    "pillsburysMate": 15,
+    "masterVsMaster": 15,
+    "trappedPiece": 13,
+    "operaMate": 13,
+    "skewer": 13,
+    "knightEndgame": 13,
+    "intermezzo": 12,
+    "epauletteMate": 9,
+    "capturingDefender": 9,
+    "attackingF2F7": 9,
+    "queenEndgame": 7,
+    "interference": 6,
+    "backRankMate": 3,
+    "cornerMate": 3,
+    "oneMove": 3,
+    "swallowstailMate": 3,
+    "mateIn1": 2,
+    "enPassant": 2,
+    "blindSwineMate": 2,
+    "xRayAttack": 2,
+    "triangleMate": 2,
+    "castling": 1,
+    "collinearMove": 1,
+    "balestraMate": 1,
+    "queenRookEndgame": 1,
+    "arabianMate": 1,
+    "equality": 1,
+    "dovetailMate": 1,
+    "vukovicMate": 1,
+    "killBoxMate": 1,
+    "underPromotion": 1,
+    "superGM": 1,
+    "smotheredMate": 1
+   }
+  },
+  "seed": 20261130
+ }
+}

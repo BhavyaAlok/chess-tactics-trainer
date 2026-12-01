@@ -1,0 +1,200 @@
+{
+  "track": "attacking",
+  "title": "Attacking the king",
+  "tagline": "Coordinate multiple pieces against weak f7/f2, castled shelters, or an exposed king.",
+  "basic_theory": "One piece rarely checkmates a king alone. Effective king attacks bring two or three pieces together onto vulnerable squares around the monarch: f7/f2 before castling, g7/h7 on the kingside, b7/a7 on the queenside, or open files when the enemy king gets stranded in the center.",
+  "checklist": [
+    "Check f7/f2 in open positions\u2014only the king protects it early in the game.",
+    "Look for open files (h-file, g-file) and open diagonals aimed at the castled king.",
+    "Bring an extra attacker with tempo (check or threat) before springing the decisive blow."
+  ],
+  "concepts": [
+    {
+      "id": "attacking_c1",
+      "title": "Targeting weak f7 / f2",
+      "status": "draft",
+      "summary": "Because only the king defends f7/f2 in the opening, converging a queen and bishop or knight on it strikes fast.",
+      "bullets": [
+        "Watch for scholar's-mate batteries and sacrifices on f7/f2 when the king hasn't castled."
+      ],
+      "fen": "2r1k3/1p1R1p2/p1n5/4q3/4pQB1/P7/2P3PP/7K w - - 1 36",
+      "moves": [
+        "f4f7"
+      ],
+      "orientation": "w",
+      "caption": "1. Qxf7# \u2014 striking the weak f7/f2 point (Lichess #C5aAD, ~887)",
+      "arrows": [
+        {
+          "from": "f4",
+          "to": "f7",
+          "kind": "success"
+        },
+        {
+          "from": "f7",
+          "to": "e8",
+          "kind": "danger"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f4",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "e8",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "attacking_c2",
+      "title": "Kingside attack",
+      "status": "draft",
+      "summary": "Break open the g- and h-files or remove the f6/f3 knight to flood the castled king with heavy pieces.",
+      "bullets": [
+        "Once a defender pawn moves (h6 or g6), dark/light-square weaknesses appear around the king."
+      ],
+      "fen": "5r1k/1b6/p4qp1/1pp4p/3p2B1/P2P3P/1PPQ2P1/4R1K1 w - - 0 26",
+      "moves": [
+        "d2h6",
+        "h8g8",
+        "g4e6"
+      ],
+      "orientation": "w",
+      "caption": "1. Qh6+ Kg8 2. Be6+ \u2014 coordinating a kingside breakthrough (Lichess #1S2Ks, ~899)",
+      "arrows": [
+        {
+          "from": "d2",
+          "to": "h6",
+          "kind": "success"
+        },
+        {
+          "from": "h6",
+          "to": "h8",
+          "kind": "danger"
+        },
+        {
+          "from": "h6",
+          "to": "f8",
+          "kind": "danger"
+        },
+        {
+          "from": "g4",
+          "to": "e6",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "d2",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "h8",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "f8",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "attacking_c3",
+      "title": "Queenside attack",
+      "status": "draft",
+      "summary": "When the king castles long (O-O-O), open c-, b-, and a-files plus the a2-g8/a7-g1 diagonals become prime attack avenues.",
+      "bullets": [
+        "Opposite-side castling turns queenside pawn storms and rook lifts into races."
+      ],
+      "fen": "4rkbQ/6R1/2p5/1p3p2/p2P1b2/2PB3P/1P3P2/1K2R3 b - - 0 30",
+      "moves": [
+        "e8e1",
+        "b1c2",
+        "e1c1"
+      ],
+      "orientation": "b",
+      "caption": "1. Rxe1+ Kc2 2. Rc1# \u2014 attacking the queenside castled king (Lichess #Cq8O6, ~853)",
+      "arrows": [
+        {
+          "from": "e8",
+          "to": "e1",
+          "kind": "success"
+        },
+        {
+          "from": "e1",
+          "to": "b1",
+          "kind": "danger"
+        },
+        {
+          "from": "e1",
+          "to": "c1",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "e8",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "b1",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "attacking_c4",
+      "title": "Hunting an exposed king",
+      "status": "draft",
+      "summary": "When a king is caught without pawn cover in the center or dragged out into the open, forcing checks seal its escape.",
+      "bullets": [
+        "Cut off retreat squares toward friendly pawns first, then bring rooks and knights into the net."
+      ],
+      "fen": "4r3/ppR2pk1/8/5P1P/P6K/4r3/8/7R b - - 0 34",
+      "moves": [
+        "e8e4",
+        "h4g5",
+        "e3g3"
+      ],
+      "orientation": "b",
+      "caption": "1. R8e4+ Kg5 2. Rg3# \u2014 exploiting an exposed king (Lichess #BbNkm, ~1125)",
+      "arrows": [
+        {
+          "from": "e8",
+          "to": "e4",
+          "kind": "success"
+        },
+        {
+          "from": "e4",
+          "to": "h4",
+          "kind": "danger"
+        },
+        {
+          "from": "e4",
+          "to": "a4",
+          "kind": "danger"
+        },
+        {
+          "from": "e3",
+          "to": "g3",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "e8",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "h4",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "a4",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

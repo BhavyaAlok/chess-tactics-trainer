@@ -1,0 +1,135 @@
+{
+  "track": "zugzwang_quiet",
+  "title": "Zugzwang / Quiet moves",
+  "tagline": "Not every winning move is a check or capture\u2014sometimes silence wins immediately.",
+  "basic_theory": "Most players check captures and checks first, which hides quiet moves and zugzwang. A quiet move makes no immediate check or capture yet creates an unstoppable threat. Zugzwang ('compulsion to move') forces the opponent into a position where EVERY legal move ruins their own defence.",
+  "checklist": [
+    "When checks and captures don't quite work, test quiet moves that seal escape squares or threaten mate next turn.",
+    "In pawn and piece endgames, look for king opposition and waiting moves that force the defender to step aside."
+  ],
+  "concepts": [
+    {
+      "id": "zugzwang_quiet_c1",
+      "title": "Pawn-endgame zugzwang",
+      "status": "draft",
+      "summary": "Taking king opposition or playing a spare pawn move forces the defending king to abandon a key square or promotion path.",
+      "bullets": [
+        "Ask: 'If it were my opponent's turn right now, which square would they have to give up?'"
+      ],
+      "fen": "8/2K5/1p6/kP6/8/8/8/8 w - - 2 71",
+      "moves": [
+        "c7c6",
+        "a5a4",
+        "c6b6"
+      ],
+      "orientation": "w",
+      "caption": "1. Kc6 Ka4 2. Kxb6 \u2014 pawn endgame zugzwang (Lichess #BM6dV, ~834)",
+      "arrows": [
+        {
+          "from": "c7",
+          "to": "c6",
+          "kind": "success"
+        },
+        {
+          "from": "c6",
+          "to": "b6",
+          "kind": "danger"
+        },
+        {
+          "from": "c6",
+          "to": "b6",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "c7",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "b6",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "zugzwang_quiet_c2",
+      "title": "Piece zugzwang",
+      "status": "draft",
+      "summary": "Even with knights, bishops, or rooks on the board, you can tie the opponent down so any piece or king move drops material.",
+      "bullets": [
+        "Watch for overloaded defenders with zero safe waiting squares."
+      ],
+      "fen": "8/5p1K/4kP2/4B3/8/8/8/8 b - - 0 61",
+      "moves": [
+        "e6e5",
+        "h7g7",
+        "e5e6"
+      ],
+      "orientation": "b",
+      "caption": "1. Kxe5 Kg7 2. Ke6 \u2014 forcing the opponent out of useful moves (Lichess #pUILc, ~979)",
+      "arrows": [
+        {
+          "from": "e6",
+          "to": "e5",
+          "kind": "success"
+        },
+        {
+          "from": "e5",
+          "to": "f6",
+          "kind": "danger"
+        },
+        {
+          "from": "e5",
+          "to": "e6",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "e6",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "f6",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "zugzwang_quiet_c3",
+      "title": "Quiet move (silent killer)",
+      "status": "draft",
+      "summary": "A calm non-check, non-capture move cuts off the king's flight or sets up an unstoppable double threat.",
+      "bullets": [
+        "Quiet moves shine when the opponent's king or pieces are already boxed in and cannot defend multiple threats."
+      ],
+      "fen": "8/8/8/5Kp1/7k/8/6P1/8 w - - 2 68",
+      "moves": [
+        "g2g4",
+        "h4h3",
+        "f5g5"
+      ],
+      "orientation": "w",
+      "caption": "1. g4 Kh3 2. Kxg5 \u2014 quiet move creating an unstoppable threat (Lichess #JiVbb, ~1289)",
+      "arrows": [
+        {
+          "from": "g2",
+          "to": "g4",
+          "kind": "success"
+        },
+        {
+          "from": "f5",
+          "to": "g5",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "g2",
+          "kind": "framePrimary"
+        }
+      ]
+    }
+  ]
+}

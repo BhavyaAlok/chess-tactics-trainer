@@ -1,0 +1,145 @@
+{
+  "track": "trapped_piece",
+  "title": "Trapped piece",
+  "tagline": "Spot pieces far from home that have run out of safe escape squares.",
+  "basic_theory": "Overextended pieces\u2014such as a bishop grabbing a poisoned b2/b7 pawn, a knight stranded on the edge, or a rook/queen cut off behind enemy lines\u2014can lose all safe squares. First seal the last exit square, then attack the trapped piece to collect it cleanly.",
+  "checklist": [
+    "Check any advanced enemy bishop, knight, rook, or queen and list all its legal retreats.",
+    "Seal the final escape square before attacking the piece directly.",
+    "Check for desperate desperado captures where the trapped piece tries to grab two pawns before falling."
+  ],
+  "concepts": [
+    {
+      "id": "trapped_piece_c1",
+      "title": "Cutting off the last retreat",
+      "status": "draft",
+      "summary": "A quiet pawn push or king step closes the remaining exit square, leaving the stranded piece nowhere safe to go.",
+      "bullets": [
+        "Count escape squares carefully\u2014missing even one retreat lets the piece slip out."
+      ],
+      "fen": "8/1N1n4/1p1k4/1P6/3K4/8/8/8 b - - 2 53",
+      "moves": [
+        "d6c7",
+        "b7a5",
+        "b6a5"
+      ],
+      "orientation": "b",
+      "caption": "1. Kc7 Na5 2. bxa5 \u2014 sealing the piece's escape route (Lichess #QEesa, ~828)",
+      "arrows": [
+        {
+          "from": "d6",
+          "to": "c7",
+          "kind": "success"
+        },
+        {
+          "from": "c7",
+          "to": "b7",
+          "kind": "danger"
+        },
+        {
+          "from": "b6",
+          "to": "a5",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "d6",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "b7",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "trapped_piece_c2",
+      "title": "Trapping an overextended minor piece",
+      "status": "draft",
+      "summary": "Bishops and knights that wander into enemy territory without pawn support are classic trapped-piece targets.",
+      "bullets": [
+        "Pawns advancing in sequence (like Noah's Ark a4-b4-c5) shut down bishop diagonals completely."
+      ],
+      "fen": "8/8/6pk/7p/8/8/5KPr/4R3 w - - 0 74",
+      "moves": [
+        "f2g3",
+        "h2g2",
+        "g3g2"
+      ],
+      "orientation": "w",
+      "caption": "1. Kg3 Rxg2+ 2. Kxg2 \u2014 catching an overextended minor piece (Lichess #1mBSE, ~1379)",
+      "arrows": [
+        {
+          "from": "f2",
+          "to": "g3",
+          "kind": "success"
+        },
+        {
+          "from": "g3",
+          "to": "h2",
+          "kind": "danger"
+        },
+        {
+          "from": "g3",
+          "to": "g2",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f2",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "h2",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "trapped_piece_c3",
+      "title": "Trapping heavy pieces (rook & queen)",
+      "status": "draft",
+      "summary": "Even a rook or queen can get boxed in on a cramped file or corner when minor pieces and pawns control every exit.",
+      "bullets": [
+        "Beware of grabbing flank pawns early with the queen before checking her way home."
+      ],
+      "fen": "8/8/8/2p5/KbP5/1Pk5/P7/8 w - - 7 58",
+      "moves": [
+        "a2a3",
+        "b4a3",
+        "a4a3"
+      ],
+      "orientation": "w",
+      "caption": "1. a3 Bxa3 2. Kxa3 \u2014 boxing in a heavy piece (Lichess #F2gOX, ~1178)",
+      "arrows": [
+        {
+          "from": "a2",
+          "to": "a3",
+          "kind": "success"
+        },
+        {
+          "from": "a3",
+          "to": "b4",
+          "kind": "danger"
+        },
+        {
+          "from": "a4",
+          "to": "a3",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "a2",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "b4",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

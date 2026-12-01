@@ -1,0 +1,145 @@
+{
+  "track": "clearance_interference",
+  "title": "Clearance / Interference",
+  "tagline": "Clear traffic for your own pieces, or drop a roadblock between two enemy defenders.",
+  "basic_theory": "Clearance moves (or sacrifices) one of your own pieces out of a square, rank, file, or diagonal so another friendly piece can use it with lethal effect. Interference works on the opponent's coordination: you place a piece directly on the line connecting two enemy defenders, cutting off their mutual protection.",
+  "checklist": [
+    "Clearance: ask 'Which square or line is my own piece blocking right now?'",
+    "Interference: spot an intersection square where blocking one line cuts off a critical defender.",
+    "Both motifs frequently pair with tempo moves (checks or threats) so the opponent cannot reorganize."
+  ],
+  "concepts": [
+    {
+      "id": "clearance_interference_c1",
+      "title": "Square & line clearance",
+      "status": "draft",
+      "summary": "Vacate a critical square or diagonal so a faster or stronger piece behind it can step in immediately.",
+      "bullets": [
+        "Even pushing a passed pawn or stepping a king aside can clear a decisive path."
+      ],
+      "fen": "7K/3n3P/8/6k1/8/8/8/8 w - - 1 85",
+      "moves": [
+        "h8g7",
+        "g5f5",
+        "h7h8q"
+      ],
+      "orientation": "w",
+      "caption": "1. Kg7 Kf5 2. h8=Q \u2014 clearing the path for the decisive piece (Lichess #wCHrf, ~1056)",
+      "arrows": [
+        {
+          "from": "h8",
+          "to": "g7",
+          "kind": "success"
+        },
+        {
+          "from": "h7",
+          "to": "h8",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "h8",
+          "kind": "framePrimary"
+        }
+      ]
+    },
+    {
+      "id": "clearance_interference_c2",
+      "title": "Clearance sacrifice with tempo",
+      "status": "draft",
+      "summary": "Sacrificing the blocking piece with check forces the defender to take while opening the line for mate or material gain.",
+      "bullets": [
+        "Look for knights or bishops blocking a queen/rook file aimed at the enemy king."
+      ],
+      "fen": "8/7p/2p3p1/p5b1/4P2k/5QN1/3q2PK/8 w - - 3 45",
+      "moves": [
+        "g3f5",
+        "g6f5",
+        "f3h3"
+      ],
+      "orientation": "w",
+      "caption": "1. Nf5+ gxf5 2. Qh3# \u2014 clearance sacrifice opening the decisive line (Lichess #2ihth, ~1473)",
+      "arrows": [
+        {
+          "from": "g3",
+          "to": "f5",
+          "kind": "success"
+        },
+        {
+          "from": "f5",
+          "to": "h4",
+          "kind": "danger"
+        },
+        {
+          "from": "f3",
+          "to": "h3",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "g3",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "h4",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "clearance_interference_c3",
+      "title": "Interference (cutting a defensive line)",
+      "status": "draft",
+      "summary": "Place a piece directly between an enemy defender and what it protects, breaking their line of sight.",
+      "bullets": [
+        "Interference works best when landing on the intersection square also creates a check or attack."
+      ],
+      "fen": "8/q7/4Q3/1k6/3p4/1K6/1P6/8 w - - 1 51",
+      "moves": [
+        "e6c4",
+        "b5b6",
+        "c4d4"
+      ],
+      "orientation": "w",
+      "caption": "1. Qc4+ Kb6 2. Qxd4+ \u2014 cutting off the enemy defender's line (Lichess #Fqtzc, ~1167)",
+      "arrows": [
+        {
+          "from": "e6",
+          "to": "c4",
+          "kind": "success"
+        },
+        {
+          "from": "c4",
+          "to": "b5",
+          "kind": "danger"
+        },
+        {
+          "from": "c4",
+          "to": "d4",
+          "kind": "danger"
+        },
+        {
+          "from": "c4",
+          "to": "d4",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "e6",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "b5",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "d4",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

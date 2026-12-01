@@ -1,0 +1,202 @@
+{
+  "track": "deflection",
+  "title": "Deflection / Attraction / Removal of defence",
+  "tagline": "Every tactic blocked by one defender can be unlocked by chasing, luring, or removing it.",
+  "basic_theory": "When a winning capture or checkmate fails because of a single enemy guard, attack the defender itself. Deflection forces an overloaded defender off its post; Attraction lures a king or queen onto a bad square; Removal of defence captures the guard directly so the main target collapses.",
+  "checklist": [
+    "Identify the ONE enemy piece stopping your checkmate or capture.",
+    "Check if that defender is overloaded with two responsibilities at once.",
+    "Test forcing sacrifices that pull the king or queen onto a fork, pin, or back-rank square."
+  ],
+  "concepts": [
+    {
+      "id": "deflection_c1",
+      "title": "Deflection (overloaded defender)",
+      "status": "draft",
+      "summary": "Force an overworked defender to abandon one of its two duties by attacking or offering a sacrifice it cannot decline.",
+      "bullets": [
+        "Pieces guarding both a back rank and an active piece are prime deflection targets.",
+        "Look for checks or queen attacks that drag the guard off the critical square."
+      ],
+      "fen": "8/8/8/4K3/5r2/5k2/8/7R w - - 34 70",
+      "moves": [
+        "h1f1",
+        "f3e2",
+        "f1f4"
+      ],
+      "orientation": "w",
+      "caption": "1. Rf1+ Ke2 2. Rxf4 \u2014 deflecting an overloaded defender (Lichess #2uXPN, ~1096)",
+      "arrows": [
+        {
+          "from": "h1",
+          "to": "f1",
+          "kind": "success"
+        },
+        {
+          "from": "f1",
+          "to": "f3",
+          "kind": "danger"
+        },
+        {
+          "from": "f1",
+          "to": "f4",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "h1",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "f3",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "deflection_c2",
+      "title": "Attraction / Decoy",
+      "status": "draft",
+      "summary": "Lure the enemy king or queen onto an exposed square where a follow-up check, fork, or promotion decides.",
+      "bullets": [
+        "Attraction often uses a temporary sacrifice to pull the king into a mating net or skewer.",
+        "Check where the capturing piece must stand after accepting your offer."
+      ],
+      "fen": "R7/P2r2kp/4p3/8/8/8/5PK1/8 w - - 1 36",
+      "moves": [
+        "a8g8",
+        "g7g8",
+        "a7a8q"
+      ],
+      "orientation": "w",
+      "caption": "1. Rg8+ Kxg8 2. a8=Q+ \u2014 attracting the target onto a vulnerable square (Lichess #5MacR, ~934)",
+      "arrows": [
+        {
+          "from": "a8",
+          "to": "g8",
+          "kind": "success"
+        },
+        {
+          "from": "g8",
+          "to": "g7",
+          "kind": "danger"
+        },
+        {
+          "from": "a7",
+          "to": "a8",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "a8",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "g7",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "deflection_c3",
+      "title": "Removal of defence (undermining)",
+      "status": "draft",
+      "summary": "Capture or trade off the sole protector of an important piece or square, leaving the main target undefended.",
+      "bullets": [
+        "Count defenders carefully\u2014when one guard protects two assets or holds a mate square, take the guard first."
+      ],
+      "fen": "8/8/5K1p/5ppk/8/6PP/8/8 w - - 0 48",
+      "moves": [
+        "f6f5",
+        "g5g4",
+        "h3g4"
+      ],
+      "orientation": "w",
+      "caption": "1. Kxf5 g4 2. hxg4# \u2014 removing the defender first (Lichess #nH9jV, ~1223)",
+      "arrows": [
+        {
+          "from": "f6",
+          "to": "f5",
+          "kind": "success"
+        },
+        {
+          "from": "f5",
+          "to": "g5",
+          "kind": "danger"
+        },
+        {
+          "from": "h3",
+          "to": "g4",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f6",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "g5",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "deflection_c4",
+      "title": "Attraction into a fork",
+      "status": "draft",
+      "summary": "Combining attraction with a fork pulls the king or queen onto a fatal square before snapping both targets.",
+      "bullets": [
+        "After forcing a king capture, always scan for knight or queen forks on the new king square."
+      ],
+      "fen": "8/1R4pp/3k4/8/8/3q1N1P/6PK/8 w - - 0 32",
+      "moves": [
+        "b7d7",
+        "d6d7",
+        "f3e5",
+        "d7c8",
+        "e5d3"
+      ],
+      "orientation": "w",
+      "caption": "1. Rd7+ Kxd7 2. Ne5+ Kc8 3. Nxd3 \u2014 decoy sacrifice leading into a fork (Lichess #04e5c, ~1408)",
+      "arrows": [
+        {
+          "from": "b7",
+          "to": "d7",
+          "kind": "success"
+        },
+        {
+          "from": "d7",
+          "to": "d6",
+          "kind": "danger"
+        },
+        {
+          "from": "d7",
+          "to": "g7",
+          "kind": "danger"
+        },
+        {
+          "from": "f3",
+          "to": "e5",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "b7",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "d6",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "g7",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

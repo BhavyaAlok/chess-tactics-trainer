@@ -1,0 +1,230 @@
+{
+  "track": "fork",
+  "title": "Double attack / fork",
+  "tagline": "One move creates two simultaneous threats\u2014your opponent can only save one.",
+  "basic_theory": "A fork is a double attack executed by a single piece (or pawn) hitting two or more targets at once. Because each side moves only one piece per turn, attacking two undefended targets\u2014or giving check while attacking a loose piece\u2014almost always wins material. This primer covers the core fork patterns so you can recognise them quickly before practicing the 1,000-puzzle Part 1 curriculum.",
+  "checklist": [
+    "Spot undefended ('loose') enemy pieces, kings, and queens first.",
+    "Check whether an 'absolute fork' (fork with check) prevents any counter-attack.",
+    "Look for knight L-jumps onto squares matching the color of two enemy pieces.",
+    "Remember pawns and sliders (queen, rook, bishop) can fork too\u2014and one threat can be mate!"
+  ],
+  "concepts": [
+    {
+      "id": "fork_c1",
+      "title": "Knight fork & royal fork",
+      "status": "draft",
+      "summary": "Knights are the deadliest forking pieces because their L-shaped jump cannot be copied back by queens, rooks, or bishops.",
+      "bullets": [
+        "A 'royal fork' attacks the king and queen simultaneously; a 'family fork' hits king, queen, and rook.",
+        "Two enemy pieces on the same square color separated by two files or ranks are prime knight-fork targets."
+      ],
+      "fen": "8/8/5k2/1K3n1p/8/8/2B2P2/8 b - - 0 49",
+      "moves": [
+        "f5d4",
+        "b5c4",
+        "d4c2"
+      ],
+      "orientation": "b",
+      "caption": "1. Nd4+ Kc4 2. Nxc2 \u2014 knight fork winning material (Lichess #0Km9t, ~800)",
+      "arrows": [
+        {
+          "from": "f5",
+          "to": "d4",
+          "kind": "success"
+        },
+        {
+          "from": "d4",
+          "to": "b5",
+          "kind": "danger"
+        },
+        {
+          "from": "d4",
+          "to": "c2",
+          "kind": "danger"
+        },
+        {
+          "from": "d4",
+          "to": "c2",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f5",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "b5",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "c2",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "fork_c2",
+      "title": "Absolute fork (fork with check)",
+      "status": "draft",
+      "summary": "When one of your two targets is the enemy king, the opponent must resolve the check first and cannot save the second piece.",
+      "bullets": [
+        "Checks eliminate intermediate counter-attacks or rescues.",
+        "Always scan checking squares first to see if a loose piece sits on the same rank, file, diagonal, or knight jump."
+      ],
+      "fen": "3R4/2p5/8/4K1n1/8/3p2k1/8/8 b - - 1 70",
+      "moves": [
+        "g5f7",
+        "e5e4",
+        "f7d8"
+      ],
+      "orientation": "b",
+      "caption": "1. Nf7+ Ke4 2. Nxd8 \u2014 absolute fork with check (Lichess #0KbTR, ~839)",
+      "arrows": [
+        {
+          "from": "g5",
+          "to": "f7",
+          "kind": "success"
+        },
+        {
+          "from": "f7",
+          "to": "e5",
+          "kind": "danger"
+        },
+        {
+          "from": "f7",
+          "to": "d8",
+          "kind": "danger"
+        },
+        {
+          "from": "f7",
+          "to": "d8",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "g5",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "e5",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "d8",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "fork_c3",
+      "title": "Queen & long-range double attack",
+      "status": "draft",
+      "summary": "A queen, bishop, or rook can check the king on one side of the board while attacking an undefended piece far across the other side.",
+      "bullets": [
+        "Draw mental lines from the enemy king to every loose piece\u2014their intersection is often a queen fork square.",
+        "Even without check, attacking a rook plus threatening checkmate is a winning double attack."
+      ],
+      "fen": "2k1r3/8/4p3/3br3/8/7P/3Q1PPK/8 w - - 1 45",
+      "moves": [
+        "d2c3",
+        "c8d8",
+        "c3e5"
+      ],
+      "orientation": "w",
+      "caption": "1. Qc3+ Kd8 2. Qxe5 \u2014 queen double attack across the board (Lichess #0vJn8, ~1161)",
+      "arrows": [
+        {
+          "from": "d2",
+          "to": "c3",
+          "kind": "success"
+        },
+        {
+          "from": "c3",
+          "to": "c8",
+          "kind": "danger"
+        },
+        {
+          "from": "c3",
+          "to": "e5",
+          "kind": "danger"
+        },
+        {
+          "from": "c3",
+          "to": "e5",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "d2",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "c8",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "e5",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "fork_c4",
+      "title": "Pawn fork",
+      "status": "draft",
+      "summary": "Even a humble pawn advancing one or two squares can fork two higher-value pieces sitting on adjacent diagonals.",
+      "bullets": [
+        "Watch for two enemy pieces standing on the same rank with one file between them.",
+        "A protected pawn fork is especially strong because recapturing loses even more material."
+      ],
+      "fen": "8/8/8/3pnpk1/7p/4PP2/4N1PK/8 w - - 6 61",
+      "moves": [
+        "f3f4",
+        "g5f6",
+        "f4e5"
+      ],
+      "orientation": "w",
+      "caption": "1. f4+ Kf6 2. fxe5+ \u2014 pawn advance forking two targets (Lichess #2ZHus, ~914)",
+      "arrows": [
+        {
+          "from": "f3",
+          "to": "f4",
+          "kind": "success"
+        },
+        {
+          "from": "f4",
+          "to": "g5",
+          "kind": "danger"
+        },
+        {
+          "from": "f4",
+          "to": "e5",
+          "kind": "danger"
+        },
+        {
+          "from": "f4",
+          "to": "e5",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f3",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "g5",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "e5",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

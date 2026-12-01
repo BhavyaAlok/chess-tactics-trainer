@@ -1,0 +1,111 @@
+{
+  "track": "defensive",
+  "title": "Defensive",
+  "tagline": "Hold tough positions with stalemate tricks, perpetual check, and active counterplay.",
+  "basic_theory": "Tactics save games just as often as they win them. When you face an attack or sit down material, look for active defensive resources: perpetual check, stalemate sacrifices, counter-attacks against loose enemy pieces, or the single precise move that neutralizes the threat and keeps equality.",
+  "checklist": [
+    "When down material, scan for perpetual check loops or stalemate traps first.",
+    "Look for an active defensive move (counter-attack or block) rather than retreating passively.",
+    "In endgames, check opposition, key squares, and king activity to hold the draw."
+  ],
+  "concepts": [
+    {
+      "id": "defensive_c1",
+      "title": "Holding equality & saving resources",
+      "status": "draft",
+      "summary": "Find the single accurate move\u2014often a counter-capture, blockade, or perpetual idea\u2014that neutralizes the opponent's advantage.",
+      "bullets": [
+        "Don't panic when attacked\u2014calculate whether capturing an active attacker or simplifying saves the position."
+      ],
+      "fen": "4k3/8/p2p3p/3P4/2pP2P1/5pK1/P2b1B2/8 w - - 2 45",
+      "moves": [
+        "g3f3"
+      ],
+      "orientation": "w",
+      "caption": "1. Kxf3 \u2014 precise move holding equality (Lichess #Djffw, ~1179)",
+      "arrows": [
+        {
+          "from": "g3",
+          "to": "f3",
+          "kind": "success"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "g3",
+          "kind": "framePrimary"
+        }
+      ]
+    },
+    {
+      "id": "defensive_c2",
+      "title": "Only defensive move under pressure",
+      "status": "draft",
+      "summary": "Sometimes only one square or piece move avoids losing\u2014finding it keeps your position intact and turns the tables.",
+      "bullets": [
+        "Check all opponent threats first, then test candidate moves that cover the target without creating new holes."
+      ],
+      "fen": "8/4k3/5p2/5P2/7K/8/8/8 w - - 3 75",
+      "moves": [
+        "h4h5",
+        "e7f7",
+        "h5h6"
+      ],
+      "orientation": "w",
+      "caption": "1. Kh5 Kf7 2. Kh6 \u2014 finding the critical defensive resource (Lichess #0zut3, ~1159)",
+      "arrows": [
+        {
+          "from": "h4",
+          "to": "h5",
+          "kind": "success"
+        },
+        {
+          "from": "h5",
+          "to": "h6",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "h4",
+          "kind": "framePrimary"
+        }
+      ]
+    },
+    {
+      "id": "defensive_c3",
+      "title": "Endgame precision & stalemate awareness",
+      "status": "draft",
+      "summary": "In simplified endgames, accurate king steps prevent breakthroughs or force draws against extra pawns.",
+      "bullets": [
+        "Remember stalemate requires zero legal moves for every piece and pawn on your side."
+      ],
+      "fen": "8/8/8/6p1/8/4Nk2/8/4K3 b - - 0 80",
+      "moves": [
+        "f3e3",
+        "e1f1",
+        "e3f3"
+      ],
+      "orientation": "b",
+      "caption": "1. Kxe3 Kf1 2. Kf3 \u2014 accurate endgame defence (Lichess #5GwdA, ~1397)",
+      "arrows": [
+        {
+          "from": "f3",
+          "to": "e3",
+          "kind": "success"
+        },
+        {
+          "from": "e3",
+          "to": "f3",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f3",
+          "kind": "framePrimary"
+        }
+      ]
+    }
+  ]
+}

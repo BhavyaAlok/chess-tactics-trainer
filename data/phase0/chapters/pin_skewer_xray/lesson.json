@@ -1,0 +1,202 @@
+{
+  "track": "pin_skewer_xray",
+  "title": "Pin / Skewer / X-ray",
+  "tagline": "Exploit straight alignments\u2014ranks, files, and diagonals\u2014with long-range pieces.",
+  "basic_theory": "Bishops, rooks, and queens exert force along whole lines. Whenever two enemy pieces sit on the same line, you can freeze the front piece against a more valuable target behind it (pin), drive the valuable front piece off the line to capture behind it (skewer), or control a square right through another piece (X-ray).",
+  "checklist": [
+    "Look for any two enemy units (or king + piece) sharing a rank, file, or diagonal.",
+    "On a pin, apply 'PP on the PP' (Put Pressure on the Pinned Piece) with pawns or extra attackers.",
+    "Remember: pinned pieces are phantom defenders\u2014their apparent protection of other squares often fails."
+  ],
+  "concepts": [
+    {
+      "id": "pin_skewer_xray_c1",
+      "title": "Absolute pin (against the king)",
+      "status": "draft",
+      "summary": "An absolute pin freezes the front piece against its own king, making any move off the pin line strictly illegal.",
+      "bullets": [
+        "Because it cannot legally move, an absolutely pinned piece loses all defensive power outside the pin line.",
+        "Pile up extra attackers\u2014especially cheap pawns\u2014on the frozen piece."
+      ],
+      "fen": "8/5p2/5k2/5rp1/4Q3/8/4K3/8 b - - 5 60",
+      "moves": [
+        "f5e5",
+        "e2f3",
+        "e5e4"
+      ],
+      "orientation": "b",
+      "caption": "1. Re5 Kf3 2. Rxe4 \u2014 absolute pin along a straight line (Lichess #7TIyu, ~1027)",
+      "arrows": [
+        {
+          "from": "f5",
+          "to": "e5",
+          "kind": "success"
+        },
+        {
+          "from": "e5",
+          "to": "e4",
+          "kind": "danger"
+        },
+        {
+          "from": "e5",
+          "to": "e4",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f5",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "e4",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "pin_skewer_xray_c2",
+      "title": "Relative pin (against queen or rook)",
+      "status": "draft",
+      "summary": "In a relative pin, moving the front piece is legal\u2014but doing so hangs the queen, rook, or mating square behind it.",
+      "bullets": [
+        "Always verify whether the pinned piece can break the pin with a check or capture.",
+        "Relative pins frequently combine with removing or overloading the pinned piece."
+      ],
+      "fen": "8/8/8/2b2k1p/1R4p1/8/4K3/8 w - - 2 53",
+      "moves": [
+        "b4b5",
+        "f5f4",
+        "b5c5"
+      ],
+      "orientation": "w",
+      "caption": "1. Rb5 Kf4 2. Rxc5 \u2014 relative pin winning material (Lichess #0c5hl, ~969)",
+      "arrows": [
+        {
+          "from": "b4",
+          "to": "b5",
+          "kind": "success"
+        },
+        {
+          "from": "b5",
+          "to": "c5",
+          "kind": "danger"
+        },
+        {
+          "from": "b5",
+          "to": "c5",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "b4",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "c5",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "pin_skewer_xray_c3",
+      "title": "Skewer (the reverse pin)",
+      "status": "draft",
+      "summary": "Attack a high-value piece (usually king or queen) sitting in front of a less valuable or undefended piece behind it.",
+      "bullets": [
+        "An absolute skewer gives check so the king must move, exposing the piece behind it.",
+        "Watch for back-rank and endgame rook skewers when king and rook/queen share a file or rank."
+      ],
+      "fen": "8/5R2/2k5/8/5K2/8/8/4r3 b - - 13 80",
+      "moves": [
+        "e1f1",
+        "f4e5",
+        "f1f7"
+      ],
+      "orientation": "b",
+      "caption": "1. Rf1+ Ke5 2. Rxf7 \u2014 skewer forcing the front piece aside (Lichess #0e54B, ~813)",
+      "arrows": [
+        {
+          "from": "e1",
+          "to": "f1",
+          "kind": "success"
+        },
+        {
+          "from": "f1",
+          "to": "f4",
+          "kind": "danger"
+        },
+        {
+          "from": "f1",
+          "to": "f7",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "e1",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "f4",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "pin_skewer_xray_c4",
+      "title": "X-ray attack & defence",
+      "status": "draft",
+      "summary": "A long-range piece defends or attacks a critical square indirectly right through an enemy piece blocking the line.",
+      "bullets": [
+        "Even when an enemy rook or queen stands in the way, your slider still backs up squares behind it.",
+        "Classic X-ray: sacrificing onto a back-rank square because your queen/rook backs it through the defender."
+      ],
+      "fen": "Q2q2k1/5ppp/8/1p6/4R3/1P4PP/5P1K/3r4 w - - 3 31",
+      "moves": [
+        "e4e8",
+        "d8e8",
+        "a8e8"
+      ],
+      "orientation": "w",
+      "caption": "1. Re8+ Qxe8 2. Qxe8# \u2014 X-ray line control through an intervening piece (Lichess #4cg2G, ~989)",
+      "arrows": [
+        {
+          "from": "e4",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e8",
+          "to": "g8",
+          "kind": "danger"
+        },
+        {
+          "from": "e8",
+          "to": "d8",
+          "kind": "danger"
+        },
+        {
+          "from": "a8",
+          "to": "e8",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "e4",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "g8",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "d8",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

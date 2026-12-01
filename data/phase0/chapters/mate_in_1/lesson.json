@@ -1,0 +1,135 @@
+{
+  "track": "mate_in_1",
+  "title": "Mate in 1",
+  "tagline": "Spot the immediate checkmate before calculating deeper.",
+  "basic_theory": "Checkmate ends the game immediately: the enemy king is in check and has zero legal escapes\u2014it cannot move to a safe square, no piece can step in between, and no defender can capture the attacker. Always scan checks first, especially when the king is boxed in by its own pawns or pinned to the edge.",
+  "checklist": [
+    "Count the enemy king's escape squares before picking a check.",
+    "Confirm no enemy defender can capture your checking piece or interpose.",
+    "Look for back-rank walls, cornered kings, and helper pieces supporting your queen."
+  ],
+  "concepts": [
+    {
+      "id": "mate_in_1_c1",
+      "title": "Back-rank & corridor mates",
+      "status": "draft",
+      "summary": "When castled pawns trap the king on the 1st or 8th rank, a rook or queen reaching the back rank delivers instant mate.",
+      "bullets": [
+        "The pawns on f7, g7, and h7 form a wall blocking escape to the 7th rank.",
+        "Make sure the entry square is not covered by an enemy rook, queen, or bishop."
+      ],
+      "fen": "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+      "moves": [
+        "d1d8"
+      ],
+      "orientation": "w",
+      "caption": "1. Rd8# \u2014 the king cannot step to the 7th rank because its own pawns block f7, g7, and h7.",
+      "arrows": [
+        {
+          "from": "d1",
+          "to": "d8",
+          "kind": "success"
+        },
+        {
+          "from": "d8",
+          "to": "g8",
+          "kind": "danger"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f7",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "g7",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "h7",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "mate_in_1_c2",
+      "title": "Smothered knight mate",
+      "status": "draft",
+      "summary": "A knight mate cannot be blocked even when the king is surrounded by its own pieces.",
+      "bullets": [
+        "Knights jump over pieces, making cornered kings vulnerable to smothered mate.",
+        "Look for a king whose adjacent squares are blocked by its own rook and pawns."
+      ],
+      "fen": "6rk/6pp/8/4N3/8/8/6PP/6K1 w - - 0 1",
+      "moves": [
+        "e5f7"
+      ],
+      "orientation": "w",
+      "caption": "1. Nf7# — smothered mate! The rook on g8 and pawns on g7/h7 leave Black's king no escape square.",
+      "arrows": [
+        {
+          "from": "e5",
+          "to": "f7",
+          "kind": "success"
+        },
+        {
+          "from": "f7",
+          "to": "h8",
+          "kind": "danger"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "g8",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "g7",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "h7",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "mate_in_1_c3",
+      "title": "Supported queen mate",
+      "status": "draft",
+      "summary": "A queen landing right next to the enemy king needs just one helper piece protecting it so the king cannot capture back.",
+      "bullets": [
+        "Queen + bishop (or knight/pawn) support turns a g7 or h7 capture into instant checkmate.",
+        "Check that the supporting diagonal or file is clear before playing the queen in."
+      ],
+      "fen": "6k1/5ppp/8/8/3B4/6Q1/6PP/6K1 w - - 0 1",
+      "moves": [
+        "g3g7"
+      ],
+      "orientation": "w",
+      "caption": "1. Qxg7# — the queen controls f8, f7, and h7 while the bishop on d4 protects g7.",
+      "arrows": [
+        {
+          "from": "g3",
+          "to": "g7",
+          "kind": "success"
+        },
+        {
+          "from": "d4",
+          "to": "g7",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "g7",
+          "kind": "circlePrimary"
+        },
+        {
+          "sq": "g8",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

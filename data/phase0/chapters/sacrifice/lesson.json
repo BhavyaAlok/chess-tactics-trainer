@@ -1,0 +1,145 @@
+{
+  "track": "sacrifice",
+  "title": "Sacrifices (Fun)",
+  "tagline": "Give up material on purpose when king safety, initiative, or mate outweighs points.",
+  "basic_theory": "Piece values are only a guide. A tactical sacrifice deliberately invests a pawn, exchange, minor piece, or even a queen to shatter the enemy king's pawn shelter, clear a mating line, deflect a defender, or force promotion before the extra material can matter.",
+  "checklist": [
+    "Verify that your follow-up checks or threats are forcing\u2014never sacrifice on vague hope.",
+    "Classic targets: h7/h2 (Greek gift), f7/f2, and back-rank deflection sacs.",
+    "Count attackers versus defenders around the enemy king after the sacrifice lands."
+  ],
+  "concepts": [
+    {
+      "id": "sacrifice_c1",
+      "title": "Kingside shelter sacrifice (Greek gift & breaks)",
+      "status": "draft",
+      "summary": "Sacrificing onto h7/h2 or g7/g2 strips away the king's pawn shield and drags it into a mating attack.",
+      "bullets": [
+        "Check that a knight, queen, or rook can enter with check immediately after the king recaptures."
+      ],
+      "fen": "r5k1/1pp4p/3p2p1/p2Pqn2/2P5/PP6/2BQ2PP/6RK b - - 0 30",
+      "moves": [
+        "f5g3",
+        "h2g3",
+        "e5h5"
+      ],
+      "orientation": "b",
+      "caption": "1. Ng3+ hxg3 2. Qh5# \u2014 sacrificing into the king's pawn shield (Lichess #5ZncO, ~1016)",
+      "arrows": [
+        {
+          "from": "f5",
+          "to": "g3",
+          "kind": "success"
+        },
+        {
+          "from": "g3",
+          "to": "h1",
+          "kind": "danger"
+        },
+        {
+          "from": "e5",
+          "to": "h5",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f5",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "h1",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "sacrifice_c2",
+      "title": "Deflection & back-rank sacrifice",
+      "status": "draft",
+      "summary": "Give up a queen or rook on a defended mating square to drag away the sole defender.",
+      "bullets": [
+        "Common when a rook or queen is overworked defending the back rank."
+      ],
+      "fen": "6k1/5qpp/pp2RB2/8/5PQ1/1P1r1bP1/P1r5/6K1 w - - 2 28",
+      "moves": [
+        "e6e8",
+        "f7e8",
+        "g4g7"
+      ],
+      "orientation": "w",
+      "caption": "1. Re8+ Qxe8 2. Qxg7# \u2014 deflecting sacrifice for mate or material (Lichess #67E7p, ~1129)",
+      "arrows": [
+        {
+          "from": "e6",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e8",
+          "to": "g8",
+          "kind": "danger"
+        },
+        {
+          "from": "g4",
+          "to": "g7",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "e6",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "g8",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "sacrifice_c3",
+      "title": "Clearance / mating-net sacrifice",
+      "status": "draft",
+      "summary": "Sacrifice a piece simply to clear the file or diagonal for a classic mate pattern (like Arabian or Anastasia mate).",
+      "bullets": [
+        "Rook + knight or queen + bishop batteries frequently finish off cornered kings after one clearance sac."
+      ],
+      "fen": "8/1k6/1pp2pr1/8/1PR2Q2/5nrP/4R1P1/7K b - - 2 45",
+      "moves": [
+        "g3h3",
+        "g2h3",
+        "g6g1"
+      ],
+      "orientation": "b",
+      "caption": "1. Rxh3+ gxh3 2. Rg1# \u2014 clearance sacrifice into checkmate (Lichess #4QIK0, ~1216)",
+      "arrows": [
+        {
+          "from": "g3",
+          "to": "h3",
+          "kind": "success"
+        },
+        {
+          "from": "h3",
+          "to": "h1",
+          "kind": "danger"
+        },
+        {
+          "from": "g6",
+          "to": "g1",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "g3",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "h1",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "track": "mate_in_2",
+  "title": "Mate in 2",
+  "tagline": "Force the king's response, then deliver the finishing blow.",
+  "basic_theory": "A Mate in 2 combines a forcing first move\u2014most often a check, a sacrifice that removes a defender, or a move that seals the final exit\u2014with checkmate on move two against every legal reply. Think in branches: 'If I play X, what are all legal replies, and how do I mate each one?'",
+  "checklist": [
+    "Examine checks first\u2014forcing replies keep your calculation short and crisp.",
+    "If the king can flee, verify your second move catches it or cuts off the escape.",
+    "Look for decoy sacrifices on back-rank and kingside squares."
+  ],
+  "concepts": [
+    {
+      "id": "mate_in_2_c1",
+      "title": "Forcing the back-rank defender",
+      "status": "draft",
+      "summary": "Sacrificing onto a defended mating square drags the guard away so a second heavy piece delivers mate.",
+      "bullets": [
+        "Black's rook on f8 guards e8\u2014until White forces it to recapture.",
+        "Always count attackers versus defenders on the mating square."
+      ],
+      "fen": "5rk1/5ppp/8/8/8/8/4QPPP/4R1K1 w - - 0 1",
+      "moves": [
+        "e2e8",
+        "f8e8",
+        "e1e8"
+      ],
+      "orientation": "w",
+      "caption": "1. Qe8! forces 1... Rxe8 (only defence to mate), followed by 2. Rxe8#.",
+      "arrows": [
+        {
+          "from": "e2",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e1",
+          "to": "e8",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f8",
+          "kind": "frame"
+        },
+        {
+          "sq": "e8",
+          "kind": "circlePrimary"
+        }
+      ]
+    },
+    {
+      "id": "mate_in_2_c2",
+      "title": "Driving the king to the edge",
+      "status": "draft",
+      "summary": "Use your first check to herd the king onto the edge or into a mating net where the second piece finishes the job.",
+      "bullets": [
+        "Checks restrict the opponent to very few replies\u2014often just one king move.",
+        "Track which squares your king or helper piece takes away after the check."
+      ],
+      "fen": "7k/R7/8/6K1/8/8/8/8 w - - 0 1",
+      "moves": [
+        "g5g6",
+        "h8g8",
+        "a7a8"
+      ],
+      "orientation": "w",
+      "caption": "1. Kg6! seals h7/g7 via the 7th-rank rook; Black is forced into 1... Kg8, and 2. Ra8# delivers checkmate.",
+      "arrows": [
+        {
+          "from": "g5",
+          "to": "g6",
+          "kind": "success"
+        },
+        {
+          "from": "a7",
+          "to": "a8",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "h8",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "mate_in_2_c3",
+      "title": "Cornering check + back-rank mate",
+      "status": "draft",
+      "summary": "Use a supported check on f7 (or f2) to force the king into the corner, then deliver checkmate on the back rank.",
+      "bullets": [
+        "Notice how 1. Qxf7+ takes away f8 while the bishop guards f7, leaving Black only 1... Kh8.",
+        "Always check whether pushing the king to the corner opens the back rank for mate."
+      ],
+      "fen": "6k1/5ppp/8/8/8/1B6/5QPP/6K1 w - - 0 1",
+      "moves": [
+        "f2f7",
+        "g8h8",
+        "f7f8"
+      ],
+      "orientation": "w",
+      "caption": "1. Qxf7+! forces 1... Kh8 (Kxf7 is illegal due to Bb3, and f8 is covered), followed by 2. Qf8#.",
+      "arrows": [
+        {
+          "from": "f2",
+          "to": "f7",
+          "kind": "success"
+        },
+        {
+          "from": "b3",
+          "to": "f7",
+          "kind": "info"
+        },
+        {
+          "from": "f7",
+          "to": "f8",
+          "kind": "danger"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f7",
+          "kind": "circlePrimary"
+        },
+        {
+          "sq": "h8",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}

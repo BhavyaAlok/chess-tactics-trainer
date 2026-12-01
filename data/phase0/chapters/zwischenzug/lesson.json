@@ -1,0 +1,154 @@
+{
+  "track": "zwischenzug",
+  "title": "Zwischenzug (In-between move)",
+  "tagline": "Pause before the automatic recapture\u2014slip in a stronger forcing move first.",
+  "basic_theory": "Zwischenzug (German for 'in-between move') breaks routine exchanges: instead of immediately recapturing after a trade, you insert an unexpected check, mate threat, or attack on a higher-value piece first\u2014forcing your opponent to respond before you complete the original recapture.",
+  "checklist": [
+    "Never recapture on autopilot\u2014pause for two seconds before taking back.",
+    "Scan for an in-between check, back-rank threat, or attack on an undefended queen/rook.",
+    "Check that your original recapture remains available (or gets even better) after the intermediate move."
+  ],
+  "concepts": [
+    {
+      "id": "zwischenzug_c1",
+      "title": "In-between check before recapturing",
+      "status": "draft",
+      "summary": "Slipping in a check forces the enemy king to move or waste a tempo, letting you win material when you recapture.",
+      "bullets": [
+        "Checking first often rescues a piece that was about to be lost or wins an extra tempo."
+      ],
+      "fen": "8/8/6Rp/5p1k/7r/5PK1/6P1/8 b - - 0 40",
+      "moves": [
+        "f5f4",
+        "g3f2",
+        "h5g6"
+      ],
+      "orientation": "b",
+      "caption": "1. f4+ Kf2 2. Kxg6 \u2014 in-between check changing the trade (Lichess #hG8R9, ~1264)",
+      "arrows": [
+        {
+          "from": "f5",
+          "to": "f4",
+          "kind": "success"
+        },
+        {
+          "from": "f4",
+          "to": "g3",
+          "kind": "danger"
+        },
+        {
+          "from": "h5",
+          "to": "g6",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "f5",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "g3",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "zwischenzug_c2",
+      "title": "In-between counter-attack",
+      "status": "draft",
+      "summary": "Even without check, attacking a higher-value piece (like the queen) or threatening mate forces the opponent onto the back foot.",
+      "bullets": [
+        "A Zwischenzug capturing a defender or hitting a queen turns a losing exchange into a gain."
+      ],
+      "fen": "8/5p2/p4p2/1P3k1p/1R2r2P/P2K4/1P6/8 b - - 0 38",
+      "moves": [
+        "e4b4",
+        "a3b4",
+        "a6b5"
+      ],
+      "orientation": "b",
+      "caption": "1. Rxb4 axb4 2. axb5 \u2014 intermediate counter-attack before completing the trade (Lichess #G0IPY, ~1257)",
+      "arrows": [
+        {
+          "from": "e4",
+          "to": "b4",
+          "kind": "success"
+        },
+        {
+          "from": "b4",
+          "to": "b5",
+          "kind": "danger"
+        },
+        {
+          "from": "b4",
+          "to": "h4",
+          "kind": "danger"
+        },
+        {
+          "from": "a6",
+          "to": "b5",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "e4",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "b5",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "h4",
+          "kind": "frameDanger"
+        }
+      ]
+    },
+    {
+      "id": "zwischenzug_c3",
+      "title": "Endgame & desperado Zwischenzug",
+      "status": "draft",
+      "summary": "In simplified positions, an intermediate pawn push or rook check often decides a race or wins a full piece.",
+      "bullets": [
+        "Always compare immediate recapture versus inserting a forcing check or promotion threat."
+      ],
+      "fen": "8/1k6/5p2/2p5/1r1N4/1R2K3/8/8 b - - 0 46",
+      "moves": [
+        "c5d4",
+        "e3d3",
+        "b4b3"
+      ],
+      "orientation": "b",
+      "caption": "1. cxd4+ Kd3 2. Rxb3+ \u2014 endgame intermediate move (Lichess #XDGz3, ~1395)",
+      "arrows": [
+        {
+          "from": "c5",
+          "to": "d4",
+          "kind": "success"
+        },
+        {
+          "from": "d4",
+          "to": "e3",
+          "kind": "danger"
+        },
+        {
+          "from": "b4",
+          "to": "b3",
+          "kind": "info"
+        }
+      ],
+      "markers": [
+        {
+          "sq": "c5",
+          "kind": "framePrimary"
+        },
+        {
+          "sq": "e3",
+          "kind": "frameDanger"
+        }
+      ]
+    }
+  ]
+}
