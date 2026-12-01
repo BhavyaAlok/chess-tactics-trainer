@@ -1,15 +1,22 @@
 import {
   FEN,
   INPUT_EVENT_TYPE,
-} from "/static/vendor/cm-chessboard/src/Chessboard.js";
-import { Chess } from "/static/vendor/chess.js";
-import { readSettings, writeSettings } from "/static/js/settings.js";
+} from "../vendor/cm-chessboard/src/Chessboard.js";
+import { Chess } from "../vendor/chess.js";
+import { readSettings, writeSettings } from "./settings.js";
+import {
+  apiJson,
+  appUrl,
+  clientRating,
+  finishSync,
+  isStaticMode,
+} from "./backend.js";
 import {
   ARROW_TYPE,
   clearAnnotations,
   createBoard,
   showPromotionDialog,
-} from "/static/js/board_utils.js";
+} from "./board_utils.js";
 
 const TRACK_LABELS = {
   mate_in_1: "Mate in 1",
@@ -70,12 +77,14 @@ if (trackLabelsEl?.textContent) {
 
 const $ = (id) => document.getElementById(id);
 const root = $("trainer");
+const qs = new URLSearchParams(location.search);
+const hasQsCfg = qs.has("pack") || qs.has("mode");
 const cfg = {
-  pack: root.dataset.pack || "",
-  track: root.dataset.track || "",
-  mode: root.dataset.mode || "",
-  filter: root.dataset.filter || "all",
-  start: root.dataset.start || "",
+  pack: (hasQsCfg ? qs.get("pack") : root.dataset.pack) || "",
+  track: (hasQsCfg ? qs.get("track") : root.dataset.track) || "",
+  mode: (hasQsCfg ? qs.get("mode") : root.dataset.mode) || "",
+  filter: (hasQsCfg ? qs.get("filter") : root.dataset.filter) || "all",
+  start: (hasQsCfg ? qs.get("start") : root.dataset.start) || "",
 };
 
 let settings = readSettings();
@@ -376,6 +385,81 @@ async function showHistoryStep(nextIdx) {
   updateMoveNav();
 }
 
+function syncPlayHeader(data) {
+  const backLink = $("play-back-link");
+  if (backLink) {
+    const dest =
+      cfg.pack === "p1"
+        ? "/part1"
+        : cfg.pack === "p0_tagged" || cfg.pack === "p0_mixed"
+          ? "/phase0"
+          : cfg.pack === "p2" || cfg.pack === "p3"
+            ? "/"
+            : "/review";
+    backLink.href = appUrl(dest);
+  }
+  if (el.badge) {
+    const tone =
+      cfg.pack === "p3" || cfg.pack === "p0_mixed"
+        ? "purple"
+        : cfg.pack === "p2" || cfg.pack === "p0_tagged"
+          ? "blue"
+          : "green";
+    el.badge.className = `badge ${tone}`;
+    el.badge.textContent = cfg.mode
+      ? cfg.mode
+      : cfg.pack === "p0_tagged"
+        ? "PHASE 0 CHECK"
+        : cfg.pack === "p0_mixed"
+          ? "PHASE 0 TEST"
+          : cfg.pack
+            ? cfg.pack.toUpperCase()
+            : "review";
+  }
+  const fBadge = $("filter-badge");
+  const fSelect = $("filter-select");
+  if (cfg.mode) {
+    if (fBadge) {
+      fBadge.textContent = cfg.filter;
+      fBadge.classList.remove("hidden");
+    }
+    fSelect?.classList.add("hidden");
+  } else {
+    fBadge?.classList.add("hidden");
+    if (fSelect) {
+      fSelect.classList.remove("hidden");
+      fSelect.value = cfg.filter;
+    }
+  }
+  if (data.title) {
+    const h1 = $("play-title") || document.querySelector(".play-head h1");
+    if (h1) h1.textContent = data.title;
+    document.title = `${data.title} · Tactics`;
+  }
+  const sub = $("play-subtitle");
+  if (sub && hasQsCfg) {
+    if (cfg.mode === "mistakes") {
+      sub.textContent = "Missed and revealed positions queued until solved cleanly.";
+    } else if (cfg.mode === "due") {
+      sub.textContent = "Spaced-review positions scheduled for today.";
+    } else if (cfg.mode === "solved") {
+      sub.textContent = "Previously solved puzzles for replay.";
+    } else if (cfg.pack === "p1" && cfg.track === "all") {
+      sub.textContent = "All Part 1 tracks interleaved by ascending rating.";
+    } else if (cfg.pack === "p1") {
+      sub.textContent = "Sorted by ascending rating with a gradual ramp toward the top.";
+    } else if (cfg.pack === "p0_tagged") {
+      sub.textContent = "Unrated 50-puzzle motif check with tags visible.";
+    } else if (cfg.pack === "p0_mixed") {
+      sub.textContent = "Unrated 100-puzzle shuffled test across all 13 motifs.";
+    } else if (cfg.pack === "p2") {
+      sub.textContent = "Un-categorised ladder climbing from 1500 to 2400.";
+    } else if (cfg.pack === "p3") {
+      sub.textContent = "Timed challenge block — tags and ratings stay hidden until finished.";
+    }
+  }
+}
+
 async function loadDeck() {
   const params = new URLSearchParams();
   if (cfg.mode) params.set("mode", cfg.mode);
@@ -385,13 +469,9 @@ async function loadDeck() {
   }
   params.set("filter", cfg.filter);
 
-  const res = await fetch(`/api/deck?${params}`);
-  if (!res.ok) throw new Error("Could not load this deck");
-  const data = await res.json();
+  const data = await apiJson(`/api/deck?${params}`);
   deck = data.items || [];
-  if (data.title) {
-    document.querySelector(".play-head h1").textContent = data.title;
-  }
+  syncPlayHeader(data);
 
   session = {
     startedAt: new Date().toISOString(),
@@ -436,12 +516,13 @@ function showEmpty() {
 async function loadPuzzle() {
   if (idx >= deck.length) return showSummary();
   item = deck[idx];
-  const res = await fetch(`/api/puzzle/${encodeURIComponent(item.id)}`);
-  if (!res.ok) {
+  let data;
+  try {
+    data = await apiJson(`/api/puzzle/${encodeURIComponent(item.id)}`);
+  } catch {
     window.toast("Puzzle failed to load", true);
     return;
   }
-  const data = await res.json();
   puzzle = data.puzzle;
   if (session) session.seen += 1;
   game = new Chess(puzzle.start_fen);
@@ -563,7 +644,7 @@ async function submitMove(from, to, promotion) {
 
   const uci = `${from}${to}${promotion || ""}`;
   try {
-    const res = await fetch("/api/attempt", {
+    const data = await apiJson("/api/attempt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -575,8 +656,6 @@ async function submitMove(from, to, promotion) {
         wrong_moves: wrongMoves,
       }),
     });
-    if (!res.ok) throw new Error("The server rejected that move");
-    const data = await res.json();
     const v = data.validation;
 
     if (!v.correct) {
@@ -717,11 +796,9 @@ function showNext() {
 async function useHint() {
   if (!puzzle || locked || solved) return;
   try {
-    const res = await fetch(
+    const h = await apiJson(
       `/api/hint?puzzle_id=${encodeURIComponent(puzzle.id)}&ply=${ply}`,
     );
-    if (!res.ok) throw new Error("No hint available");
-    const h = await res.json();
     hints += 1;
     board.removeArrows();
     board.addArrow(ARROW_TYPE.info, h.from, h.to);
@@ -739,11 +816,9 @@ async function revealSolution() {
   locked = true;
   board.disableMoveInput();
   try {
-    const res = await fetch(
+    const data = await apiJson(
       `/api/solution?puzzle_id=${encodeURIComponent(puzzle.id)}&ply=${ply}`,
     );
-    if (!res.ok) throw new Error("No solution available");
-    const data = await res.json();
     for (const step of data.moves) {
       await wait(360);
       await board.setPosition(step.fen, true);
@@ -758,19 +833,23 @@ async function revealSolution() {
     session.missed += 1;
     updateSessionStats();
     ply += data.moves.length;
-    const finish = await fetch("/api/finish", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        puzzle_id: puzzle.id,
-        result: "revealed",
-        elapsed_ms: Math.round(elapsedSeconds() * 1000),
-        hints,
-        wrong_moves: wrongMoves,
-        ply: ply,
-      }),
-    });
-    const fdata = finish.ok ? await finish.json() : {};
+    let fdata = {};
+    try {
+      fdata = await apiJson("/api/finish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          puzzle_id: puzzle.id,
+          result: "revealed",
+          elapsed_ms: Math.round(elapsedSeconds() * 1000),
+          hints,
+          wrong_moves: wrongMoves,
+          ply: ply,
+        }),
+      });
+    } catch {
+      /* ignore */
+    }
     if (item && item.state !== "solved") item.state = "revealed";
     const fRating = fdata.recorded || {};
     if (fRating.rating_after) setRating(fRating.rating_after);
@@ -829,17 +908,14 @@ async function recordAbandonedIfFailed() {
   });
   if (item && item.state !== "solved") item.state = "wrong";
   try {
-    const res = await fetch("/api/finish", {
+    const fdata = await apiJson("/api/finish", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(abandonPayload()),
     });
-    if (res.ok) {
-      const fdata = await res.json();
-      const rec = fdata.recorded || {};
-      if (rec.rating_after) setRating(rec.rating_after);
-      if (rec.delta) window.toast(`Missed — Rating ${rec.delta > 0 ? `+${rec.delta}` : rec.delta}`);
-    }
+    const rec = fdata.recorded || {};
+    if (rec.rating_after) setRating(rec.rating_after);
+    if (rec.delta) window.toast(`Missed — Rating ${rec.delta > 0 ? `+${rec.delta}` : rec.delta}`);
   } catch {
     /* ignore network failures on local server */
   }
@@ -873,7 +949,7 @@ async function showSummary() {
   const totalSeen = Math.min(session.seen, deck.length);
   const elapsed = performance.now() - session.startedMs;
   try {
-    await fetch("/api/session", {
+    await apiJson("/api/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -930,7 +1006,7 @@ async function showSummary() {
   const nextHref = cfg.mode
     ? "/review"
     : `/play?pack=${cfg.pack}${cfg.track ? `&track=${cfg.track}` : ""}&filter=unsolved`;
-  $("summary-next").href = nextHref;
+  $("summary-next").href = appUrl(nextHref);
   $("summary-next").textContent = cfg.mode ? "Back to review" : "Start another set";
   $("summary-title").textContent =
     session.solved === totalSeen && totalSeen
@@ -956,7 +1032,7 @@ if (filterSelect) {
       if (cfg.track) params.set("track", cfg.track);
     }
     params.set("filter", filterSelect.value);
-    location.href = `/play?${params}`;
+    location.href = appUrl(`/play?${params}`);
   });
 }
 
@@ -1084,11 +1160,9 @@ async function ensureAnalysis() {
   if (!puzzle) throw new Error("No puzzle loaded");
   const key = `${puzzle.id}:${ply}`;
   if (analysisCache?.key === key) return analysisCache.data;
-  const res = await fetch(
+  const data = await apiJson(
     `/api/analysis?puzzle_id=${encodeURIComponent(puzzle.id)}&ply=${ply}`,
   );
-  if (!res.ok) throw new Error("Analysis links are unavailable");
-  const data = await res.json();
   analysisCache = { key, data };
   return data;
 }
@@ -1133,6 +1207,9 @@ document.addEventListener("click", (event) => {
 
 async function boot() {
   updateSoundButton();
+  if (isStaticMode()) {
+    setRating(clientRating());
+  }
   window.CTP.ratingStart = window.CTP.rating;
   setupBoard();
   try {
@@ -1146,12 +1223,7 @@ async function boot() {
 window.addEventListener("pagehide", () => {
   if (!puzzle || solved || visitRecorded || (wrongMoves === 0 && hints === 0)) return;
   visitRecorded = true;
-  if (navigator.sendBeacon) {
-    navigator.sendBeacon(
-      "/api/finish",
-      new Blob([JSON.stringify(abandonPayload())], { type: "application/json" }),
-    );
-  }
+  finishSync(abandonPayload());
 });
 
 boot();

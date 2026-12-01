@@ -1,6 +1,7 @@
-import { INPUT_EVENT_TYPE } from "/static/vendor/cm-chessboard/src/Chessboard.js";
-import { Chess } from "/static/vendor/chess.js";
-import { readSettings } from "/static/js/settings.js";
+import { INPUT_EVENT_TYPE } from "../vendor/cm-chessboard/src/Chessboard.js";
+import { Chess } from "../vendor/chess.js";
+import { readSettings } from "./settings.js";
+import { apiJson, clientPhase0CompletedIds, isStaticMode } from "./backend.js";
 import {
   ARROW_TYPE,
   MARKER_TYPE,
@@ -9,7 +10,7 @@ import {
   createBoard,
   drawAnnotations,
   showPromotionDialog,
-} from "/static/js/board_utils.js";
+} from "./board_utils.js";
 
 const dataEl = document.getElementById("phase0-chapter-data");
 const chapter = JSON.parse(dataEl.textContent);
@@ -17,6 +18,11 @@ const settings = readSettings();
 const completedSet = new Set(
   chapter.examples.filter((e) => e.completed).map((e) => e.id),
 );
+if (isStaticMode()) {
+  for (const id of clientPhase0CompletedIds(chapter.track)) {
+    completedSet.add(id);
+  }
+}
 
 function updateChapterBadge() {
   const badge = document.getElementById("chapter-progress-badge");
@@ -120,13 +126,11 @@ function initExample(ex, idx) {
     const preFen = game.fen();
     const uci = `${from}${to}${promotion || ""}`;
     try {
-      const res = await fetch("/api/phase0/attempt", {
+      const data = await apiJson("/api/phase0/attempt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ example_id: ex.id, uci, ply }),
       });
-      if (!res.ok) throw new Error("Move rejected");
-      const data = await res.json();
       const v = data.validation;
       if (!v.correct) {
         await board.setPosition(preFen, false);
@@ -198,11 +202,14 @@ function initExample(ex, idx) {
 
   hintBtn?.addEventListener("click", async () => {
     if (locked || solved) return;
-    const res = await fetch(
-      `/api/phase0/hint?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
-    );
-    if (!res.ok) return;
-    const h = await res.json();
+    let h;
+    try {
+      h = await apiJson(
+        `/api/phase0/hint?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
+      );
+    } catch {
+      return;
+    }
     hintLevel += 1;
     clearAnnotations(board);
     if (hintLevel === 1 && (h.markers || []).length) {
@@ -220,15 +227,16 @@ function initExample(ex, idx) {
     if (locked || solved) return;
     locked = true;
     board.disableMoveInput();
-    const res = await fetch(
-      `/api/phase0/solution?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
-    );
-    if (!res.ok) {
+    let data;
+    try {
+      data = await apiJson(
+        `/api/phase0/solution?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
+      );
+    } catch {
       locked = false;
       board.enableMoveInput(handleInput, ex.orientation);
       return;
     }
-    const data = await res.json();
     for (const step of data.moves) {
       await new Promise((r) => setTimeout(r, 340));
       await board.setPosition(step.fen, true);
@@ -254,7 +262,17 @@ function initExample(ex, idx) {
   });
 
   board.enableMoveInput(handleInput, ex.orientation);
+  if (completedSet.has(ex.id)) {
+    cardEl?.classList.add("is-done");
+    if (statusEl) {
+      statusEl.className = "badge green";
+      statusEl.textContent = "Completed";
+    }
+    const toc = document.getElementById(`toc-ex-${ex.id}`);
+    if (toc) toc.classList.add("done-pill");
+  }
 }
 
+updateChapterBadge();
 chapter.concepts.forEach(initConcept);
 chapter.examples.forEach(initExample);

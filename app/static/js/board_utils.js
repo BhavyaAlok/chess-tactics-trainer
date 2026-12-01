@@ -1,19 +1,21 @@
 import {
   BORDER_TYPE,
   Chessboard,
-} from "/static/vendor/cm-chessboard/src/Chessboard.js";
+} from "../vendor/cm-chessboard/src/Chessboard.js";
 import {
   ARROW_TYPE,
   Arrows,
-} from "/static/vendor/cm-chessboard/src/extensions/arrows/Arrows.js";
+} from "../vendor/cm-chessboard/src/extensions/arrows/Arrows.js";
 import {
   MARKER_TYPE,
   Markers,
-} from "/static/vendor/cm-chessboard/src/extensions/markers/Markers.js";
-import { RightClickAnnotator } from "/static/vendor/cm-chessboard/src/extensions/right-click-annotator/RightClickAnnotator.js";
-import { Chess } from "/static/vendor/chess.js";
+} from "../vendor/cm-chessboard/src/extensions/markers/Markers.js";
+import { RightClickAnnotator } from "../vendor/cm-chessboard/src/extensions/right-click-annotator/RightClickAnnotator.js";
+import { Chess } from "../vendor/chess.js";
 
 export { ARROW_TYPE, MARKER_TYPE };
+
+const ASSETS_URL = new URL("../vendor/cm-chessboard/assets/", import.meta.url).href;
 
 export function createBoard(
   host,
@@ -27,7 +29,7 @@ export function createBoard(
     position,
     orientation,
     responsive: true,
-    assetsUrl: "/static/vendor/cm-chessboard/assets/",
+    assetsUrl: ASSETS_URL,
     style: {
       cssClass: settings.theme,
       showCoordinates: settings.coords,

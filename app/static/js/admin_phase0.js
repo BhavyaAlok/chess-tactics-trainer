@@ -1,10 +1,10 @@
-import { readSettings } from "/static/js/settings.js";
+import { readSettings } from "./settings.js";
 import {
   buildStepFrames,
   clearAnnotations,
   createBoard,
   drawAnnotations,
-} from "/static/js/board_utils.js";
+} from "./board_utils.js";
 
 const data = JSON.parse(document.getElementById("admin-phase0-data").textContent);
 const settings = readSettings();
