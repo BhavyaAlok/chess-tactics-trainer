@@ -11,8 +11,8 @@
     </p>
   </div>
   <div class="btn-row">
-    <a class="btn" href="/analysis">Category analysis</a>
-    <a class="btn" href="/stats">View progress</a>
+    <a class="btn" href="{{ url('/analysis') }}">Category analysis</a>
+    <a class="btn" href="{{ url('/stats') }}">View progress</a>
   </div>
 </div>
 
@@ -20,16 +20,16 @@
   <div>
     <h2>All Part 1</h2>
     <p>A single {{ merged.total }}-puzzle curriculum that mixes all {{ tracks | length }} motifs while climbing in rating.</p>
-    <div class="small muted" style="margin-top:8px">
+    <div class="small muted" id="part1-merged-meta" data-lo="{{ meta.actual_lo }}" data-hi="{{ meta.actual_hi }}" style="margin-top:8px">
       Actual range {{ meta.actual_lo }}–{{ meta.actual_hi }} · {{ merged.solved }} solved · {{ merged.mistakes }} mistakes
     </div>
   </div>
   <div class="progress">
-    <div class="progress-row"><span>{{ merged.solved }} / {{ merged.total }}</span><span>{{ ((merged.solved / merged.total * 100) if merged.total else 0) | round(0) | int }}%</span></div>
-    <div class="bar"><span style="width: {{ (merged.solved / merged.total * 100) if merged.total else 0 }}%"></span></div>
+    <div class="progress-row"><span id="part1-merged-count">{{ merged.solved }} / {{ merged.total }}</span><span id="part1-merged-pct">{{ ((merged.solved / merged.total * 100) if merged.total else 0) | round(0) | int }}%</span></div>
+    <div class="bar"><span id="part1-merged-bar" style="width: {{ (merged.solved / merged.total * 100) if merged.total else 0 }}%"></span></div>
     <div class="btn-row" style="margin-top: 12px">
-      <a class="btn primary" href="/play?pack=p1&track=all">{% if merged.solved %}Continue{% else %}Start{% endif %}</a>
-      <a class="btn" href="/play?pack=p1&track=all&filter=due">Due only</a>
+      <a class="btn primary" id="part1-merged-cta" href="{{ url('/play?pack=p1&track=all') }}">{% if merged.solved %}Continue{% else %}Start{% endif %}</a>
+      <a class="btn" href="{{ url('/play?pack=p1&track=all&filter=due') }}">Due only</a>
     </div>
   </div>
 </section>
@@ -37,16 +37,16 @@
 <div class="track-grid">
   {% for t in tracks %}
   {% set pct = (t.solved / t.count * 100) if t.count else 0 %}
-  <a class="track" href="/play?pack=p1&track={{ t.key }}">
+  <a class="track" href="{{ url('/play?pack=p1&track=' ~ t.key) }}" data-p1-track="{{ t.key }}" data-count="{{ t.count }}" data-min-rating="{{ t.min_rating or '' }}" data-max-rating="{{ t.max_rating or '' }}">
     <div class="head">
       <span class="num">#{{ loop.index }}</span>
       <span class="name">{{ t.label }}</span>
     </div>
-    <div class="range">
+    <div class="range" data-track-range>
       {% if t.min_rating and t.max_rating %}{{ t.min_rating }}–{{ t.max_rating }}{% else %}range unavailable{% endif %}
       · {{ t.solved }} solved{% if t.mistakes %} · <span style="color:var(--red)">{{ t.mistakes }} to fix</span>{% endif %}
     </div>
-    <div class="bar"><span style="width: {{ pct }}%"></span></div>
+    <div class="bar"><span data-track-bar style="width: {{ pct }}%"></span></div>
     <span class="qty">{{ t.count }} puzzles</span>
   </a>
   {% endfor %}

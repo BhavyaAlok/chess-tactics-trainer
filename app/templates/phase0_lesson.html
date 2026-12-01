@@ -4,17 +4,17 @@
 <div class="play-head">
   <div>
     <div class="btn-row" style="margin-bottom: 10px">
-      <a class="btn sm ghost" href="/phase0">← Phase 0</a>
+      <a class="btn sm ghost" href="{{ url('/phase0') }}">← Phase 0</a>
       <span class="badge green">Chapter {{ chapter.chapter_index + 1 }} of 13</span>
-      <span class="badge" id="chapter-progress-badge">{{ completed_ids | length }} / {{ public_examples | length }} examples</span>
+      <span class="badge" id="chapter-progress-badge" data-total="{{ public_examples | length }}">{{ completed_ids | length }} / {{ public_examples | length }} examples</span>
     </div>
     <h1>{{ chapter.title }}</h1>
     <p class="sub">{{ chapter.tagline }}</p>
   </div>
   <div class="btn-row">
-    <a class="btn sm ghost" href="/admin/phase0/{{ chapter.track }}">Edit in Admin</a>
-    {% if prev_ch %}<a class="btn sm" href="/phase0/{{ prev_ch.track }}">← {{ prev_ch.title }}</a>{% endif %}
-    {% if next_ch %}<a class="btn sm primary" href="/phase0/{{ next_ch.track }}">Next: {{ next_ch.title }} →</a>{% else %}<a class="btn sm blue" href="/play?pack=p0_tagged">Next: 50-Puzzle Check →</a>{% endif %}
+    {% if show_admin %}<a class="btn sm ghost" href="{{ url('/admin/phase0/' ~ chapter.track) }}">Edit in Admin</a>{% endif %}
+    {% if prev_ch %}<a class="btn sm" href="{{ url('/phase0/' ~ prev_ch.track) }}">← {{ prev_ch.title }}</a>{% endif %}
+    {% if next_ch %}<a class="btn sm primary" href="{{ url('/phase0/' ~ next_ch.track) }}">Next: {{ next_ch.title }} →</a>{% else %}<a class="btn sm blue" href="{{ url('/play?pack=p0_tagged') }}">Next: 50-Puzzle Check →</a>{% endif %}
   </div>
 </div>
 
@@ -56,7 +56,7 @@
     <div class="concept-copy">
       <div class="btn-row">
         <span class="badge blue">Pattern {{ loop.index }}</span>
-        {% if c.status != 'approved' %}<span class="badge yellow">Draft</span>{% endif %}
+        {% if show_admin and c.status != 'approved' %}<span class="badge yellow">Draft</span>{% endif %}
       </div>
       <h3>{{ c.title }}</h3>
       <p class="lesson-prose">{{ c.summary }}</p>
@@ -150,13 +150,13 @@
 
 <div class="panel-box lesson-footer-nav">
   <div>
-    {% if prev_ch %}<a class="btn" href="/phase0/{{ prev_ch.track }}">← Previous: {{ prev_ch.title }}</a>{% else %}<a class="btn" href="/phase0">← All chapters</a>{% endif %}
+    {% if prev_ch %}<a class="btn" href="{{ url('/phase0/' ~ prev_ch.track) }}">← Previous: {{ prev_ch.title }}</a>{% else %}<a class="btn" href="{{ url('/phase0') }}">← All chapters</a>{% endif %}
   </div>
   <div class="btn-row">
     {% if next_ch %}
-    <a class="btn primary" href="/phase0/{{ next_ch.track }}">Next chapter: {{ next_ch.title }} →</a>
+    <a class="btn primary" href="{{ url('/phase0/' ~ next_ch.track) }}">Next chapter: {{ next_ch.title }} →</a>
     {% else %}
-    <a class="btn blue" href="/play?pack=p0_tagged">Start 50-Puzzle Tagged Check →</a>
+    <a class="btn blue" href="{{ url('/play?pack=p0_tagged') }}">Start 50-Puzzle Tagged Check →</a>
     {% endif %}
   </div>
 </div>
@@ -166,5 +166,5 @@
   "concepts": chapter.concepts,
   "examples": public_examples
 } | tojson }}</script>
-<script type="module" src="/static/js/phase0_lesson.js?v={{ asset_v }}"></script>
+<script type="module" src="{{ url('/static/js/phase0_lesson.js') }}?v={{ asset_v }}"></script>
 {% endblock %}

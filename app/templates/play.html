@@ -5,22 +5,19 @@
   <div class="play-head">
     <div>
       <div class="btn-row" style="margin-bottom: 10px">
-        <a class="btn sm ghost" href="{% if pack == 'p1' %}/part1{% elif pack in ('p0_tagged', 'p0_mixed') %}/phase0{% elif pack == 'p2' or pack == 'p3' %}/{% else %}/review{% endif %}">← Back</a>
+        <a class="btn sm ghost" id="play-back-link" href="{{ url('/part1' if pack == 'p1' else ('/phase0' if pack in ('p0_tagged', 'p0_mixed') else ('/' if pack in ('p2', 'p3') else '/review'))) }}">← Back</a>
         <span class="badge {% if pack == 'p3' or pack == 'p0_mixed' %}purple{% elif pack == 'p2' or pack == 'p0_tagged' %}blue{% else %}green{% endif %}" id="deck-badge">
           {% if mode %}{{ mode }}{% elif pack == 'p0_tagged' %}PHASE 0 CHECK{% elif pack == 'p0_mixed' %}PHASE 0 TEST{% elif pack %}{{ pack | upper }}{% else %}review{% endif %}
         </span>
-        {% if mode %}
-        <span class="badge" id="filter-badge">{{ filter }}</span>
-        {% else %}
-        <select class="badge filter-select" id="filter-select" aria-label="Filter this deck">
+        <span class="badge{% if not mode %} hidden{% endif %}" id="filter-badge">{{ filter }}</span>
+        <select class="badge filter-select{% if mode %} hidden{% endif %}" id="filter-select" aria-label="Filter this deck">
           {% for value, label in [('all','all puzzles'), ('new','new only'), ('unsolved','unsolved'), ('wrong','to fix'), ('revealed','revealed'), ('solved','solved'), ('due','due for review')] %}
           <option value="{{ value }}" {% if filter == value %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
-        {% endif %}
       </div>
-      <h1>{{ title }}</h1>
-      <p class="sub">{{ subtitle }}</p>
+      <h1 id="play-title">{{ title }}</h1>
+      <p class="sub" id="play-subtitle">{{ subtitle }}</p>
     </div>
     <div class="btn-row">
       <button class="btn sm" id="browse-deck-head-btn" type="button">Browse set</button>
@@ -145,8 +142,8 @@
     </div>
     <ul class="summary-list" id="summary-list"></ul>
     <div class="btn-row" style="margin-top: 20px">
-      <a class="btn primary" id="summary-next" href="/">Start another set</a>
-      <a class="btn" href="/review">Review mistakes</a>
+      <a class="btn primary" id="summary-next" href="{{ url('/') }}">Start another set</a>
+      <a class="btn" href="{{ url('/review') }}">Review mistakes</a>
       <button class="btn ghost" type="button" id="summary-close">Close</button>
     </div>
   </div>
@@ -167,5 +164,5 @@
 </div>
 
 <script id="track-labels-data" type="application/json">{{ track_labels | tojson }}</script>
-<script type="module" src="/static/js/play.js?v={{ asset_v }}"></script>
+<script type="module" src="{{ url('/static/js/play.js') }}?v={{ asset_v }}"></script>
 {% endblock %}

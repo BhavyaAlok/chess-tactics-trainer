@@ -5,24 +5,24 @@
   <div>
     <p class="eyebrow">Progress</p>
     <h1>Your numbers</h1>
-    <p class="muted small">Everything is stored in a local SQLite file. No accounts, no network.</p>
+    <p class="muted small">Everything is stored in {% if static_mode %}your browser's localStorage{% else %}a local SQLite file{% endif %}. No accounts, no network.</p>
   </div>
   <div class="btn-row">
-    <a class="btn" href="/analysis">Category analysis</a>
-    <a class="btn" href="/settings">Export data</a>
+    <a class="btn" href="{{ url('/analysis') }}">Category analysis</a>
+    <a class="btn" href="{{ url('/settings') }}">Export data</a>
   </div>
 </div>
 
 <div class="stat-strip">
-  <div class="stat"><div class="n green">{{ d.solved }}</div><div class="l">Solved</div></div>
-  <div class="stat"><div class="n blue">{{ d.attempts }}</div><div class="l">Attempts</div></div>
-  <div class="stat"><div class="n yellow">{% if d.accuracy is not none %}{{ (d.accuracy * 100) | round(1) }}%{% else %}—{% endif %}</div><div class="l">Accuracy</div></div>
-  <div class="stat"><div class="n red">{{ d.mistakes }}</div><div class="l">Unsolved mistakes</div></div>
-  <div class="stat"><div class="n purple">{{ (d.total_time_ms // 60000) }}m</div><div class="l">Time in puzzles</div></div>
+  <div class="stat"><div class="n green" id="stats-n-solved">{{ d.solved }}</div><div class="l">Solved</div></div>
+  <div class="stat"><div class="n blue" id="stats-n-attempts">{{ d.attempts }}</div><div class="l">Attempts</div></div>
+  <div class="stat"><div class="n yellow" id="stats-n-accuracy">{% if d.accuracy is not none %}{{ (d.accuracy * 100) | round(1) }}%{% else %}—{% endif %}</div><div class="l">Accuracy</div></div>
+  <div class="stat"><div class="n red" id="stats-n-mistakes">{{ d.mistakes }}</div><div class="l">Unsolved mistakes</div></div>
+  <div class="stat"><div class="n purple" id="stats-n-time">{{ (d.total_time_ms // 60000) }}m</div><div class="l">Time in puzzles</div></div>
 </div>
 
 <div class="grid-2" style="margin-bottom: 18px">
-  <section class="panel-box">
+  <section class="panel-box" id="stats-rating-box">
     <h2>Rating history</h2>
     {% if d.rating_history %}
       <svg class="chart" id="rating-chart" viewBox="0 0 640 180" preserveAspectRatio="none" role="img" aria-label="Rating history"></svg>
@@ -31,7 +31,7 @@
       <p class="muted small" style="padding: 36px 0; text-align: center">Solve a new puzzle to start the rating graph.</p>
     {% endif %}
   </section>
-  <section class="panel-box">
+  <section class="panel-box" id="stats-parts-box">
     <h2>Parts</h2>
     {% for key, label in [('p1','Part 1 · Categories')] %}
       {% set p = d.per_pack.get(key, {}) %}
@@ -47,7 +47,7 @@
   </section>
 </div>
 
-<section class="panel-box" style="margin-bottom: 18px">
+<section class="panel-box" id="stats-tracks-box" style="margin-bottom: 18px">
   <h2>Part 1 tracks</h2>
   {% if d.per_track %}
   <div style="overflow-x:auto">
@@ -76,7 +76,7 @@
 </section>
 
 <div class="grid-2">
-  <section class="panel-box">
+  <section class="panel-box" id="stats-sessions-box">
     <h2>Recent sessions</h2>
     {% if d.sessions %}
     <table class="table">
@@ -99,7 +99,7 @@
       <p class="muted small">No completed sessions yet.</p>
     {% endif %}
   </section>
-  <section class="panel-box">
+  <section class="panel-box" id="stats-recent-box">
     <h2>Recent attempts</h2>
     {% if d.recent %}
     <table class="table">
@@ -137,10 +137,10 @@
 
 <script>window.CTP_HISTORY = {{ d.rating_history | tojson }};</script>
 <script>
-(function () {
-  const data = window.CTP_HISTORY || [];
+window.CTP_RENDER_RATING_CHART = function (data) {
   const svg = document.getElementById("rating-chart");
-  if (!svg || data.length < 2) return;
+  if (!svg || !data || data.length < 2) return;
+  svg.innerHTML = "";
   const W = 640, H = 180, P = 26;
   const values = data.map(d => d.rating);
   let lo = Math.min(...values), hi = Math.max(...values);
@@ -175,6 +175,7 @@
   dot.setAttribute("cx", x(data.length - 1)); dot.setAttribute("cy", y(last.rating));
   dot.setAttribute("r", 3.5); dot.setAttribute("fill", "#7ee787");
   svg.appendChild(dot);
-})();
+};
+window.CTP_RENDER_RATING_CHART(window.CTP_HISTORY || []);
 </script>
 {% endblock %}

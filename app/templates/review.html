@@ -10,24 +10,25 @@
       on a Leitner schedule from one day to two months.
     </p>
   </div>
-  <a class="btn" href="/stats">View stats</a>
+  <a class="btn" href="{{ url('/stats') }}">View stats</a>
 </div>
 
 <div class="stat-strip" style="grid-template-columns: repeat(4, 1fr)">
-  <div class="stat"><div class="n red">{{ d.mistakes }}</div><div class="l">Unsolved mistakes</div></div>
-  <div class="stat"><div class="n yellow">{{ d.due }}</div><div class="l">Due now</div></div>
-  <div class="stat"><div class="n green">{{ d.solved }}</div><div class="l">Solved</div></div>
-  <div class="stat"><div class="n purple">{{ d.mastered }}</div><div class="l">Mastered</div></div>
+  <div class="stat"><div class="n red" id="rev-stat-mistakes">{{ d.mistakes }}</div><div class="l">Unsolved mistakes</div></div>
+  <div class="stat"><div class="n yellow" id="rev-stat-due">{{ d.due }}</div><div class="l">Due now</div></div>
+  <div class="stat"><div class="n green" id="rev-stat-solved">{{ d.solved }}</div><div class="l">Solved</div></div>
+  <div class="stat"><div class="n purple" id="rev-stat-mastered">{{ d.mastered }}</div><div class="l">Mastered</div></div>
 </div>
 
 <div class="panel-box" style="margin-bottom: 18px">
   <div class="btn-row">
-    <a class="btn primary" href="/play?mode=mistakes">Practice all mistakes</a>
-    <a class="btn blue" href="/play?mode=due">Review everything due</a>
-    <a class="btn" href="/part1">Browse Part 1 chapters</a>
+    <a class="btn primary" href="{{ url('/play?mode=mistakes') }}">Practice all mistakes</a>
+    <a class="btn blue" href="{{ url('/play?mode=due') }}">Review everything due</a>
+    <a class="btn" href="{{ url('/part1') }}">Browse Part 1 chapters</a>
   </div>
 </div>
 
+<div id="review-lists-root">
 {% if mistakes %}
 <h2 style="font-size:18px; margin-bottom:10px">Unsolved mistakes</h2>
 <div class="panel-box" style="padding: 8px 10px; overflow-x: auto; margin-bottom: 22px">
@@ -65,7 +66,7 @@
         <td class="num">{{ m.wrong_moves }}</td>
         <td class="num">{{ m.box }}</td>
         <td class="tiny muted">{{ m.last_seen_at[:10] }}</td>
-        <td><a class="btn sm" href="/play?mode=mistakes&start={{ m.puzzle_id }}">Retry</a></td>
+        <td><a class="btn sm" href="{{ url('/play?mode=mistakes&start=' ~ m.puzzle_id) }}">Retry</a></td>
       </tr>
       {% endfor %}
     </tbody>
@@ -75,7 +76,7 @@
 <div class="panel-box" style="text-align:center; padding: 36px 20px; margin-bottom: 22px">
   <h2>No mistakes logged.</h2>
   <p class="muted small" style="margin: 8px 0 18px">Keep it that way. Or pick a Part 1 chapter to drill.</p>
-  <a class="btn primary" href="/part1">Browse Part 1</a>
+  <a class="btn primary" href="{{ url('/part1') }}">Browse Part 1</a>
 </div>
 {% endif %}
 
@@ -113,7 +114,7 @@
         <td class="num">{{ s.box }}</td>
         <td class="tiny muted">{{ s.last_seen_at[:10] }}</td>
         <td>
-          <a class="btn sm" href="{% if s.pack == 'p1' and s.track %}/play?pack=p1&track={{ s.track }}&start={{ s.puzzle_id }}{% else %}/play?mode=solved&start={{ s.puzzle_id }}{% endif %}">Replay</a>
+          <a class="btn sm" href="{{ url('/play?pack=p1&track=' ~ s.track ~ '&start=' ~ s.puzzle_id) if (s.pack == 'p1' and s.track) else url('/play?mode=solved&start=' ~ s.puzzle_id) }}">Replay</a>
         </td>
       </tr>
       {% endfor %}
@@ -121,4 +122,5 @@
   </table>
 </div>
 {% endif %}
+</div>
 {% endblock %}

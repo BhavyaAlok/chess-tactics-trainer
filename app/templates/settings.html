@@ -58,7 +58,7 @@
       Export before clearing the browser or moving to another machine.
     </p>
     <div class="btn-row" style="margin-bottom: 16px">
-      <a class="btn primary" href="/api/export">Download JSON</a>
+      <a class="btn primary" id="export-btn" href="{{ url('/api/export') }}">Download JSON</a>
       <label class="btn" style="cursor:pointer">
         Import JSON
         <input type="file" id="import-file" accept="application/json,.json" hidden>
@@ -89,13 +89,14 @@
       <div>Part 2: <b style="color:var(--text)">{{ pack_totals.p2 }}</b> puzzles · {{ manifest.report.part2.min_rating if manifest.report else '—' }}–{{ manifest.report.part2.max_rating if manifest.report else '—' }}</div>
       <div>Part 3: <b style="color:var(--text)">{{ pack_totals.p3 }}</b> puzzles · {{ manifest.report.part3.min_rating if manifest.report else '—' }}–{{ manifest.report.part3.max_rating if manifest.report else '—' }}</div>
       <div>Sample SHA-256: <span class="mono" style="font-size:10px; color:var(--muted)">{{ (manifest.sample_sha256 or '—')[:16] }}…</span></div>
-      <div>Runtime: local only · no network calls</div>
+      <div>Runtime: {% if static_mode %}static browser app · progress saved in localStorage{% else %}local only · no network calls{% endif %}</div>
     </div>
   </div>
 </section>
 
 <script type="module">
-import { readSettings, writeSettings } from "/static/js/settings.js?v={{ asset_v }}";
+import { readSettings, writeSettings } from "{{ url('/static/js/settings.js') }}?v={{ asset_v }}";
+import { apiJson, clientExportAll, isStaticMode } from "{{ url('/static/js/backend.js') }}?v={{ asset_v }}";
 
 const fields = {
   uiTheme: document.getElementById("ui-theme"),
@@ -133,17 +134,33 @@ function save() {
 load();
 Object.values(fields).forEach(el => el.addEventListener("change", save));
 
+const exportBtn = document.getElementById("export-btn");
+if (exportBtn && isStaticMode()) {
+  exportBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    const data = clientExportAll();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "tactics-progress.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+}
+
 document.getElementById("import-file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
     const payload = JSON.parse(await file.text());
-    const res = await fetch("/api/import", {
+    await apiJson("/api/import", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) throw new Error((await res.json()).detail || "import failed");
     window.toast("Progress imported");
     setTimeout(() => location.reload(), 700);
   } catch (err) {
@@ -161,12 +178,11 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
   }
   if (!confirm("Erase every attempt, session, and rating change?")) return;
   try {
-    const res = await fetch("/api/reset", {
+    await apiJson("/api/reset", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ confirm: "RESET" }),
     });
-    if (!res.ok) throw new Error("reset failed");
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
       if (k && k.startsWith("ctp.resume:")) localStorage.removeItem(k);

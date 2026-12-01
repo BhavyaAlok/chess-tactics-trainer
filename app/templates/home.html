@@ -9,26 +9,26 @@
       A categorised tactical curriculum built from Lichess puzzle data — saved locally, with spaced review.
     </p>
     <div class="btn-row" style="margin-top: 22px">
-      <a class="btn primary" href="/phase0">Start Phase 0 · Learn</a>
-      <a class="btn" href="/part1">Browse Part 1 tracks</a>
-      {% if d.due %}<a class="btn blue" href="/play?mode=due">Review {{ d.due }} due</a>{% endif %}
+      <a class="btn primary" href="{{ url('/phase0') }}">Start Phase 0 · Learn</a>
+      <a class="btn" href="{{ url('/part1') }}">Browse Part 1 tracks</a>
+      <a class="btn blue{% if not d.due %} hidden{% endif %}" id="home-due-btn" href="{{ url('/play?mode=due') }}">Review {{ d.due }} due</a>
     </div>
   </div>
   <div class="rating-card">
     <div class="label">Estimated puzzle rating</div>
-    <div class="value">{{ d.rating }}</div>
-    <div class="row"><span>Solved</span><b>{{ d.per_pack.get('p1', {}).get('solved', 0) }} / {{ pack_totals.p1 }}</b></div>
-    <div class="row"><span>First-try rate</span><b>{% if d.first_try_rate is not none %}{{ (d.first_try_rate * 100) | round(1) }}%{% else %}—{% endif %}</b></div>
-    <div class="row"><span>Due for review</span><b>{{ d.due }}</b></div>
+    <div class="value" id="home-rating-value">{{ d.rating }}</div>
+    <div class="row"><span>Solved</span><b id="home-p1-solved">{{ d.per_pack.get('p1', {}).get('solved', 0) }} / {{ pack_totals.p1 }}</b></div>
+    <div class="row"><span>First-try rate</span><b id="home-first-try">{% if d.first_try_rate is not none %}{{ (d.first_try_rate * 100) | round(1) }}%{% else %}—{% endif %}</b></div>
+    <div class="row"><span>Due for review</span><b id="home-due-count">{{ d.due }}</b></div>
   </div>
 </section>
 
 <div class="stat-strip">
-  <div class="stat"><div class="n green">{{ d.solved }}</div><div class="l">Solved</div></div>
-  <div class="stat"><div class="n blue">{{ d.attempts }}</div><div class="l">Attempts logged</div></div>
-  <div class="stat"><div class="n yellow">{% if d.accuracy is not none %}{{ (d.accuracy * 100) | round(1) }}%{% else %}—{% endif %}</div><div class="l">Accuracy</div></div>
-  <div class="stat"><div class="n red">{{ d.mistakes }}</div><div class="l">Mistakes to fix</div></div>
-  <div class="stat"><div class="n purple">{{ d.mastered }}</div><div class="l">Mastered (box 4+)</div></div>
+  <div class="stat"><div class="n green" id="home-stat-solved">{{ d.solved }}</div><div class="l">Solved</div></div>
+  <div class="stat"><div class="n blue" id="home-stat-attempts">{{ d.attempts }}</div><div class="l">Attempts logged</div></div>
+  <div class="stat"><div class="n yellow" id="home-stat-accuracy">{% if d.accuracy is not none %}{{ (d.accuracy * 100) | round(1) }}%{% else %}—{% endif %}</div><div class="l">Accuracy</div></div>
+  <div class="stat"><div class="n red" id="home-stat-mistakes">{{ d.mistakes }}</div><div class="l">Mistakes to fix</div></div>
+  <div class="stat"><div class="n purple" id="home-stat-mastered">{{ d.mastered }}</div><div class="l">Mastered (box 4+)</div></div>
 </div>
 
 <section class="card-grid">
@@ -37,7 +37,7 @@
   {% set solved = prog.get('solved', 0) %}
   {% set total = prog.get('total', card.meta.count) %}
   {% set pct = (solved / total * 100) if total else 0 %}
-  <a class="card" href="{{ card.href }}">
+  <a class="card" href="{{ url(card.href) }}" data-home-card="{{ card.key }}" data-total="{{ total }}">
     <div class="top">
       <h3>{{ card.title }}</h3>
       <span class="count">{{ total }} puzzles</span>
@@ -45,8 +45,8 @@
     <div class="small muted" style="margin-top:-8px">{{ card.subtitle }}</div>
     <p class="blurb">{{ card.blurb }}</p>
     <div>
-      <div class="progress-row"><span>{{ solved }} solved</span><span>{{ pct | round(0) | int }}%</span></div>
-      <div class="bar {% if card.key == 'p2' %}blue{% elif card.key == 'p3' %}purple{% endif %}"><span style="width: {{ pct }}%"></span></div>
+      <div class="progress-row"><span data-card-solved>{{ solved }} solved</span><span data-card-pct>{{ pct | round(0) | int }}%</span></div>
+      <div class="bar {% if card.key == 'p2' %}blue{% elif card.key == 'p3' %}purple{% endif %}"><span data-card-bar style="width: {{ pct }}%"></span></div>
     </div>
     <div class="foot">
       <span class="small muted">
@@ -55,7 +55,7 @@
         {% elif card.key == 'p2' %}Ladder · 1500–2400
         {% else %}Test · 1700–2700 · shuffled{% endif %}
       </span>
-      <span class="btn sm {% if card.key == 'p1' %}primary{% else %}blue{% endif %}">
+      <span class="btn sm {% if card.key == 'p1' %}primary{% else %}blue{% endif %}" data-card-cta>
         {% if solved %}Continue{% else %}Open{% endif %}
       </span>
     </div>
@@ -68,7 +68,7 @@
     <div>
       <h2>How it works</h2>
       <p class="small muted" style="line-height:1.65">
-        Every puzzle is checked move by move on the server with <span class="mono">python-chess</span>.
+        Every puzzle is checked move by move {% if static_mode %}client-side with <span class="mono">chess.js</span>{% else %}on the server with <span class="mono">python-chess</span>{% endif %}.
         Wrong moves can be retried on the board, but any wrong move, hint, or revealed solution
         marks the puzzle as missed (queued for review) and lowers your rating on your first attempt.
         Replays never change your rating.
@@ -78,7 +78,7 @@
       <h2>Review loop</h2>
       <p class="small muted" style="line-height:1.65">
         Solved puzzles move up a Leitner box (1, 3, 7, 14, 30, 60 days). Missed or revealed
-        puzzles come back immediately. Use <a href="/review" style="color:var(--accent)">Review</a>
+        puzzles come back immediately. Use <a href="{{ url('/review') }}" style="color:var(--accent)">Review</a>
         to drill mistakes or everything that is due.
       </p>
     </div>

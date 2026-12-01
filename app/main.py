@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -17,7 +17,7 @@ from .admin import router as admin_router
 from .admin_phase0 import router as admin_phase0_router
 from .data import store
 from .phase0 import router as phase0_router
-from .templating import APP_DIR, ASSET_VERSION, render, templates
+from .templating import APP_DIR, ASSET_VERSION, admin_enabled, render, templates
 
 TITLES = {
     "p0_tagged": "Phase 0 · Tagged check",
@@ -50,13 +50,18 @@ async def lifespan(app: FastAPI):
     db.close()
 
 
+def _require_admin() -> None:
+    if not admin_enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+
+
 app = FastAPI(title="Chess Tactics Player", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
 app.state.templates = templates
 app.state.asset_v = ASSET_VERSION
 app.include_router(phase0_router)
-app.include_router(admin_router)
-app.include_router(admin_phase0_router)
+app.include_router(admin_router, dependencies=[Depends(_require_admin)])
+app.include_router(admin_phase0_router, dependencies=[Depends(_require_admin)])
 
 
 def _dashboard() -> dict:
