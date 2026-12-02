@@ -13,13 +13,13 @@
     </p>
   </div>
   <div class="btn-row">
-    <a class="btn" href="{{ url('/part1') }}">← Part 1 chapters</a>
+    <a class="btn" href="{{ url('/part1') }}">← Thematic Practice</a>
     <a class="btn" href="{{ url('/stats') }}">View stats</a>
   </div>
 </div>
 
 <div class="stat-strip">
-  <div class="stat"><div class="n green">{{ report.totals.p1 }}</div><div class="l">Part 1 puzzles</div></div>
+  <div class="stat"><div class="n green">{{ report.totals.p1 }}</div><div class="l">Practice puzzles</div></div>
   <div class="stat"><div class="n blue">{{ report.totals.all_packs }}</div><div class="l">All packs (P1–P3)</div></div>
   <div class="stat"><div class="n purple">{{ "{:,}".format(report.totals.strict_p1) if report.totals.strict_p1 is not none else "—" }}</div><div class="l">Strict 12–23 (100k)</div></div>
   <div class="stat"><div class="n yellow">{{ "{:,}".format(report.totals.sample) if report.totals.sample is not none else "—" }}</div><div class="l">100k sample</div></div>
@@ -27,14 +27,14 @@
 </div>
 
 <section class="panel-box" style="margin-bottom: 18px; overflow-x: auto">
-  <h2>Part 1 &amp; Pool Breakdown (Priority Order)</h2>
+  <h2>Practice &amp; Pool Breakdown (Priority Order)</h2>
   <table class="table">
     <thead>
       <tr>
         <th>Prio</th>
         <th>Category</th>
         <th class="num">Track quota</th>
-        <th class="num">Part 1 (prio)</th>
+        <th class="num">Practice (prio)</th>
         <th class="num">12–1599</th>
         <th class="num">16–1899</th>
         <th class="num">19–2099</th>

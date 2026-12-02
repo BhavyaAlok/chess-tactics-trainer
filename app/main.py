@@ -56,6 +56,16 @@ def _require_admin() -> None:
 
 
 app = FastAPI(title="Chess Tactics Player", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def _static_no_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/static/js/", "/static/css/")):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
+
+
 app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
 app.state.templates = templates
 app.state.asset_v = ASSET_VERSION
@@ -87,18 +97,18 @@ def home(request: Request):
     cards = [
         {
             "key": "p0",
-            "title": "Phase 0 · Learn",
-            "subtitle": f"{len(store.phase0_chapters())} motif lessons + 2 checks",
-            "blurb": "Interactive theory with annotated diagrams, 5 progressive examples per motif, then 50 tagged + 100 untagged drills.",
+            "title": "Thematic Learning",
+            "subtitle": f"{len(store.phase0_chapters())} chapters",
+            "blurb": "",
             "href": "/phase0",
             "progress": {"solved": p0_done, "total": p0_total},
             "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p0_total},
         },
         {
             "key": "p1",
-            "title": "Part 1",
-            "subtitle": f"{len(PART1_TRACKS)} category ladders",
-            "blurb": "Mates, forks, pins, skewers, Zwischenzug, sacrifices, king attacks.",
+            "title": "Thematic Practice",
+            "subtitle": f"{len(PART1_TRACKS)} tracks",
+            "blurb": "",
             "href": "/part1",
             "progress": d["per_pack"].get("p1", {}),
             "meta": store.meta("p1"),

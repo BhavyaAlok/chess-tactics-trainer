@@ -1,96 +1,61 @@
 {% extends "base.html" %}
-{% block title %}Phase 0 · Learn{% endblock %}
+{% block title %}Thematic Learning{% endblock %}
 {% block content %}
-<div class="page-head">
+<div class="page-head simple">
   <div>
-    <p class="eyebrow">Phase 0 · Basic Primer (Non-Exhaustive)</p>
-    <h1>Learn all {{ chapters | length }} motifs</h1>
-    <p class="muted small" style="max-width: 720px">
-      Phase 0 is only a quick, non-exhaustive introduction to familiarize you with the core tactical
-      ideas before you start practicing—especially if you are new or rusty. Our main training goal is
-      the <strong>1,000-puzzle Part 1 curriculum</strong>. Everything in Phase 0 is unrated.
-    </p>
-  </div>
-  <div class="btn-row">
-    <a class="btn" href="{{ url('/part1') }}">Go to Part 1 (1,000 puzzles) →</a>
+    <p class="eyebrow">Thematic Learning</p>
+    <h1>Learn the motifs.</h1>
   </div>
 </div>
 
-<section class="panel-box" style="margin-bottom: 18px; border-color: rgba(242, 204, 96, 0.35); background: rgba(242, 204, 96, 0.05)">
-  <div class="small" style="line-height: 1.65">
-    <strong>Note — basic understanding only:</strong> The theory and diagrams here are intentionally brief
-    and not exhaustive. Use them just to recognize the pattern, try the 5 examples + warm-up checks,
-    and then build real tactical muscle in <a href="{{ url('/part1') }}" style="color:var(--accent); text-decoration:underline">Part 1</a>.
-  </div>
-</section>
-
-<div class="phase0-stages">
-  <section class="panel-box stage-card" data-p0-stage="learn" data-total="{{ learn_total }}">
-    <div class="stage-head">
-      <span class="badge green">Step 1 · Lessons</span>
-      <span class="mono small muted" data-stage-count>{{ learn_completed }} / {{ learn_total }}</span>
+<div class="choice-grid">
+  <a class="choice" data-p0-stage="learn" data-total="{{ learn_total }}" href="{{ url('/phase0/chapters') }}">
+    <div class="choice-top">
+      <span class="choice-label">Learn</span>
+      <span class="choice-arrow">→</span>
     </div>
-    <h2>13 Motif Chapters</h2>
-    <p class="small muted">Scrollable theory guides with annotated diagrams and 5 playable examples per chapter (~800 to ~1900).</p>
+    <div class="choice-title">Browse chapters</div>
+    <div class="choice-sub">{{ chapters | length }} short lessons</div>
+    <div class="choice-progress">
+      <span data-stage-count>{{ learn_completed }} / {{ learn_total }}</span>
+      <span>examples</span>
+    </div>
     <div class="bar"><span data-stage-bar style="width: {{ ((learn_completed / learn_total * 100) if learn_total else 0) }}%"></span></div>
-    <div class="btn-row" style="margin-top: 12px">
-      <a class="btn primary sm" data-stage-cta href="{{ url('/phase0/' ~ (chapters[0].track if chapters else 'mate_in_1')) }}">{% if learn_completed %}Continue lessons{% else %}Start Chapter 1{% endif %}</a>
-    </div>
-  </section>
+    <span class="choice-cta" data-stage-cta>Browse</span>
+  </a>
 
-  <section class="panel-box stage-card" data-p0-stage="p0_tagged" data-total="{{ tagged.total }}">
-    <div class="stage-head">
-      <span class="badge blue">Step 2 · Tagged Check</span>
-      <span class="mono small muted" data-stage-count>{{ tagged.solved }} / {{ tagged.total }}</span>
+  <a class="choice" data-p0-stage="p0_tagged" data-total="{{ tagged.total }}" href="{{ url('/play?pack=p0_tagged') }}">
+    <div class="choice-top">
+      <span class="choice-label">Tagged Practice</span>
+      <span class="choice-arrow">→</span>
     </div>
-    <h2>{{ tagged.total }}-Puzzle Tagged Check</h2>
-    <p class="small muted">
-      3–4 puzzles per motif ({{ tagged_meta.actual_lo or 1000 }}–{{ tagged_meta.actual_hi or 1400 }}),
-      climbing in rating with motif tags shown.
-    </p>
+    <div class="choice-title">{{ tagged.total }} puzzles</div>
+    <div class="choice-sub">Motif tags shown</div>
+    <div class="choice-progress">
+      <span data-stage-count>{{ tagged.solved }} / {{ tagged.total }}</span>
+      <span>solved</span>
+    </div>
     <div class="bar blue"><span data-stage-bar style="width: {{ ((tagged.solved / tagged.total * 100) if tagged.total else 0) }}%"></span></div>
-    <div class="btn-row" style="margin-top: 12px">
-      <a class="btn blue sm" data-stage-cta href="{{ url('/play?pack=p0_tagged') }}">{% if tagged.solved %}Continue check{% else %}Start 50-puzzle check{% endif %}</a>
-      <a class="btn ghost sm{% if not tagged.mistakes %} hidden{% endif %}" data-stage-fix href="{{ url('/play?pack=p0_tagged&filter=wrong') }}">{{ tagged.mistakes }} to fix</a>
-    </div>
-  </section>
+    <span class="choice-cta" data-stage-cta>Start</span>
+  </a>
 
-  <section class="panel-box stage-card" data-p0-stage="p0_mixed" data-total="{{ mixed.total }}">
-    <div class="stage-head">
-      <span class="badge purple">Step 3 · Untagged Test</span>
-      <span class="mono small muted" data-stage-count>{{ mixed.solved }} / {{ mixed.total }}</span>
+  <a class="choice" data-p0-stage="p0_mixed" data-total="{{ mixed.total }}" href="{{ url('/play?pack=p0_mixed') }}">
+    <div class="choice-top">
+      <span class="choice-label">Untagged Practice</span>
+      <span class="choice-arrow">→</span>
     </div>
-    <h2>{{ mixed.total }}-Puzzle Mixed Test</h2>
-    <p class="small muted">
-      Shuffled positions across all 13 motifs ({{ mixed_meta.actual_lo or 1000 }}–{{ mixed_meta.actual_hi or 1600 }}).
-      Tags and ratings stay hidden until solved.
-    </p>
+    <div class="choice-title">{{ mixed.total }} puzzles</div>
+    <div class="choice-sub">Mixed, tags hidden</div>
+    <div class="choice-progress">
+      <span data-stage-count>{{ mixed.solved }} / {{ mixed.total }}</span>
+      <span>solved</span>
+    </div>
     <div class="bar purple"><span data-stage-bar style="width: {{ ((mixed.solved / mixed.total * 100) if mixed.total else 0) }}%"></span></div>
-    <div class="btn-row" style="margin-top: 12px">
-      <a class="btn sm" data-stage-cta href="{{ url('/play?pack=p0_mixed') }}">{% if mixed.solved %}Continue test{% else %}Start 100-puzzle test{% endif %}</a>
-      <a class="btn ghost sm{% if not mixed.mistakes %} hidden{% endif %}" data-stage-fix href="{{ url('/play?pack=p0_mixed&filter=wrong') }}">{{ mixed.mistakes }} to fix</a>
-    </div>
-  </section>
+    <span class="choice-cta" data-stage-cta>Start</span>
+  </a>
 </div>
 
-<h2 style="font-size: 18px; margin: 22px 0 12px">Motif Chapters ({{ chapters | length }})</h2>
-<div class="track-grid">
-  {% for ch in chapters %}
-  {% set pct = (ch.done_count / ch.example_count * 100) if ch.example_count else 0 %}
-  <a class="track" href="{{ url('/phase0/' ~ ch.track) }}" data-p0-track="{{ ch.track }}" data-example-count="{{ ch.example_count }}">
-    <div class="head">
-      <span class="num">#{{ loop.index }}</span>
-      <span class="name">{{ ch.title }}</span>
-      {% if show_admin and not ch.all_approved %}<span class="badge yellow" style="margin-left:auto">Draft</span>{% endif %}
-    </div>
-    <div class="range" data-p0-range data-concept-count="{{ ch.concept_count }}" data-min-rating="{{ ch.min_rating }}" data-max-rating="{{ ch.max_rating }}">
-      {{ ch.concept_count }} concept{{ '' if ch.concept_count == 1 else 's' }} ·
-      {{ ch.min_rating }}–{{ ch.max_rating }} ·
-      {{ ch.done_count }}/{{ ch.example_count }} examples
-    </div>
-    <div class="bar"><span data-p0-bar style="width: {{ pct }}%"></span></div>
-    <span class="qty">Open lesson →</span>
-  </a>
-  {% endfor %}
+<div class="page-foot-link">
+  <a class="btn" href="{{ url('/part1') }}">Go to Thematic Practice →</a>
 </div>
 {% endblock %}

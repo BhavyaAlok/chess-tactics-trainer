@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Thematic Learning · Chapters{% endblock %}
+{% block content %}
+<div class="page-head simple">
+  <div>
+    <a class="btn sm ghost" href="{{ url('/phase0') }}">← Thematic Learning</a>
+    <p class="eyebrow" style="margin-top: 14px">Thematic Learning</p>
+    <h1>Chapters.</h1>
+  </div>
+</div>
+
+<div class="chapter-grid">
+  {% for ch in chapters %}
+  {% set pct = (ch.done_count / ch.example_count * 100) if ch.example_count else 0 %}
+  <a class="chapter-card" href="{{ url('/phase0/' ~ ch.track) }}" data-p0-track="{{ ch.track }}" data-example-count="{{ ch.example_count }}">
+    <span class="chapter-num">{{ "%02d" | format(loop.index) }}</span>
+    <span class="chapter-body">
+      <span class="chapter-title">{{ ch.title }}</span>
+      <span class="chapter-sub" data-p0-range data-concept-count="{{ ch.concept_count }}">{{ ch.done_count }} / {{ ch.example_count }} examples</span>
+    </span>
+    <span class="chapter-arrow">→</span>
+    <div class="bar"><span data-p0-bar style="width: {{ pct }}%"></span></div>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="page-foot-link">
+  <a class="btn" href="{{ url('/part1') }}">Go to Thematic Practice →</a>
+</div>
+{% endblock %}

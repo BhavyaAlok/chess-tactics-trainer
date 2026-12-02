@@ -1,45 +1,35 @@
 {% extends "base.html" %}
-{% block title %}Phase 0 · {{ chapter.title }}{% endblock %}
+{% block title %}Thematic Learning · {{ chapter.title }}{% endblock %}
 {% block content %}
 <div class="play-head">
   <div>
     <div class="btn-row" style="margin-bottom: 10px">
-      <a class="btn sm ghost" href="{{ url('/phase0') }}">← Phase 0</a>
-      <span class="badge green">Chapter {{ chapter.chapter_index + 1 }} of 13</span>
+      <a class="btn sm ghost" href="{{ url('/phase0/chapters') }}">← Chapters</a>
+      <span class="badge green">Chapter {{ chapter.chapter_index + 1 }}</span>
       <span class="badge" id="chapter-progress-badge" data-total="{{ public_examples | length }}">{{ completed_ids | length }} / {{ public_examples | length }} examples</span>
     </div>
     <h1>{{ chapter.title }}</h1>
     <p class="sub">{{ chapter.tagline }}</p>
   </div>
-  <div class="btn-row">
-    {% if show_admin %}<a class="btn sm ghost" href="{{ url('/admin/phase0/' ~ chapter.track) }}">Edit in Admin</a>{% endif %}
-    {% if prev_ch %}<a class="btn sm" href="{{ url('/phase0/' ~ prev_ch.track) }}">← {{ prev_ch.title }}</a>{% endif %}
-    {% if next_ch %}<a class="btn sm primary" href="{{ url('/phase0/' ~ next_ch.track) }}">Next: {{ next_ch.title }} →</a>{% else %}<a class="btn sm blue" href="{{ url('/play?pack=p0_tagged') }}">Next: 50-Puzzle Check →</a>{% endif %}
-  </div>
+  {% if show_admin %}<a class="btn sm ghost" href="{{ url('/admin/phase0/' ~ chapter.track) }}">Edit</a>{% endif %}
 </div>
 
-<nav class="lesson-toc" aria-label="Chapter sections">
-  <a class="btn sm ghost" href="#basic-theory">Basic theory</a>
-  {% for c in chapter.concepts %}
-  <a class="btn sm ghost" href="#concept-{{ loop.index }}">{{ c.title }}</a>
-  {% endfor %}
+<nav class="lesson-tabs" aria-label="Chapter sections">
+  <a class="tab" href="#basic-theory">Theory</a>
+  <span class="tab-sep"></span>
+  <span class="tab-label">Exercises</span>
   {% for ex in public_examples %}
-  <a class="btn sm ghost" href="#example-{{ loop.index }}" id="toc-ex-{{ ex.id }}">Ex {{ loop.index }} (~{{ ex.target_rating }})</a>
+  <a class="tab tab-num" href="#example-{{ loop.index }}" id="toc-ex-{{ ex.id }}">{{ loop.index }}</a>
   {% endfor %}
 </nav>
 
 <section class="panel-box lesson-theory" id="basic-theory">
-  <div class="btn-row">
-    <p class="eyebrow" style="margin-bottom: 0">Basic Theory · Primer Only</p>
-  </div>
-  <h2>How {{ chapter.title }} works</h2>
-  <p class="muted small">
-    This guide is only meant to familiarize you with the basic idea—it is not exhaustive. The main goal is practicing the 1,000-puzzle curriculum in Part 1.
-  </p>
+  <p class="eyebrow">Theory</p>
+  <h2>Basic idea</h2>
   <p class="lesson-prose">{{ chapter.basic_theory }}</p>
   {% if chapter.checklist %}
   <div class="lesson-checklist">
-    <div class="small" style="font-weight: 600; margin-bottom: 6px">Over-the-board checklist</div>
+    <div class="small" style="font-weight: 600; margin-bottom: 6px">Checklist</div>
     <ul>
       {% for item in chapter.checklist %}
       <li>{{ item }}</li>
@@ -49,7 +39,7 @@
   {% endif %}
 </section>
 
-<h2 class="lesson-section-heading">Key Patterns &amp; Diagrams</h2>
+<h2 class="lesson-section-heading">Patterns</h2>
 <div class="concept-list">
   {% for c in chapter.concepts %}
   <article class="panel-box concept-card" id="concept-{{ loop.index }}" data-concept-idx="{{ loop.index0 }}">
@@ -87,10 +77,7 @@
   {% endfor %}
 </div>
 
-<h2 class="lesson-section-heading">5 Worked Examples (800 → 1900)</h2>
-<p class="muted small" style="margin-bottom: 14px">
-  Try each position on the board. Use <strong>Pattern hint</strong> once to highlight key squares, twice for the move arrow. Unrated practice.
-</p>
+<h2 class="lesson-section-heading">Exercises</h2>
 <div class="example-list">
   {% for ex in public_examples %}
   <article class="panel-box example-card{% if ex.completed %} is-done{% endif %}" id="example-{{ loop.index }}" data-ex-idx="{{ loop.index0 }}" data-ex-id="{{ ex.id }}">
@@ -118,8 +105,7 @@
     <div class="example-panel">
       <div class="panel-head">
         <div>
-          <span class="badge">Example {{ loop.index }} · target ~{{ ex.target_rating }}</span>
-          <h3 style="margin-top: 8px">Rating {{ ex.rating }}</h3>
+          <span class="badge">Example {{ loop.index }}</span>
         </div>
         <span class="badge {% if ex.completed %}green{% endif %}" id="ex-status-{{ loop.index0 }}">
           {% if ex.completed %}Completed{% else %}{{ ex.solver_moves_count }} move{{ '' if ex.solver_moves_count == 1 else 's' }}{% endif %}
@@ -139,8 +125,8 @@
       </div>
 
       <div class="btn-row" style="margin-top: auto">
-        <button class="btn sm" type="button" id="ex-hint-{{ loop.index0 }}">Pattern hint</button>
-        <button class="btn sm" type="button" id="ex-sol-{{ loop.index0 }}">Show solution</button>
+        <button class="btn sm" type="button" id="ex-hint-{{ loop.index0 }}">Hint</button>
+        <button class="btn sm" type="button" id="ex-sol-{{ loop.index0 }}">Solution</button>
         <button class="btn sm ghost" type="button" id="ex-reset-{{ loop.index0 }}">Reset</button>
       </div>
     </div>
@@ -150,13 +136,13 @@
 
 <div class="panel-box lesson-footer-nav">
   <div>
-    {% if prev_ch %}<a class="btn" href="{{ url('/phase0/' ~ prev_ch.track) }}">← Previous: {{ prev_ch.title }}</a>{% else %}<a class="btn" href="{{ url('/phase0') }}">← All chapters</a>{% endif %}
+    {% if prev_ch %}<a class="btn" href="{{ url('/phase0/' ~ prev_ch.track) }}">← {{ prev_ch.title }}</a>{% else %}<a class="btn" href="{{ url('/phase0/chapters') }}">← All chapters</a>{% endif %}
   </div>
   <div class="btn-row">
     {% if next_ch %}
-    <a class="btn primary" href="{{ url('/phase0/' ~ next_ch.track) }}">Next chapter: {{ next_ch.title }} →</a>
+    <a class="btn primary" href="{{ url('/phase0/' ~ next_ch.track) }}">Next: {{ next_ch.title }} →</a>
     {% else %}
-    <a class="btn blue" href="{{ url('/play?pack=p0_tagged') }}">Start 50-Puzzle Tagged Check →</a>
+    <a class="btn blue" href="{{ url('/play?pack=p0_tagged') }}">Start Tagged Practice →</a>
     {% endif %}
   </div>
 </div>

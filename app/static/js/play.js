@@ -14,8 +14,11 @@ import {
 import {
   ARROW_TYPE,
   clearAnnotations,
+  clearLegalMoveHints,
   createBoard,
+  showLegalMoveHints,
   showPromotionDialog,
+  tryProbeMove,
 } from "./board_utils.js";
 
 const TRACK_LABELS = {
@@ -236,8 +239,9 @@ function setupBoard() {
     orientation: "w",
     settings,
     annotator: true,
-    markers: false,
+    markers: true,
   });
+  window.__ctpBoard = board;
 }
 
 function clearUserAnnotations() {
@@ -306,8 +310,9 @@ function renderPips() {
 function renderMeta(reveal = null) {
   if (!puzzle) return;
   const chips = [];
+  const isLearnPack = puzzle.pack === "p0_tagged" || puzzle.pack === "p0_mixed";
   const rating = reveal?.rating ?? puzzle.rating;
-  if (rating != null) chips.push(`<span class="badge">◆ ${rating}</span>`);
+  if (!isLearnPack && rating != null) chips.push(`<span class="badge">◆ ${rating}</span>`);
   if (puzzle.mate_in) chips.push(`<span class="badge yellow">Mate in ${puzzle.mate_in}</span>`);
   const themes = reveal?.themes ?? puzzle.themes;
   if (themes && puzzle.pack === "p1") {
@@ -542,6 +547,7 @@ async function loadPuzzle() {
   board.disableMoveInput();
   board.removeArrows();
   board.removeMarkers?.();
+  clearLegalMoveHints(board);
   flipped = false;
   await board.setPosition(puzzle.start_fen, false);
   setOrientation();
@@ -590,16 +596,26 @@ async function loadPuzzle() {
 }
 
 function handleInput(event) {
-  if (event.type === INPUT_EVENT_TYPE.moveInputStarted) return true;
+  if (event.type === INPUT_EVENT_TYPE.moveInputStarted) {
+    showLegalMoveHints(board, game, event.squareFrom);
+    return true;
+  }
+  if (
+    event.type === INPUT_EVENT_TYPE.moveInputFinished ||
+    event.type === INPUT_EVENT_TYPE.moveInputCanceled
+  ) {
+    clearLegalMoveHints(board);
+    return false;
+  }
   if (event.type !== INPUT_EVENT_TYPE.validateMoveInput) return false;
+  clearLegalMoveHints(board);
   if (locked || solved || !puzzle) return false;
 
   const { squareFrom: from, squareTo: to } = event;
-  const probe = game.move({ from, to, promotion: "q" });
+  const probe = tryProbeMove(game, from, to);
   if (!probe) return false;
-  game.undo();
 
-  if (probe.flags.includes("p")) {
+  if (probe.isPromotion) {
     pendingPromotion = { from, to };
     showPromotion();
     return false;
@@ -625,6 +641,7 @@ el.promo.querySelectorAll("[data-promo]").forEach((btn) => {
 async function submitMove(from, to, promotion) {
   if (locked || solved || !puzzle) return;
   locked = true;
+  clearLegalMoveHints(board);
   board.disableMoveInput();
   const preFen = game.fen();
   let previewFen = null;
@@ -970,11 +987,13 @@ async function showSummary() {
   localStorage.removeItem(resumeKey());
 
   const pct = totalSeen ? Math.round((session.solved / totalSeen) * 100) : 0;
+  const isLearnPack = cfg.pack === "p0_tagged" || cfg.pack === "p0_mixed";
   $("sum-solved").textContent = `${session.solved}/${totalSeen}`;
   $("sum-missed").textContent = `${session.missed}`;
   $("sum-accuracy").textContent = `${pct}%`;
   const ratingNow = window.CTP.rating;
   $("sum-rating").textContent = `${ratingNow}`;
+  $("sum-rating").closest(".stat")?.classList.toggle("hidden", isLearnPack);
   $("summary-sub").textContent =
     `${pct}% solved cleanly across this set · ${fmtTime(elapsed / 1000)} total.` +
     (session.wrong ? ` ${session.wrong} wrong move${session.wrong === 1 ? "" : "s"} logged.` : "");
@@ -985,7 +1004,7 @@ async function showSummary() {
     for (const m of missed.slice(0, 12)) {
       const li = document.createElement("li");
       const left = document.createElement("span");
-      left.textContent = `${m.label}${m.rating ? ` · ${m.rating}` : ""} · ${m.note}`;
+      left.textContent = `${m.label}${m.rating && !isLearnPack ? ` · ${m.rating}` : ""} · ${m.note}`;
       const right = document.createElement("span");
       right.className = "tiny muted";
       right.textContent = (m.themes || []).slice(0, 3).join(", ");

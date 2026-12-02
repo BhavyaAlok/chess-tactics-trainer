@@ -106,9 +106,28 @@
 :root[data-ui-theme="xp"] .stat,
 :root[data-ui-theme="xp"] .trainer-panel,
 :root[data-ui-theme="xp"] .rating-card,
-:root[data-ui-theme="xp"] .all-card {
+:root[data-ui-theme="xp"] .all-card,
+:root[data-ui-theme="xp"] .choice,
+:root[data-ui-theme="xp"] .chapter-card,
+:root[data-ui-theme="xp"] .lesson-tabs {
   border-color: #7f9db9;
   box-shadow: 0 2px 6px rgba(0, 44, 115, 0.10);
+}
+
+:root[data-ui-theme="xp"] .choice:hover,
+:root[data-ui-theme="xp"] .chapter-card:hover {
+  border-color: #003c74;
+  background: #eef4ff;
+}
+
+:root[data-ui-theme="xp"] .choice-label,
+:root[data-ui-theme="xp"] .choice-cta {
+  color: #0054e3;
+}
+
+:root[data-ui-theme="xp"] .lesson-tabs .tab.done-pill {
+  color: #195d15;
+  border-color: #52bd4a;
 }
 
 :root[data-ui-theme="xp"] .btn {

@@ -1,28 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Part 1{% endblock %}
+{% block title %}Thematic Practice{% endblock %}
 {% block content %}
-<div class="page-head">
+<div class="page-head simple">
   <div>
-    <p class="eyebrow">Part 1 · {{ merged.total }} puzzles</p>
-    <h1>Category ladders</h1>
-    <p class="muted small" style="max-width: 720px">
-      {{ tracks | length }} tracks, each ordered from easier to harder with a steeper climb toward the top.
-      Solve a track on its own, or take the merged “All Part 1” curriculum, which interleaves every track by difficulty.
-    </p>
+    <p class="eyebrow">Thematic Practice</p>
+    <h1>Solve the tactics.</h1>
   </div>
   <div class="btn-row">
-    <a class="btn" href="{{ url('/analysis') }}">Category analysis</a>
-    <a class="btn" href="{{ url('/stats') }}">View progress</a>
+    <a class="btn sm ghost" href="{{ url('/analysis') }}">Analysis</a>
+    <a class="btn sm ghost" href="{{ url('/stats') }}">Progress</a>
   </div>
 </div>
 
 <section class="all-card">
   <div>
-    <h2>All Part 1</h2>
-    <p>A single {{ merged.total }}-puzzle curriculum that mixes all {{ tracks | length }} motifs while climbing in rating.</p>
-    <div class="small muted" id="part1-merged-meta" data-lo="{{ meta.actual_lo }}" data-hi="{{ meta.actual_hi }}" style="margin-top:8px">
-      Actual range {{ meta.actual_lo }}–{{ meta.actual_hi }} · {{ merged.solved }} solved · {{ merged.mistakes }} mistakes
-    </div>
+    <h2>All tracks</h2>
+    <div class="small muted" id="part1-merged-meta">{{ merged.solved }} solved · {{ merged.mistakes }} to fix</div>
   </div>
   <div class="progress">
     <div class="progress-row"><span id="part1-merged-count">{{ merged.solved }} / {{ merged.total }}</span><span id="part1-merged-pct">{{ ((merged.solved / merged.total * 100) if merged.total else 0) | round(0) | int }}%</span></div>
@@ -37,17 +30,14 @@
 <div class="track-grid">
   {% for t in tracks %}
   {% set pct = (t.solved / t.count * 100) if t.count else 0 %}
-  <a class="track" href="{{ url('/play?pack=p1&track=' ~ t.key) }}" data-p1-track="{{ t.key }}" data-count="{{ t.count }}" data-min-rating="{{ t.min_rating or '' }}" data-max-rating="{{ t.max_rating or '' }}">
+  <a class="track" href="{{ url('/play?pack=p1&track=' ~ t.key) }}" data-p1-track="{{ t.key }}" data-count="{{ t.count }}">
     <div class="head">
       <span class="num">#{{ loop.index }}</span>
       <span class="name">{{ t.label }}</span>
     </div>
-    <div class="range" data-track-range>
-      {% if t.min_rating and t.max_rating %}{{ t.min_rating }}–{{ t.max_rating }}{% else %}range unavailable{% endif %}
-      · {{ t.solved }} solved{% if t.mistakes %} · <span style="color:var(--red)">{{ t.mistakes }} to fix</span>{% endif %}
-    </div>
+    <div class="range" data-track-range>{{ t.solved }} solved{% if t.mistakes %} · <span style="color:var(--red)">{{ t.mistakes }} to fix</span>{% endif %}</div>
     <div class="bar"><span data-track-bar style="width: {{ pct }}%"></span></div>
-    <span class="qty">{{ t.count }} puzzles</span>
+    <span class="qty">{{ t.count }}</span>
   </a>
   {% endfor %}
 </div>

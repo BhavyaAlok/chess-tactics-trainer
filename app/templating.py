@@ -12,7 +12,7 @@ from tactics.config import PART1_TRACKS
 from . import db
 
 APP_DIR = Path(__file__).resolve().parent
-ASSET_VERSION = "20261201-9"
+ASSET_VERSION = "20261202-6"
 
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 

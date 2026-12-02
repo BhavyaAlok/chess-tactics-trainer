@@ -196,18 +196,18 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     home_cards = [
         {
             "key": "p0",
-            "title": "Phase 0 · Learn",
-            "subtitle": f"{len(chapters)} motif lessons + 2 checks",
-            "blurb": "Interactive theory with annotated diagrams, 5 progressive examples per motif, then 50 tagged + 100 untagged drills.",
+            "title": "Thematic Learning",
+            "subtitle": f"{len(chapters)} chapters",
+            "blurb": "",
             "href": "/phase0",
             "progress": {"solved": 0, "total": p0_total},
             "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p0_total},
         },
         {
             "key": "p1",
-            "title": "Part 1",
-            "subtitle": f"{len(PART1_TRACKS)} category ladders",
-            "blurb": "Mates, forks, pins, skewers, Zwischenzug, sacrifices, king attacks.",
+            "title": "Thematic Practice",
+            "subtitle": f"{len(PART1_TRACKS)} tracks",
+            "blurb": "",
             "href": "/part1",
             "progress": d["per_pack"].get("p1", {}),
             "meta": store.meta("p1"),
@@ -246,6 +246,11 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         ),
     )
 
+    _emit(
+        "phase0/chapters/index.html",
+        _page("phase0_chapters.html", chapters=phase0_cards, active="phase0"),
+    )
+
     for idx, ch in enumerate(chapters):
         prev_ch = chapters[idx - 1] if idx > 0 else None
         next_ch = chapters[idx + 1] if idx + 1 < len(chapters) else None
@@ -254,8 +259,6 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
                 "id": ex["id"],
                 "track": ex["track"],
                 "example_index": ex["example_index"],
-                "target_rating": ex["target_rating"],
-                "rating": ex["rating"],
                 "start_fen": ex["start_fen"],
                 "orientation": ex["orientation"],
                 "solver_moves_count": len(ex["solver_moves"]),

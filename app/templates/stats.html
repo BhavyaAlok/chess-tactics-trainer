@@ -33,7 +33,7 @@
   </section>
   <section class="panel-box" id="stats-parts-box">
     <h2>Parts</h2>
-    {% for key, label in [('p1','Part 1 · Categories')] %}
+    {% for key, label in [('p1','Thematic Practice · Categories')] %}
       {% set p = d.per_pack.get(key, {}) %}
       {% set pct = (p.solved / p.total * 100) if p.total else 0 %}
       <div style="margin-bottom: 15px">
@@ -48,7 +48,7 @@
 </div>
 
 <section class="panel-box" id="stats-tracks-box" style="margin-bottom: 18px">
-  <h2>Part 1 tracks</h2>
+  <h2>Thematic Practice tracks</h2>
   {% if d.per_track %}
   <div style="overflow-x:auto">
     <table class="table">
@@ -71,7 +71,7 @@
     </table>
   </div>
   {% else %}
-    <p class="muted small">No Part 1 attempts yet.</p>
+    <p class="muted small">No Thematic Practice attempts yet.</p>
   {% endif %}
 </section>
 

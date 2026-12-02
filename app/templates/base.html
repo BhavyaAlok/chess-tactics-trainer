@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <title>{% block title %}Train{% endblock %} · Tactics</title>
   <script>
     (function () {
       try {
         var raw = JSON.parse(localStorage.getItem("ctp.settings") || "{}");
-        var allowed = ["dark", "light", "xp", "retro90s"];
-        var t = allowed.indexOf(raw.uiTheme) >= 0 ? raw.uiTheme : "dark";
+        var allowed = ["pastel", "xp", "dark", "light", "retro90s"];
+        var t = allowed.indexOf(raw.uiTheme) >= 0 ? raw.uiTheme : "pastel";
         document.documentElement.dataset.uiTheme = t;
       } catch (e) {
-        document.documentElement.dataset.uiTheme = "dark";
+        document.documentElement.dataset.uiTheme = "pastel";
       }
     })();
   </script>
@@ -22,10 +22,20 @@
   <link rel="stylesheet" href="{{ url('/static/css/themes/light.css') }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ url('/static/css/themes/xp.css') }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ url('/static/css/themes/retro90s.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url('/static/css/themes/pastel.css') }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ url('/static/css/base.css') }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/chessboard.css') }}">
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/arrows/arrows.css') }}">
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/markers/markers.css') }}">
+  <script type="importmap">
+    {{ {
+      "imports": {
+        url('/static/js/board_utils.js'): url('/static/js/board_utils.js') ~ '?v=' ~ asset_v,
+        url('/static/js/backend.js'): url('/static/js/backend.js') ~ '?v=' ~ asset_v,
+        url('/static/js/settings.js'): url('/static/js/settings.js') ~ '?v=' ~ asset_v
+      }
+    } | tojson }}
+  </script>
 </head>
 <body data-page="{{ active }}">
   <div class="app">
@@ -33,8 +43,8 @@
       <a class="brand" href="{{ url('/') }}"><span class="mark">♞</span><span>Tactics</span></a>
       <nav class="nav">
         <a href="{{ url('/') }}" class="{% if active == 'home' %}active{% endif %}"><span class="ico">⌂</span><span class="txt">Home</span></a>
-        <a href="{{ url('/phase0') }}" class="{% if active == 'phase0' %}active{% endif %}"><span class="ico">◎</span><span class="txt">Phase 0</span></a>
-        <a href="{{ url('/part1') }}" class="{% if active == 'part1' %}active{% endif %}"><span class="ico">▦</span><span class="txt">Part 1</span></a>
+        <a href="{{ url('/phase0') }}" class="{% if active == 'phase0' %}active{% endif %}"><span class="ico">◎</span><span class="txt">Thematic Learning</span></a>
+        <a href="{{ url('/part1') }}" class="{% if active == 'part1' %}active{% endif %}"><span class="ico">▦</span><span class="txt">Thematic Practice</span></a>
         <div class="sep"></div>
         <a href="{{ url('/review') }}" class="{% if active == 'review' %}active{% endif %}"><span class="ico">↺</span><span class="txt">Review</span></a>
         <a href="{{ url('/stats') }}" class="{% if active == 'stats' %}active{% endif %}"><span class="ico">▤</span><span class="txt">Stats</span></a>

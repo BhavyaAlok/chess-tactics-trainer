@@ -132,11 +132,26 @@
 :root[data-ui-theme="retro90s"] .trainer-panel,
 :root[data-ui-theme="retro90s"] .rating-card,
 :root[data-ui-theme="retro90s"] .all-card,
+:root[data-ui-theme="retro90s"] .choice,
+:root[data-ui-theme="retro90s"] .chapter-card,
+:root[data-ui-theme="retro90s"] .lesson-tabs,
 :root[data-ui-theme="retro90s"] .overlay .modal {
   background: #c0c0c0;
   color: #101010;
   border: 3px outset #ffffff;
   box-shadow: 4px 4px 0 #000000;
+}
+
+:root[data-ui-theme="retro90s"] .choice-label,
+:root[data-ui-theme="retro90s"] .choice-cta {
+  color: #000080;
+}
+
+:root[data-ui-theme="retro90s"] .choice-title,
+:root[data-ui-theme="retro90s"] .choice-sub,
+:root[data-ui-theme="retro90s"] .chapter-title,
+:root[data-ui-theme="retro90s"] .chapter-sub {
+  color: #101010;
 }
 
 :root[data-ui-theme="retro90s"] .panel-box > h2,

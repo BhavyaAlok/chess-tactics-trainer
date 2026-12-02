@@ -12,10 +12,8 @@ from .templating import render
 router = APIRouter()
 
 
-@router.get("/phase0", response_class=HTMLResponse)
-def phase0_hub(request: Request):
-    p0 = db.phase0_summary(request.app.state.phase0_totals)
-    completed = p0["completed_by_chapter"]
+def _chapter_cards() -> list[dict]:
+    completed = db.phase0_completed_map()
     chapters = []
     for ch in store.phase0_chapters():
         done_ids = completed.get(ch["track"], set())
@@ -37,6 +35,13 @@ def phase0_hub(request: Request):
                 "max_rating": max(ex_ratings) if ex_ratings else 1900,
             }
         )
+    return chapters
+
+
+@router.get("/phase0", response_class=HTMLResponse)
+def phase0_hub(request: Request):
+    p0 = db.phase0_summary(request.app.state.phase0_totals)
+    chapters = _chapter_cards()
     learn_total = sum(c["example_count"] for c in chapters)
     return render(
         request,
@@ -48,6 +53,16 @@ def phase0_hub(request: Request):
         mixed=p0["per_pack"].get("p0_mixed", {"total": 0, "solved": 0, "mistakes": 0}),
         tagged_meta=store.meta("p0_tagged") if "p0_tagged" in store.packs else {},
         mixed_meta=store.meta("p0_mixed") if "p0_mixed" in store.packs else {},
+        active="phase0",
+    )
+
+
+@router.get("/phase0/chapters", response_class=HTMLResponse)
+def phase0_chapters(request: Request):
+    return render(
+        request,
+        "phase0_chapters.html",
+        chapters=_chapter_cards(),
         active="phase0",
     )
 
@@ -67,8 +82,6 @@ def phase0_lesson(request: Request, track: str):
             "id": ex["id"],
             "track": ex["track"],
             "example_index": ex["example_index"],
-            "target_rating": ex["target_rating"],
-            "rating": ex["rating"],
             "start_fen": ex["start_fen"],
             "orientation": ex["orientation"],
             "solver_moves_count": len(ex["solver_moves"]),

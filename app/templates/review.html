@@ -24,7 +24,7 @@
   <div class="btn-row">
     <a class="btn primary" href="{{ url('/play?mode=mistakes') }}">Practice all mistakes</a>
     <a class="btn blue" href="{{ url('/play?mode=due') }}">Review everything due</a>
-    <a class="btn" href="{{ url('/part1') }}">Browse Part 1 chapters</a>
+    <a class="btn" href="{{ url('/part1') }}">Browse Thematic Practice</a>
   </div>
 </div>
 
@@ -75,8 +75,8 @@
 {% else %}
 <div class="panel-box" style="text-align:center; padding: 36px 20px; margin-bottom: 22px">
   <h2>No mistakes logged.</h2>
-  <p class="muted small" style="margin: 8px 0 18px">Keep it that way. Or pick a Part 1 chapter to drill.</p>
-  <a class="btn primary" href="{{ url('/part1') }}">Browse Part 1</a>
+  <p class="muted small" style="margin: 8px 0 18px">Keep it that way. Or pick a Thematic Practice track to drill.</p>
+  <a class="btn primary" href="{{ url('/part1') }}">Browse Thematic Practice</a>
 </div>
 {% endif %}
 

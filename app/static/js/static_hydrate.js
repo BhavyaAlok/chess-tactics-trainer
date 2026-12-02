@@ -100,11 +100,11 @@ function hydratePhase0(meta) {
   };
 
   const learnTotal = (meta.phase0_summary || []).reduce((acc, c) => acc + (c.example_count || 0), 0);
-  updateStage("learn", p0.learn_completed, learnTotal, 0, "Start Chapter 1", "Continue lessons");
+  updateStage("learn", p0.learn_completed, learnTotal, 0, "Browse", "Continue");
   const tagged = p0.per_pack.p0_tagged || { solved: 0, total: 50, mistakes: 0 };
-  updateStage("p0_tagged", tagged.solved, tagged.total, tagged.mistakes, "Start 50-puzzle check", "Continue check");
+  updateStage("p0_tagged", tagged.solved, tagged.total, tagged.mistakes, "Start", "Continue");
   const mixed = p0.per_pack.p0_mixed || { solved: 0, total: 100, mistakes: 0 };
-  updateStage("p0_mixed", mixed.solved, mixed.total, mixed.mistakes, "Start 100-puzzle test", "Continue test");
+  updateStage("p0_mixed", mixed.solved, mixed.total, mixed.mistakes, "Start", "Continue");
 
   document.querySelectorAll("[data-p0-track]").forEach((card) => {
     const track = card.dataset.p0Track;
@@ -114,11 +114,7 @@ function hydratePhase0(meta) {
     const rangeEl = card.querySelector("[data-p0-range]");
     const barEl = card.querySelector("[data-p0-bar]");
     if (rangeEl) {
-      const c = rangeEl.dataset.conceptCount || "0";
-      const lo = rangeEl.dataset.minRating || "";
-      const hi = rangeEl.dataset.maxRating || "";
-      const suffix = c === "1" ? "" : "s";
-      rangeEl.textContent = `${c} concept${suffix} · ${lo}–${hi} · ${done}/${total} examples`;
+      rangeEl.textContent = `${done} / ${total} examples`;
     }
     if (barEl) barEl.style.width = `${pct}%`;
   });
@@ -131,7 +127,7 @@ function hydratePart1(meta) {
 
   const metaEl = document.getElementById("part1-merged-meta");
   if (metaEl) {
-    metaEl.textContent = `Actual range ${metaEl.dataset.lo}–${metaEl.dataset.hi} · ${merged.solved} solved · ${merged.mistakes} mistakes`;
+    metaEl.textContent = `${merged.solved} solved · ${merged.mistakes} to fix`;
   }
   const countEl = document.getElementById("part1-merged-count");
   if (countEl) countEl.textContent = `${merged.solved} / ${merged.total}`;
@@ -150,13 +146,10 @@ function hydratePart1(meta) {
     const rangeEl = card.querySelector("[data-track-range]");
     const barEl2 = card.querySelector("[data-track-bar]");
     if (rangeEl) {
-      const lo = rangeEl.closest("[data-min-rating]")?.dataset.minRating;
-      const hi = rangeEl.closest("[data-max-rating]")?.dataset.maxRating;
-      const rangeStr = lo && hi ? `${lo}–${hi}` : "range unavailable";
       const fixHtml = prog.mistakes
         ? ` · <span style="color:var(--red)">${prog.mistakes} to fix</span>`
         : "";
-      rangeEl.innerHTML = `${escapeHtml(rangeStr)} · ${prog.solved} solved${fixHtml}`;
+      rangeEl.innerHTML = `${prog.solved} solved${fixHtml}`;
     }
     if (barEl2) barEl2.style.width = `${trackPct}%`;
   });

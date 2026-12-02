@@ -1,8 +1,8 @@
 # Chess Tactics Player
 
-A local, fully offline three-part chess tactics trainer built from Lichess puzzle
-data. It runs entirely on your machine: a FastAPI server, a SQLite progress file,
-and static JSON puzzle packs. No accounts, no telemetry, and no network calls at
+A local, fully offline chess tactics trainer built from Lichess puzzle data. It
+runs entirely on your machine: a FastAPI server, a SQLite progress file, and
+static JSON puzzle packs. No accounts, no telemetry, and no network calls at
 runtime.
 
 ```
@@ -12,36 +12,38 @@ pip install -r requirements.txt
 python run.py                     # http://127.0.0.1:8000
 ```
 
-Pick a set from the home page. Progress is saved immediately; you can stop at any
-puzzle and resume later. An optional **Admin** page lets you browse every puzzle,
-swap in similar-rated replacements, flag positions as pending, and open the
-current position on Lichess or Chess.com.
+Choose **Thematic Learning** or **Thematic Practice** from the home page. Progress
+is saved immediately; you can stop at any puzzle and resume later. An optional
+**Admin** page lets you browse every puzzle, swap in similar-rated replacements,
+flag positions as pending, and open the current position on Lichess or Chess.com.
 
-## The three parts
+## Two ways to train
 
-| Part | Puzzles | Range | Order |
+The home page offers two entry points built from the same puzzle data:
+
+| Section | Puzzles | Range | Order |
 | --- | ---: | --- | --- |
-| Part 1 | 1,000 | 1200–2446 | 13 category ladders (row-wise), plus an interleaved “All Part 1” curriculum |
+| Thematic Learning *(unrated)* | 215 | ~800–1900 | 13 chapters with 65 worked examples, then 50 tagged + 100 untagged drills |
+| Thematic Practice *(rated)* | 1,000 | 1200–2446 | 13 category ladders (row-wise), plus an interleaved “All Practice” curriculum |
 | Part 2 *(hidden in UI)* | 1,101 | 1500–2400 | Mixed, strictly ascending rating, motifs hidden |
 | Part 3 *(hidden in UI)* | 1,101 | 1700–2700 | Seeded shuffle, ratings and motifs hidden until solved |
 
-All 3,202 puzzles across Parts 1–3 (plus 215 puzzles in Phase 0) are unique by
+All 3,202 puzzles across Parts 1–3 (plus 215 learning puzzles) are unique by
 Lichess puzzle ID **and** by normalised start position; no position appears twice.
 (Parts 2 and 3 remain in the packs and backend routes, hidden from the main UI
-while focusing on Phase 0 and Part 1.)
+while focusing on Thematic Learning and Thematic Practice.)
 
-### Phase 0 — Learn & Readiness Check *(unrated)*
+### Thematic Learning *(unrated)*
 
-Phase 0 sits ahead of Part 1 as an **unrated** basic primer. Its theory notes
-and diagrams are intentionally brief and non-exhaustive—designed only to
-familiarize players with the core motifs before practicing the main 1,000-puzzle
-Part 1 curriculum.
+Thematic Learning sits ahead of Thematic Practice as an **unrated** primer. The
+hub (`/phase0`) offers three paths: browse the 13 chapters, or jump straight into
+tagged or untagged practice.
 
 | Stage | Count | Range | Details |
 | --- | ---: | --- | --- |
-| 13 Motif Chapters (`/phase0/<track>`) | 65 examples | ~800–1900 | Scrollable basic theory, annotated step-through diagrams (`data/phase0/chapters/<track>/lesson.json`), and 5 playable examples per chapter |
-| Tagged Check (`/play?pack=p0_tagged`) | 50 | 1000–1400 | 3–4 puzzles per chapter, ascending rating, motif tags shown |
-| Untagged Test (`/play?pack=p0_mixed`) | 100 | 1000–1600 | Shuffled across all 13 chapters; motifs and ratings hidden until solved |
+| 13 Motif Chapters (`/phase0/chapters` → `/phase0/<track>`) | 65 examples | ~800–1900 | Scrollable basic theory, annotated step-through diagrams (`data/phase0/chapters/<track>/lesson.json`), and 5 playable examples per chapter |
+| Tagged Practice (`/play?pack=p0_tagged`) | 50 | 1000–1400 | 3–4 puzzles per chapter, ascending rating, motif tags shown |
+| Untagged Practice (`/play?pack=p0_mixed`) | 100 | 1000–1600 | Shuffled across all 13 chapters; motif tags hidden |
 
 - **Authoring & Admin review (`/admin/phase0`):** Each chapter lives in its own
   `data/phase0/chapters/<track>/` folder (`lesson.json`, optional `notes.md`,
@@ -51,7 +53,7 @@ Part 1 curriculum.
 - **Rebuilding Phase 0 puzzle packs:** `python -m scripts.build_phase0` samples
   from `data/candidates.db` while excluding all Parts 1–3 puzzles.
 
-### Part 1 tracks
+### Thematic Practice tracks
 
 | Track | Count | Rating |
 | --- | ---: | --- |
@@ -90,7 +92,7 @@ Every puzzle is counted **once** by priority order (`#1`–`#13` above, with
 tags (for example `mateIn1` + `attraction`), it increments the higher-priority
 category (`Mate in 1`), keeping the total exact (`1,000` in Part 1, `3,202` across
 all packs, `100,000` in the sample). The same breakdown is also available as an
-HTML page at `/analysis` (linked from **Part 1** and **Stats**).
+HTML page at `/analysis` (linked from **Thematic Practice** and **Stats**).
 
 | Priority | Category | Part 1 Quota | Part 1 (Priority) | All Packs (3,202) | 100k Sample | 400k Pool (384,725) |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -127,9 +129,12 @@ HTML page at `/analysis` (linked from **Part 1** and **Stats**).
 - **Board annotations:** right-click drag draws arrows (`Alt` blue, `Shift` red,
   `Shift+Alt` orange); right-click a square marks/unmarks a circle; **Clear arrows**
   (or `C` / `Esc`) clears annotations.
+- **Legal-move hints:** selecting a piece shows dots on its legal destination
+  squares (bevels on captures) in both the trainer and the lesson exercises —
+  handy on touch screens where the selected piece is otherwise hard to spot.
 - **Interface themes:** modular CSS (`app/static/css/base.css` + `themes/*.css`)
-  supports **Dark**, **Light**, **Windows XP**, and **Classic 90s** from **Settings**
-  (applied immediately without refresh).
+  supports **Windows XP** (default), **Dark**, **Light**, **Retro Pastel**, and
+  **Classic 90s** from **Settings** (applied immediately without refresh).
 - **Hint** draws the next move as an arrow; **Solution** plays the rest of the
   line. Using a hint, making a wrong move, or revealing the solution marks the
   puzzle as missed (not solved), queues it for review, and lowers your rating on
@@ -317,12 +322,12 @@ app/                 FastAPI app, templates, static assets
   db.py              SQLite progress, rating, Leitner boxes, Phase 0 learn
   game.py            server-side move/hint/solution validation
   main.py            core pages, trainer API, router wiring
-  phase0.py          Phase 0 hub, lesson pages, unrated example API
+  phase0.py          Thematic Learning hub, chapter list, lesson pages, example API
   templating.py      shared Jinja2 templates & asset versioning
   static/js/
     backend.js       dual FastAPI / static-browser API + Elo/Leitner adapter
     board_utils.js   shared cm-chessboard creation, arrows/markers, stepping
-    play.js          trainer board controller
+    play.js          trainer board controller (incl. legal-move hints)
     phase0_lesson.js Phase 0 scrollable diagram + example boards
     static_hydrate.js hydrates pre-rendered static HTML pages from localStorage
     admin.js         Admin puzzle viewer & swap controls

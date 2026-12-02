@@ -7,9 +7,12 @@ import {
   MARKER_TYPE,
   buildStepFrames,
   clearAnnotations,
+  clearLegalMoveHints,
   createBoard,
   drawAnnotations,
+  showLegalMoveHints,
   showPromotionDialog,
+  tryProbeMove,
 } from "./board_utils.js";
 
 const dataEl = document.getElementById("phase0-chapter-data");
@@ -88,6 +91,7 @@ function initExample(ex, idx) {
     orientation: ex.orientation,
     settings,
     annotator: true,
+    markers: true,
   });
 
   let game = new Chess(ex.start_fen);
@@ -122,6 +126,7 @@ function initExample(ex, idx) {
   async function submitMove(from, to, promotion) {
     if (locked || solved) return;
     locked = true;
+    clearLegalMoveHints(board);
     board.disableMoveInput();
     const preFen = game.fen();
     const uci = `${from}${to}${promotion || ""}`;
@@ -172,16 +177,26 @@ function initExample(ex, idx) {
   }
 
   function handleInput(event) {
-    if (event.type === INPUT_EVENT_TYPE.moveInputStarted) return true;
+    if (event.type === INPUT_EVENT_TYPE.moveInputStarted) {
+      showLegalMoveHints(board, game, event.squareFrom);
+      return true;
+    }
+    if (
+      event.type === INPUT_EVENT_TYPE.moveInputFinished ||
+      event.type === INPUT_EVENT_TYPE.moveInputCanceled
+    ) {
+      clearLegalMoveHints(board);
+      return false;
+    }
     if (event.type !== INPUT_EVENT_TYPE.validateMoveInput) return false;
+    clearLegalMoveHints(board);
     if (locked || solved) return false;
 
     const { squareFrom: from, squareTo: to } = event;
-    const probe = game.move({ from, to, promotion: "q" });
+    const probe = tryProbeMove(game, from, to);
     if (!probe) return false;
-    game.undo();
 
-    if (probe.flags.includes("p")) {
+    if (probe.isPromotion) {
       pendingPromo = { from, to };
       showPromotionDialog(promoEl, ex.orientation);
       return false;
@@ -226,6 +241,7 @@ function initExample(ex, idx) {
   solBtn?.addEventListener("click", async () => {
     if (locked || solved) return;
     locked = true;
+    clearLegalMoveHints(board);
     board.disableMoveInput();
     let data;
     try {
@@ -255,6 +271,7 @@ function initExample(ex, idx) {
     pendingPromo = null;
     promoEl?.classList.add("hidden");
     explainBox?.classList.add("hidden");
+    clearLegalMoveHints(board);
     clearAnnotations(board);
     await board.setPosition(ex.start_fen, false);
     board.enableMoveInput(handleInput, ex.orientation);

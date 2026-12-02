@@ -36,12 +36,13 @@ def test_build_static_bundle_excludes_admin_and_prefixes_base_path(tmp_path):
     summary = build_static(out_dir, base_path="/chess-tactics-player")
 
     assert summary["chapters"] == len(PART1_TRACKS)
-    assert summary["pages"] == 8 + len(PART1_TRACKS)
+    assert summary["pages"] == 9 + len(PART1_TRACKS)
     assert (out_dir / ".nojekyll").exists()
 
     expected_pages = [
         "index.html",
         "phase0/index.html",
+        "phase0/chapters/index.html",
         "part1/index.html",
         "play/index.html",
         "review/index.html",

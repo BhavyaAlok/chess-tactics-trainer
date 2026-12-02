@@ -60,6 +60,35 @@ export function drawAnnotations(board, arrows = [], markers = []) {
   }
 }
 
+export function clearLegalMoveHints(board) {
+  if (!board) return;
+  board.removeMarkers?.(MARKER_TYPE.square);
+  board.removeLegalMovesMarkers?.();
+}
+
+export function showLegalMoveHints(board, game, from) {
+  if (!board || !game || !from) return;
+  try {
+    clearLegalMoveHints(board);
+    board.addMarker?.(MARKER_TYPE.square, from);
+    board.addLegalMovesMarkers?.(game.moves({ square: from, verbose: true }));
+  } catch {
+    /* ignore unsupported positions */
+  }
+}
+
+export function tryProbeMove(game, from, to) {
+  if (!game || !from || !to) return null;
+  try {
+    const probe = game.move({ from, to, promotion: "q" });
+    if (!probe) return null;
+    game.undo();
+    return { isPromotion: probe.flags.includes("p") };
+  } catch {
+    return null;
+  }
+}
+
 export function buildStepFrames(fen, moves = []) {
   const g = new Chess(fen);
   const frames = [{ fen: g.fen(), label: "Start" }];

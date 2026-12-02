@@ -1,9 +1,9 @@
 const KEY = "ctp.settings";
 
-export const UI_THEMES = ["dark", "light", "xp", "retro90s"];
+export const UI_THEMES = ["pastel", "xp", "dark", "light", "retro90s"];
 
 export const DEFAULTS = {
-  uiTheme: "dark",
+  uiTheme: "pastel",
   theme: "green",
   pieces: "pieces/standard.svg",
   animation: 150,

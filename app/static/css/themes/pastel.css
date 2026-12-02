@@ -1,0 +1,244 @@
+/* Retro pastel: warm paper, dark ink, chunky outlines, offset shadows. */
+:root[data-ui-theme="pastel"] {
+  color-scheme: light;
+  --bg: #f2e8d5;
+  --bg-2: #ece0c8;
+  --bg-glow-1: rgba(231, 160, 58, 0.10);
+  --bg-glow-2: rgba(126, 170, 150, 0.10);
+  --sidebar-bg: #f7efdf;
+  --panel: #fbf6ea;
+  --panel-2: #f0e4cc;
+  --bar-bg: #e2d3b8;
+  --board-bg: #e8dcc4;
+  --line: #1c1a17;
+  --line-soft: #cbbda3;
+  --hover-border: #1c1a17;
+  --text: #1a1712;
+  --muted: #6b5f4e;
+  --muted-2: #8a7c67;
+  --accent: #d98a1f;
+  --accent-2: #f2c14e;
+  --accent-ink: #1a1712;
+  --blue: #3f6f8f;
+  --blue-2: #5b8aa8;
+  --blue-ink: #ffffff;
+  --purple: #7b5a8f;
+  --purple-2: #9b79b3;
+  --yellow: #a86400;
+  --red: #b23b32;
+  --orange: #c96a1e;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 4px 4px 0 rgba(28, 26, 23, 0.9);
+  --mono: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --sans: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --feedback-info-bg: #e6f0f5;
+  --feedback-info-border: #3f6f8f;
+  --feedback-info-text: #234d66;
+  --feedback-ok-bg: #e8f2df;
+  --feedback-ok-border: #6f8f4f;
+  --feedback-ok-text: #3c5a22;
+  --feedback-bad-bg: #f7e3df;
+  --feedback-bad-border: #b23b32;
+  --feedback-bad-text: #7a1f18;
+  --feedback-warn-bg: #fbf0d2;
+  --feedback-warn-border: #d98a1f;
+  --feedback-warn-text: #6f4400;
+}
+
+:root[data-ui-theme="pastel"] body {
+  background: var(--bg);
+}
+
+:root[data-ui-theme="pastel"] .sidebar {
+  background: var(--sidebar-bg);
+  border-right: 2px solid var(--line);
+}
+
+:root[data-ui-theme="pastel"] .brand .mark {
+  background: #f2c14e;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 2px 2px 0 var(--line);
+}
+
+:root[data-ui-theme="pastel"] .nav a {
+  color: #4a4032;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+:root[data-ui-theme="pastel"] .nav a:hover {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+:root[data-ui-theme="pastel"] .nav a.active {
+  background: #f2c14e;
+  color: var(--text);
+  border-color: var(--line);
+  box-shadow: 2px 2px 0 var(--line);
+}
+
+:root[data-ui-theme="pastel"] .rating-chip {
+  background: var(--panel);
+  border: 2px solid var(--line);
+  box-shadow: 3px 3px 0 var(--line);
+}
+
+:root[data-ui-theme="pastel"] .panel-box,
+:root[data-ui-theme="pastel"] .card,
+:root[data-ui-theme="pastel"] .track,
+:root[data-ui-theme="pastel"] .stat,
+:root[data-ui-theme="pastel"] .trainer-panel,
+:root[data-ui-theme="pastel"] .rating-card,
+:root[data-ui-theme="pastel"] .all-card,
+:root[data-ui-theme="pastel"] .choice,
+:root[data-ui-theme="pastel"] .chapter-card,
+:root[data-ui-theme="pastel"] .overlay .modal {
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 rgba(28, 26, 23, 0.9);
+}
+
+:root[data-ui-theme="pastel"] .choice-practice {
+  background: #f7dfae;
+}
+
+:root[data-ui-theme="pastel"] .choice:hover,
+:root[data-ui-theme="pastel"] .chapter-card:hover,
+:root[data-ui-theme="pastel"] .track:hover,
+:root[data-ui-theme="pastel"] .card:hover {
+  border-color: var(--line);
+  background: #f7efdf;
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 rgba(28, 26, 23, 0.9);
+}
+
+:root[data-ui-theme="pastel"] .btn {
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 2px 2px 0 var(--line);
+  font-weight: 700;
+}
+
+:root[data-ui-theme="pastel"] .btn:hover {
+  background: #f2c14e;
+  border-color: var(--line);
+}
+
+:root[data-ui-theme="pastel"] .btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+:root[data-ui-theme="pastel"] .btn.primary {
+  background: #f2c14e;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+:root[data-ui-theme="pastel"] .btn.blue {
+  background: #a9cbdd;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+:root[data-ui-theme="pastel"] .btn.ghost {
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-ui-theme="pastel"] .btn.ghost:hover {
+  background: var(--panel-2);
+}
+
+:root[data-ui-theme="pastel"] .btn.danger {
+  background: #e8a29a;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+:root[data-ui-theme="pastel"] .badge {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+:root[data-ui-theme="pastel"] .eyebrow {
+  color: #a86400;
+}
+
+:root[data-ui-theme="pastel"] .theme,
+:root[data-ui-theme="pastel"] .puzzle-note,
+:root[data-ui-theme="pastel"] .lesson-checklist,
+:root[data-ui-theme="pastel"] .concept-caption,
+:root[data-ui-theme="pastel"] .feedback {
+  border-width: 2px;
+  border-color: var(--line);
+}
+
+:root[data-ui-theme="pastel"] .bar {
+  background: var(--bar-bg);
+  border: 1px solid var(--line);
+}
+
+:root[data-ui-theme="pastel"] .field select,
+:root[data-ui-theme="pastel"] .field input[type=text],
+:root[data-ui-theme="pastel"] .field textarea,
+:root[data-ui-theme="pastel"] .deck-jump-input {
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+}
+
+:root[data-ui-theme="pastel"] .table th {
+  color: var(--muted);
+}
+
+:root[data-ui-theme="pastel"] .table td {
+  border-bottom-color: var(--line-soft);
+}
+
+:root[data-ui-theme="pastel"] .table tr:hover td {
+  background: var(--panel-2);
+}
+
+:root[data-ui-theme="pastel"] .lesson-tabs,
+:root[data-ui-theme="pastel"] .turn-banner {
+  background: var(--panel);
+  border: 2px solid var(--line);
+  box-shadow: 2px 2px 0 var(--line);
+}
+
+:root[data-ui-theme="pastel"] .lesson-tabs .tab:hover {
+  background: var(--panel-2);
+}
+
+:root[data-ui-theme="pastel"] .lesson-tabs .tab-num {
+  border: 1px solid var(--line);
+}
+
+:root[data-ui-theme="pastel"] .board-shell {
+  border: 2px solid var(--line);
+  box-shadow: 5px 5px 0 rgba(28, 26, 23, 0.9);
+}
+
+:root[data-ui-theme="pastel"] .toast {
+  background: var(--panel);
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 var(--line);
+}
+
+:root[data-ui-theme="pastel"] .promotion .box,
+:root[data-ui-theme="pastel"] .analysis-panel {
+  background: var(--panel);
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 var(--line);
+}

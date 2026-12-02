@@ -713,3 +713,333 @@ code, .mono { font-family: var(--mono); }
   .stat-strip { grid-template-columns: 1fr 1fr; }
   .play-head h1 { font-size: 20px; }
 }
+
+/* ============================================================ UI refresh */
+body {
+  background: linear-gradient(180deg, var(--bg-2) 0, var(--bg) 300px) fixed;
+}
+
+.nav a {
+  padding: 10px 12px;
+  gap: 12px;
+  font-size: 14px;
+}
+.nav a .ico {
+  width: 24px;
+  font-size: 18px;
+}
+
+.btn {
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: var(--panel-2);
+  box-shadow: none;
+}
+.btn.sm {
+  padding: 7px 11px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.btn:hover { background: var(--panel); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.05); background: var(--accent); }
+
+.panel-box,
+.card,
+.track,
+.stat,
+.trainer-panel,
+.rating-card,
+.all-card,
+.stage-card,
+.choice,
+.chapter-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.rating-card,
+.all-card { background: var(--panel); }
+
+.board-shell,
+.mini-board-shell {
+  border: 1px solid var(--line);
+}
+
+/* --- home --------------------------------------------------------------- */
+.home-hero {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 16px 0 0;
+  text-align: center;
+}
+.home-hero h1 {
+  font-size: clamp(32px, 5vw, 50px);
+  letter-spacing: -0.035em;
+}
+.home-hero .eyebrow { margin-bottom: 10px; }
+
+.home-choices {
+  max-width: 980px;
+  margin: 30px auto 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 26px;
+  min-height: 220px;
+  text-align: left;
+  transition: transform 0.12s, border-color 0.12s, background 0.12s;
+}
+.choice:hover {
+  transform: translateY(-2px);
+  border-color: var(--hover-border);
+}
+.choice-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.choice-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.choice-arrow {
+  font-size: 24px;
+  line-height: 1;
+  color: var(--muted);
+}
+.choice-title {
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.choice-sub {
+  font-size: 14px;
+  color: var(--muted);
+}
+.choice-progress {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.choice-cta {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.home-stats {
+  max-width: 980px;
+  margin: 26px auto 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.home-stats .stat {
+  padding: 14px 10px;
+  text-align: center;
+}
+.home-stats .stat .n { font-size: 22px; }
+.home-stats .stat .l { font-size: 10px; }
+.home-review-row {
+  max-width: 980px;
+  margin: 18px auto 0;
+  text-align: center;
+}
+.home-review-row .btn { padding: 12px 22px; }
+
+/* --- phase 0 hub / chapters -------------------------------------------- */
+.page-head.simple {
+  align-items: flex-start;
+  margin-bottom: 22px;
+}
+.page-head.simple h1 { font-size: clamp(30px, 4vw, 44px); }
+
+.choice-grid {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.choice-grid .choice {
+  min-height: 210px;
+  padding: 24px;
+}
+
+.page-foot-link {
+  margin: 28px auto 0;
+  text-align: center;
+}
+.page-foot-link .btn { padding: 12px 20px; }
+
+.chapter-grid {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chapter-card {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 16px 18px;
+  transition: border-color 0.12s, background 0.12s;
+}
+.chapter-card:hover {
+  border-color: var(--hover-border);
+  background: var(--panel-2);
+}
+.chapter-num {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted-2);
+}
+.chapter-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.chapter-title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.chapter-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+.chapter-arrow {
+  font-size: 18px;
+  color: var(--muted);
+}
+.chapter-card .bar {
+  grid-column: 2 / 4;
+  height: 5px;
+  margin-top: 4px;
+}
+
+/* --- lesson tabs -------------------------------------------------------- */
+.lesson-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  position: sticky;
+  top: 10px;
+  z-index: 15;
+  backdrop-filter: blur(8px);
+}
+.lesson-tabs .tab {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.lesson-tabs .tab:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.lesson-tabs .tab-num {
+  min-width: 34px;
+  text-align: center;
+  font-family: var(--mono);
+  border: 1px solid var(--line);
+}
+.lesson-tabs .tab.done-pill {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.lesson-tabs .tab-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.lesson-tabs .tab-label {
+  padding: 8px 6px 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--muted);
+}
+
+/* --- mobile ------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .sidebar {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .nav {
+    gap: 1px;
+  }
+  .nav a {
+    padding: 6px 7px;
+    gap: 0;
+  }
+  .nav a .ico {
+    width: 19px;
+    font-size: 16px;
+  }
+  .rating-chip {
+    padding: 4px 8px;
+  }
+  .rating-chip .value {
+    font-size: 15px;
+  }
+  .home-choices { grid-template-columns: 1fr; }
+  .home-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .choice-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .sidebar {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .nav a {
+    padding: 5px 5px;
+  }
+  .nav a .ico {
+    width: 17px;
+    font-size: 15px;
+  }
+  .home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choice { min-height: 180px; padding: 20px; }
+  .chapter-card { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 14px; }
+}
+
+/* selected piece + legal-move hints on the board */
+.cm-chessboard .markers .marker.marker-square {
+  fill: var(--accent);
+  opacity: 0.3;
+}
+.cm-chessboard .markers .marker.marker-dot,
+.cm-chessboard .markers .marker.marker-bevel {
+  fill: var(--accent);
+  opacity: 0.6;
+}
