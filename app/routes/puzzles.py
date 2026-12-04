@@ -1,7 +1,7 @@
 """Puzzle JSON API: decks, puzzles, attempts, hints and solutions."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app import progress
@@ -20,8 +20,9 @@ def api_deck(
     track: str | None = None,
     filter: str = "all",
     mode: str | None = None,
+    set_no: int | None = Query(None, alias="set"),
 ):
-    return deck.build_deck(pack=pack, track=track, filter=filter, mode=mode)
+    return deck.build_deck(pack=pack, track=track, filter=filter, mode=mode, set_no=set_no)
 
 
 @router.get("/puzzle/{puzzle_id}")

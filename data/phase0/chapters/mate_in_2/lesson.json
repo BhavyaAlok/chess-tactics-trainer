@@ -12,16 +12,16 @@
     {
       "id": "mate_in_2_c1",
       "title": "Forcing the back-rank defender",
-      "status": "draft",
+      "status": "approved",
       "summary": "Sacrificing onto a defended mating square drags the guard away so a second heavy piece delivers mate.",
       "bullets": [
         "Black's rook on f8 guards e8\u2014until White forces it to recapture.",
         "Always count attackers versus defenders on the mating square."
       ],
-      "fen": "5rk1/5ppp/8/8/8/8/4QPPP/4R1K1 w - - 0 1",
+      "fen": "r5k1/5ppp/8/8/8/8/4QPPP/4R1K1 w - - 0 1",
       "moves": [
         "e2e8",
-        "f8e8",
+        "a8e8",
         "e1e8"
       ],
       "orientation": "w",
@@ -36,18 +36,84 @@
           "from": "e1",
           "to": "e8",
           "kind": "info"
-        }
-      ],
-      "markers": [
-        {
-          "sq": "f8",
-          "kind": "frame"
         },
         {
-          "sq": "e8",
-          "kind": "circlePrimary"
+          "from": "e2",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e1",
+          "to": "e8",
+          "kind": "info"
+        },
+        {
+          "from": "e2",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e1",
+          "to": "e8",
+          "kind": "info"
+        },
+        {
+          "from": "e2",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e1",
+          "to": "e8",
+          "kind": "info"
+        },
+        {
+          "from": "e2",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e1",
+          "to": "e8",
+          "kind": "info"
+        },
+        {
+          "from": "e2",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e1",
+          "to": "e8",
+          "kind": "info"
+        },
+        {
+          "from": "e2",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e1",
+          "to": "e8",
+          "kind": "info"
+        },
+        {
+          "from": "e2",
+          "to": "e8",
+          "kind": "success"
+        },
+        {
+          "from": "e1",
+          "to": "e8",
+          "kind": "info"
+        },
+        {
+          "from": "e1",
+          "to": "e8",
+          "kind": "success"
         }
-      ]
+      ],
+      "markers": []
     },
     {
       "id": "mate_in_2_c2",
@@ -76,6 +142,31 @@
           "from": "a7",
           "to": "a8",
           "kind": "info"
+        },
+        {
+          "from": "h8",
+          "to": "g8",
+          "kind": "success"
+        },
+        {
+          "from": "h8",
+          "to": "g7",
+          "kind": "success"
+        },
+        {
+          "from": "h8",
+          "to": "h7",
+          "kind": "success"
+        },
+        {
+          "from": "g6",
+          "to": "h7",
+          "kind": "danger"
+        },
+        {
+          "from": "g6",
+          "to": "g7",
+          "kind": "danger"
         }
       ],
       "markers": [
@@ -112,11 +203,6 @@
           "from": "b3",
           "to": "f7",
           "kind": "info"
-        },
-        {
-          "from": "f7",
-          "to": "f8",
-          "kind": "danger"
         }
       ],
       "markers": [

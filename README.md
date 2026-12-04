@@ -12,26 +12,29 @@ pip install -r requirements.txt
 python run.py                     # http://127.0.0.1:8000
 ```
 
-Choose **Thematic Learning** or **Thematic Practice** from the home page. Progress
-is saved immediately; you can stop at any puzzle and resume later. An optional
-**Admin** page lets you browse every puzzle, swap in similar-rated replacements,
-flag positions as pending, and open the current position on Lichess or Chess.com.
+Choose **Thematic Learning**, **Pre-alignment**, or **Thematic Practice** from the
+home page. Progress is saved immediately; you can stop at any puzzle and resume
+later. An optional **Admin** page lets you browse every puzzle, swap in
+similar-rated replacements, flag positions as pending, and open the current
+position on Lichess or Chess.com.
 
-## Two ways to train
+## Three ways to train
 
-The home page offers two entry points built from the same puzzle data:
+The home page offers three entry points built from the same puzzle data:
 
 | Section | Puzzles | Range | Order |
 | --- | ---: | --- | --- |
 | Thematic Learning *(unrated)* | 215 | ~800–1900 | 13 chapters with 65 worked examples, then 50 tagged + 100 untagged drills |
-| Thematic Practice *(rated)* | 1,000 | 1200–2446 | 13 category ladders (row-wise), plus an interleaved “All Practice” curriculum |
+| Pre-alignment *(rated)* | 60 | 949–2671 | 10 timed sets of 6, normal-distribution ratings across 800–3000 |
+| Thematic Practice *(rated)* | 1,000 | 1200–2446 | 13 category ladders (row-wise), plus an interleaved "All Practice" curriculum |
 | Part 2 *(hidden in UI)* | 1,101 | 1500–2400 | Mixed, strictly ascending rating, motifs hidden |
 | Part 3 *(hidden in UI)* | 1,101 | 1700–2700 | Seeded shuffle, ratings and motifs hidden until solved |
 
-All 3,202 puzzles across Parts 1–3 (plus 215 learning puzzles) are unique by
-Lichess puzzle ID **and** by normalised start position; no position appears twice.
-(Parts 2 and 3 remain in the packs and backend routes, hidden from the main UI
-while focusing on Thematic Learning and Thematic Practice.)
+All 3,202 puzzles across Parts 1–3, the 215 learning puzzles, and the 60
+Pre-alignment puzzles are unique by Lichess puzzle ID **and** by normalised
+start position; no position appears twice. (Parts 2 and 3 remain in the packs
+and backend routes, hidden from the main UI while focusing on Thematic Learning,
+Pre-alignment, and Thematic Practice.)
 
 ### Thematic Learning *(unrated)*
 
@@ -52,6 +55,32 @@ tagged or untagged practice.
   concepts `Approved`.
 - **Rebuilding Phase 0 puzzle packs:** `python -m scripts.build_phase0` samples
   from `data/candidates.db` while excluding all Parts 1–3 puzzles.
+
+### Pre-alignment *(rated, timed)*
+
+Pre-alignment is a quick placement test between learning the motifs and
+committing to the full Thematic Practice curriculum. Open `/prealignment` to see
+ten sets; each set has six puzzles and links to `/play?pack=pre&set=N`.
+
+- **60 puzzles in 10 sets of 6.** Sets are shuffled, not laddered, so each one
+  mixes easy and hard positions.
+- **Ratings 800–3000.** Target ratings are drawn from a normal distribution
+  (mean 1900, standard deviation 420) and matched to the closest available
+  Lichess puzzle; the pool caps actual ratings at 2800, so the built pack spans
+  roughly 950–2670.
+- **Coverage.** Every one of the 13 Thematic Practice tracks appears, along with
+  every expanded subtag: pins, skewers, x-ray attacks, discovered checks and
+  attacks, deflection, attraction, removal of defence, clearance, interference,
+  f7/f2 and h7/g7 sacrifices, kingside/queenside attacks, exposed king, drawing
+  tricks, defensive moves, zugzwang, and quiet moves.
+- **Timer.** Each puzzle has a 10:00 countdown (600 seconds); six puzzles make a
+  one-hour set. When time runs out the solution is revealed, the puzzle is marked
+  as missed for review, and the Next button appears.
+- **Rated.** The pack key is `pre` (not `p0_*`), so first completions update your
+  Elo with `K = 24` just like Parts 2–3.
+- **Rebuilding:** `python -m scripts.build_prealignment` samples from
+  `data/candidates.db`, excludes every existing pack and lesson puzzle, and
+  writes `data/packs/prealignment.json` plus manifest entries.
 
 ### Thematic Practice tracks
 
@@ -141,8 +170,9 @@ HTML page at `/analysis` (linked from **Thematic Practice** and **Stats**).
   the first attempt.
 - **Admin notes:** optional before-solve cues and after-solve takeaways set in Admin
   appear on the training screen.
-- The timer records time on the current puzzle and the session. The first
-  *completion* is scored — a replay never changes the rating.
+- The timer records time on the current puzzle and the session. Pre-alignment
+  sets run a 10:00 countdown per puzzle instead. The first *completion* is scored
+  — a replay never changes the rating.
 
 ### Progress model
 
@@ -153,8 +183,9 @@ HTML page at `/analysis` (linked from **Thematic Practice** and **Stats**).
 - Missed (wrong move or hint) or revealed: marked as a mistake (not solved),
   box 1, and due immediately until solved cleanly.
 - Rating: an Elo estimate starting at 1500 (`K = 2` for tagged Part 1 puzzles,
-  `K = 24` for Parts 2–3), updated only on the first ever completion of a puzzle
-  (a clean solve scores 1; a wrong move, hint, or reveal scores 0).
+  `K = 24` for Parts 2–3 and Pre-alignment), updated only on the first ever
+  completion of a puzzle (a clean solve scores 1; a wrong move, hint, or reveal
+  scores 0).
 
 Review modes are available from **Review**:
 
@@ -332,7 +363,7 @@ app/                 FastAPI app, templates, static assets
   deps.py            shared dependencies: admin gate, puzzle_or_404, rule_errors
   templating.py      shared Jinja2 templates & content-hashed asset version
   routes/            HTTP layer, one router per area
-    pages.py           home, Part 1, play, review, stats, analysis, settings
+    pages.py           home, Pre-alignment hub, Part 1, play, review, stats, analysis, settings
     puzzles.py         /api deck, puzzle, attempt, finish, hint, solution, analysis
     learner.py         /api session, export, import, reset
     phase0.py          Thematic Learning hub, lessons, example API
@@ -340,7 +371,7 @@ app/                 FastAPI app, templates, static assets
     admin_phase0.py    Admin Phase 0 theory & diagram review/editor
   services/          application logic shared by routes
     deck.py            deck building, filters, titles
-    views.py           page view-models (home cards, Part 1 overview, review rows)
+    views.py           page view-models (home cards, Pre-alignment hub, Part 1 overview, review rows)
     completion.py      recording solves, skips and reveals
     admin_catalog.py   Admin listing/paging, solution steps, candidate search
     custom_puzzles.py  validation of hand-written FEN puzzles
@@ -377,9 +408,10 @@ tactics/             dataset pipeline & chess helpers
   models.py          puzzle and selection dataclasses
   packs.py           pack JSON/manifest writers
   phase0.py          Phase 0 65/50/100 sampler from candidates.db
+  prealignment.py    Pre-alignment 10×6 rated set sampler
   sampling.py        quota selection with fallbacks
-scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, validate_packs, build_candidates, build_static
-data/packs/          committed puzzle packs (Parts 1–3 + Phase 0) + manifest
+scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, build_prealignment, validate_packs, build_candidates, build_static
+data/packs/          committed puzzle packs (Parts 1–3 + Phase 0 + Pre-alignment) + manifest
 data/phase0/chapters/ per-chapter Phase 0 theory (`lesson.json`), `notes.md`, screenshots
 data/progress.db     created on first run (gitignored)
 data/candidates.db   optional Admin replacement pool (gitignored)

@@ -16,10 +16,11 @@ import pytest
 
 pytestmark = pytest.mark.e2e
 
-DECK_PACKS = ("p1", "p2", "p3", "p0_tagged", "p0_mixed")
+DECK_PACKS = ("p1", "p2", "p3", "pre", "p0_tagged", "p0_mixed")
 PAGES = (
     "/",
     "/part1",
+    "/prealignment",
     "/phase0",
     "/phase0/chapters",
     "/phase0/mate_in_1",
@@ -27,6 +28,7 @@ PAGES = (
     "/play?pack=p1&track=all",
     "/play?pack=p2",
     "/play?pack=p3",
+    "/play?pack=pre&set=1",
     "/play?pack=p0_tagged",
     "/play?pack=p0_mixed",
     "/review",

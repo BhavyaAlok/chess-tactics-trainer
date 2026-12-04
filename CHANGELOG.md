@@ -55,6 +55,27 @@ Notable changes to Chess Tactics Player, newest first.
   progress untouched instead of failing with a server error.
 - `/api/import` no longer runs blocking SQLite work on the event loop.
 
+## 2026-12-04
+
+### Pre-alignment
+
+- Added a third rated entry point, **Pre-alignment**, alongside Thematic Learning
+  and Thematic Practice.
+- New hub at `/prealignment` lists 10 sets of 6 puzzles (`/play?pack=pre&set=N`).
+- Ratings follow a normal distribution over the 800–3000 band (mean 1900,
+  standard deviation 420); actual built ratings span roughly 950–2670 because
+  the candidate pool caps at 2800.
+- Every one of the 13 tracks and all 19 expanded subtags is represented, and the
+  pack is unique by puzzle ID and normalised FEN against every other pack and
+  lesson.
+- Each puzzle has a 10:00 countdown (600 seconds). Expiry reveals the solution,
+  marks the puzzle as missed, and shows Next; each set is up to one hour.
+- Added `python -m scripts.build_prealignment`, which samples
+  `data/candidates.db` and writes `data/packs/prealignment.json` and manifest
+  metadata.
+- Updated the static bundle with the Pre-alignment pack, hub page, home card,
+  and localStorage hydration.
+
 ## 2026-12-02
 
 ### Overview

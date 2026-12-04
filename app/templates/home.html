@@ -2,9 +2,12 @@
 {% block title %}Home{% endblock %}
 {% block content %}
 {% set learn = (cards | selectattr('key', 'equalto', 'p0') | list | first) %}
+{% set pre = (cards | selectattr('key', 'equalto', 'pre') | list | first) %}
 {% set practice = (cards | selectattr('key', 'equalto', 'p1') | list | first) %}
 {% set learn_total = learn.progress.get('total', learn.meta.count) if learn else 0 %}
 {% set learn_solved = learn.progress.get('solved', 0) if learn else 0 %}
+{% set pre_total = pre.progress.get('total', pre.meta.count) if pre else 0 %}
+{% set pre_solved = pre.progress.get('solved', 0) if pre else 0 %}
 {% set practice_total = practice.progress.get('total', pack_totals.p1) if practice else pack_totals.p1 %}
 {% set practice_solved = practice.progress.get('solved', 0) if practice else 0 %}
 
@@ -26,6 +29,21 @@
       <span data-card-pct>{{ ((learn_solved / learn_total * 100) if learn_total else 0) | round(0) | int }}%</span>
     </div>
     <div class="bar"><span data-card-bar style="width: {{ ((learn_solved / learn_total * 100) if learn_total else 0) }}%"></span></div>
+  </a>
+
+  <a class="choice choice-pre" data-home-card="pre" data-total="{{ pre_total }}" href="{{ url('/prealignment') }}">
+    <div class="choice-top">
+      <span class="choice-label">Pre-alignment</span>
+      <span class="choice-arrow">→</span>
+    </div>
+    <div class="choice-title">Find your level</div>
+    <div class="choice-sub">10 timed sets · 6 puzzles each · rated</div>
+    <div class="choice-progress">
+      <span data-card-solved>{{ pre_solved }} solved</span>
+      <span data-card-pct>{{ ((pre_solved / pre_total * 100) if pre_total else 0) | round(0) | int }}%</span>
+    </div>
+    <div class="bar"><span data-card-bar style="width: {{ ((pre_solved / pre_total * 100) if pre_total else 0) }}%"></span></div>
+    <span class="choice-cta" data-card-cta>Open</span>
   </a>
 
   <a class="choice choice-practice" data-home-card="p1" data-total="{{ practice_total }}" href="{{ url('/part1') }}">

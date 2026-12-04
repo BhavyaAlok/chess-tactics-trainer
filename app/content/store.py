@@ -19,6 +19,7 @@ from tactics.config import (
     PHASE0_CHAPTERS_DIR,
     PHASE0_LEARN_FILE,
     PHASE0_PACK_FILES,
+    PREALIGNMENT_PACK_FILE,
 )
 
 from . import admin_state, candidates
@@ -29,6 +30,9 @@ SLOT_FIELDS = (
     "curriculum_index",
     "ladder_index",
     "deck_index",
+    "set_index",
+    "set_position",
+    "pre_index",
     "target_rating",
     "subtheme",
 )
@@ -62,6 +66,8 @@ class PackStore:
         for key, path in PHASE0_PACK_FILES.items():
             if path.exists():
                 self._read_pack(key, path)
+        if PREALIGNMENT_PACK_FILE.exists():
+            self._read_pack(pack_rules.PRE, PREALIGNMENT_PACK_FILE)
         if PHASE0_LEARN_FILE.exists():
             self._read_learn_chapters(
                 json.loads(PHASE0_LEARN_FILE.read_text(encoding="utf-8"))
@@ -180,8 +186,17 @@ class PackStore:
     def meta(self, pack: str) -> dict:
         return self.packs[pack]["meta"]
 
-    def ordered(self, pack: str, track: str | None = None) -> list[dict]:
+    def ordered(
+        self, pack: str, track: str | None = None, set_no: int | None = None
+    ) -> list[dict]:
         entries = self.entries(pack)
+        if pack == pack_rules.PRE:
+            entries = sorted(
+                entries, key=lambda p: (p.get("set_index", 0), p.get("set_position", 0))
+            )
+            if set_no is not None:
+                entries = [p for p in entries if p.get("set_index") == set_no]
+            return entries
         if pack == pack_rules.P1 and track and track != "all":
             entries = [p for p in entries if p.get("track") == track]
             return sorted(entries, key=lambda p: p.get("track_index", 0))
@@ -190,10 +205,26 @@ class PackStore:
             return entries
         return sorted(entries, key=lambda p: p.get(field_name, 0))
 
+    def pre_sets(self) -> list[dict]:
+        """Per-set metadata for the Pre-alignment hub."""
+        entries = self.entries(pack_rules.PRE) if pack_rules.PRE in self.packs else []
+        out: list[dict] = []
+        for set_index in sorted({p.get("set_index", 0) for p in entries}):
+            ratings = [p["rating"] for p in entries if p.get("set_index") == set_index]
+            out.append(
+                {
+                    "set_index": set_index,
+                    "count": len(ratings),
+                    "min_rating": min(ratings),
+                    "max_rating": max(ratings),
+                }
+            )
+        return out
+
     def pack_totals(self) -> dict[str, int]:
         return {
             key: len(self.entries(key))
-            for key in pack_rules.CURRICULUM_PACKS
+            for key in pack_rules.TRAINING_PACKS
             if key in self.packs
         }
 

@@ -1,0 +1,2338 @@
+{
+ "meta": {
+  "schema_version": 1,
+  "pack": "pre",
+  "title": "Pre-alignment",
+  "description": "10 rated, timed sets of 6 puzzles. Difficulty is normally distributed across 800–3000 and every motif + subtag appears.",
+  "count": 60,
+  "sets": 10,
+  "set_size": 6,
+  "rating_lo": 800,
+  "rating_hi": 3000,
+  "actual_lo": 949,
+  "actual_hi": 2671,
+  "seed": 20261204,
+  "distribution": "normal",
+  "normal_mean": 1900,
+  "normal_sd": 420,
+  "time_limit_seconds": 600,
+  "rated": true,
+  "generated_at": "2026-12-04T06:40:39+00:00",
+  "source": "Lichess/chess-puzzles (Hugging Face Parquet mirror)",
+  "source_url": "https://huggingface.co/datasets/Lichess/chess-puzzles",
+  "source_license": "CC0",
+  "track_coverage": {
+   "attacking": 12,
+   "clearance_interference": 6,
+   "defensive": 5,
+   "deflection": 7,
+   "discovered": 6,
+   "fork": 2,
+   "mate_in_1": 2,
+   "mate_in_2": 2,
+   "pin_skewer_xray": 7,
+   "sacrifice": 1,
+   "trapped_piece": 2,
+   "zugzwang_quiet": 6,
+   "zwischenzug": 2
+  },
+  "subtheme_coverage": {
+   "attraction": 1,
+   "clearance": 2,
+   "defensive_move": 2,
+   "deflection": 2,
+   "discovered_attack": 2,
+   "discovered_check": 2,
+   "draw_trick": 1,
+   "exposed_king": 2,
+   "f_sac": 2,
+   "g_h_sac": 2,
+   "interference": 2,
+   "king_cover": 2,
+   "pin": 1,
+   "queenside_attack": 2,
+   "quiet_move": 2,
+   "remove_defender": 2,
+   "skewer": 2,
+   "xray_attack": 2,
+   "zugzwang": 2
+  },
+  "sets_summary": [
+   {
+    "set_index": 1,
+    "count": 6,
+    "min_rating": 949,
+    "max_rating": 2290
+   },
+   {
+    "set_index": 2,
+    "count": 6,
+    "min_rating": 1801,
+    "max_rating": 2475
+   },
+   {
+    "set_index": 3,
+    "count": 6,
+    "min_rating": 1389,
+    "max_rating": 2104
+   },
+   {
+    "set_index": 4,
+    "count": 6,
+    "min_rating": 1349,
+    "max_rating": 2241
+   },
+   {
+    "set_index": 5,
+    "count": 6,
+    "min_rating": 1608,
+    "max_rating": 2671
+   },
+   {
+    "set_index": 6,
+    "count": 6,
+    "min_rating": 1516,
+    "max_rating": 2301
+   },
+   {
+    "set_index": 7,
+    "count": 6,
+    "min_rating": 1706,
+    "max_rating": 2634
+   },
+   {
+    "set_index": 8,
+    "count": 6,
+    "min_rating": 1322,
+    "max_rating": 2251
+   },
+   {
+    "set_index": 9,
+    "count": 6,
+    "min_rating": 1410,
+    "max_rating": 2641
+   },
+   {
+    "set_index": 10,
+    "count": 6,
+    "min_rating": 1698,
+    "max_rating": 2464
+   }
+  ]
+ },
+ "puzzles": [
+  {
+   "id": "lz35z",
+   "fen": "8/5rkp/6p1/8/KPR1pr2/8/5PRP/8 w - - 9 42",
+   "start_fen": "8/5rkp/6p1/1P6/K1R1pr2/8/5PRP/8 b - - 0 42",
+   "moves": [
+    "b4b5",
+    "e4e3",
+    "f2e3",
+    "f4c4"
+   ],
+   "solver_moves": [
+    "e4e3",
+    "f4c4"
+   ],
+   "rating": 1715,
+   "rd": 76,
+   "popularity": 95,
+   "plays": 1517,
+   "themes": [
+    "crushing",
+    "discoveredAttack",
+    "endgame",
+    "master",
+    "masterVsMaster",
+    "rookEndgame",
+    "short"
+   ],
+   "game_url": "https://lichess.org/PH34Tan6#83",
+   "opening_tags": [],
+   "track": "discovered",
+   "subtheme": null,
+   "target_rating": 1714.9,
+   "set_index": 1,
+   "set_position": 1,
+   "pre_index": 0
+  },
+  {
+   "id": "L2DG8",
+   "fen": "6rr/p4p1n/1pQ5/kPpPp3/4N2q/3PP2B/P4P1K/2R2R2 w - - 1 30",
+   "start_fen": "6rr/pQ3p1n/1p6/kPpPp3/4N2q/3PP2B/P4P1K/2R2R2 b - - 2 30",
+   "moves": [
+    "c6b7",
+    "h4h3",
+    "h2h3",
+    "h7f8"
+   ],
+   "solver_moves": [
+    "h4h3",
+    "h7f8"
+   ],
+   "rating": 1739,
+   "rd": 75,
+   "popularity": 96,
+   "plays": 1927,
+   "themes": [
+    "discoveredAttack",
+    "discoveredCheck",
+    "mate",
+    "mateIn2",
+    "middlegame",
+    "sacrifice",
+    "short"
+   ],
+   "game_url": "https://lichess.org/hWvt9CB3#59",
+   "opening_tags": [],
+   "track": "discovered",
+   "subtheme": "discovered_check",
+   "target_rating": 1739.2,
+   "set_index": 1,
+   "set_position": 2,
+   "pre_index": 1
+  },
+  {
+   "id": "F4SRC",
+   "fen": "3r2k1/p4r1p/n2bQ1p1/8/1p4P1/1Pp2P2/Pq2N3/2N1KR1R w - - 1 29",
+   "start_fen": "3r2k1/p4r1R/n2bQ1p1/8/1p4P1/1Pp2P2/Pq2N3/2N1KR2 b - - 0 29",
+   "moves": [
+    "h1h7",
+    "d6g3",
+    "f1f2",
+    "d8d1",
+    "e1d1",
+    "b2d2"
+   ],
+   "solver_moves": [
+    "d6g3",
+    "d8d1",
+    "b2d2"
+   ],
+   "rating": 1997,
+   "rd": 75,
+   "popularity": 96,
+   "plays": 9639,
+   "themes": [
+    "attraction",
+    "clearance",
+    "exposedKing",
+    "long",
+    "mate",
+    "mateIn3",
+    "middlegame",
+    "pin",
+    "sacrifice"
+   ],
+   "game_url": "https://lichess.org/eQS5C1n4#57",
+   "opening_tags": [],
+   "track": "deflection",
+   "subtheme": null,
+   "target_rating": 1997.5,
+   "set_index": 1,
+   "set_position": 3,
+   "pre_index": 2
+  },
+  {
+   "id": "oenO0",
+   "fen": "8/7p/2k1p3/4P2r/4K3/6RP/8/8 w - - 14 52",
+   "start_fen": "8/7p/2k1p3/4P2r/4K3/3R3P/8/8 b - - 15 52",
+   "moves": [
+    "g3d3",
+    "h5h4",
+    "e4e3",
+    "h4h3",
+    "e3d2",
+    "h3d3"
+   ],
+   "solver_moves": [
+    "h5h4",
+    "h4h3",
+    "h3d3"
+   ],
+   "rating": 949,
+   "rd": 78,
+   "popularity": 97,
+   "plays": 761,
+   "themes": [
+    "crushing",
+    "endgame",
+    "interference",
+    "long",
+    "rookEndgame"
+   ],
+   "game_url": "https://lichess.org/3rnOS5az#103",
+   "opening_tags": [],
+   "track": "clearance_interference",
+   "subtheme": null,
+   "target_rating": 949.0,
+   "set_index": 1,
+   "set_position": 4,
+   "pre_index": 3
+  },
+  {
+   "id": "vUIuz",
+   "fen": "3r2k1/p1pq2pp/1p1r1p2/n1p1pP2/P1P1P2P/2PP4/2Q2P2/1R1R1BK1 b - - 4 24",
+   "start_fen": "3r2k1/p1pq2pp/1p1r1p2/2p1pP2/P1n1P2P/2PP4/2Q2P2/1R1R1BK1 w - - 0 25",
+   "moves": [
+    "a5c4",
+    "c2b3",
+    "d7f7",
+    "d3c4"
+   ],
+   "solver_moves": [
+    "c2b3",
+    "d3c4"
+   ],
+   "rating": 1942,
+   "rd": 78,
+   "popularity": 86,
+   "plays": 100,
+   "themes": [
+    "advantage",
+    "intermezzo",
+    "middlegame",
+    "pin",
+    "short"
+   ],
+   "game_url": "https://lichess.org/YLnN4zAQ/black#48",
+   "opening_tags": [],
+   "track": "zwischenzug",
+   "subtheme": null,
+   "target_rating": 1942.0,
+   "set_index": 1,
+   "set_position": 5,
+   "pre_index": 4
+  },
+  {
+   "id": "8zEZ8",
+   "fen": "5rk1/2p3pp/8/2Q3N1/8/4n3/Pq2rPPP/R4RK1 w - - 5 24",
+   "start_fen": "5rk1/2p3pp/8/2Q3N1/8/4n3/Pq2rPPP/RR4K1 b - - 6 24",
+   "moves": [
+    "f1b1",
+    "e2e1",
+    "b1e1",
+    "b2f2",
+    "g1h1",
+    "f2g2"
+   ],
+   "solver_moves": [
+    "e2e1",
+    "b2f2",
+    "f2g2"
+   ],
+   "rating": 2290,
+   "rd": 81,
+   "popularity": 95,
+   "plays": 1585,
+   "themes": [
+    "discoveredAttack",
+    "long",
+    "mate",
+    "mateIn3",
+    "middlegame",
+    "sacrifice"
+   ],
+   "game_url": "https://lichess.org/PoAviLdz#47",
+   "opening_tags": [],
+   "track": "discovered",
+   "subtheme": null,
+   "target_rating": 2290.5,
+   "set_index": 1,
+   "set_position": 6,
+   "pre_index": 5
+  },
+  {
+   "id": "4WbAp",
+   "fen": "r3kn1r/8/p1R2p2/4p1p1/NP2P1n1/5NP1/P2QKPq1/4R3 w kq - 3 28",
+   "start_fen": "r3kn1r/8/p1R2p2/4p1p1/NP2P1n1/5NP1/P2QKPq1/5R2 b kq - 4 28",
+   "moves": [
+    "e1f1",
+    "g4h2",
+    "f3h2",
+    "g2e4",
+    "d2e3",
+    "e4c6"
+   ],
+   "solver_moves": [
+    "g4h2",
+    "g2e4",
+    "e4c6"
+   ],
+   "rating": 2276,
+   "rd": 81,
+   "popularity": 85,
+   "plays": 62,
+   "themes": [
+    "advantage",
+    "fork",
+    "long",
+    "middlegame",
+    "sacrifice",
+    "skewer"
+   ],
+   "game_url": "https://lichess.org/lYFDhjtr#55",
+   "opening_tags": [],
+   "track": "pin_skewer_xray",
+   "subtheme": "skewer",
+   "target_rating": 2275.6,
+   "set_index": 2,
+   "set_position": 1,
+   "pre_index": 6
+  },
+  {
+   "id": "FOty4",
+   "fen": "5k2/1q3pQr/4pP1P/p2p3R/2nP2p1/8/P1P5/4K3 b - - 1 36",
+   "start_fen": "5k2/1q3pr1/4pP1P/p2p3R/2nP2p1/8/P1P5/4K3 w - - 0 37",
+   "moves": [
+    "h7g7",
+    "h6g7",
+    "f8e8",
+    "g7g8q",
+    "e8d7",
+    "g8f7"
+   ],
+   "solver_moves": [
+    "h6g7",
+    "g7g8q",
+    "g8f7"
+   ],
+   "rating": 1889,
+   "rd": 76,
+   "popularity": 97,
+   "plays": 3190,
+   "themes": [
+    "advancedPawn",
+    "crushing",
+    "deflection",
+    "endgame",
+    "interference",
+    "long",
+    "promotion"
+   ],
+   "game_url": "https://lichess.org/UfRZG8VO/black#72",
+   "opening_tags": [],
+   "track": "clearance_interference",
+   "subtheme": "interference",
+   "target_rating": 1889.5,
+   "set_index": 2,
+   "set_position": 2,
+   "pre_index": 7
+  },
+  {
+   "id": "r1ZIS",
+   "fen": "2k1r1q1/pppb3R/5b1B/4N3/P3Q3/2PB4/4KPr1/R7 w - - 1 22",
+   "start_fen": "2k1r1q1/pQpb3R/5b1B/4N3/P7/2PB4/4KPr1/R7 b - - 0 22",
+   "moves": [
+    "e4b7",
+    "c8b7",
+    "a1b1",
+    "b7a8",
+    "d3e4",
+    "c7c6"
+   ],
+   "solver_moves": [
+    "c8b7",
+    "b7a8",
+    "c7c6"
+   ],
+   "rating": 2148,
+   "rd": 76,
+   "popularity": 94,
+   "plays": 2793,
+   "themes": [
+    "crushing",
+    "defensiveMove",
+    "hangingPiece",
+    "long",
+    "middlegame",
+    "pin"
+   ],
+   "game_url": "https://lichess.org/8XzKq6T8#43",
+   "opening_tags": [],
+   "track": "defensive",
+   "subtheme": "defensive_move",
+   "target_rating": 2148.4,
+   "set_index": 2,
+   "set_position": 3,
+   "pre_index": 8
+  },
+  {
+   "id": "KGuWV",
+   "fen": "3r2k1/p1rq1pp1/Bp5p/3p4/1P1Qn1b1/P3PN2/5PPP/2RR2K1 w - - 1 22",
+   "start_fen": "3r2k1/p1rq1pp1/Bp5p/3pN3/1P1Qn1b1/P3P3/5PPP/2RR2K1 b - - 2 22",
+   "moves": [
+    "f3e5",
+    "g4d1",
+    "e5d7",
+    "c7c1"
+   ],
+   "solver_moves": [
+    "g4d1",
+    "c7c1"
+   ],
+   "rating": 2475,
+   "rd": 77,
+   "popularity": 91,
+   "plays": 1323,
+   "themes": [
+    "advantage",
+    "capturingDefender",
+    "middlegame",
+    "short"
+   ],
+   "game_url": "https://lichess.org/PBFTFjxX#43",
+   "opening_tags": [],
+   "track": "deflection",
+   "subtheme": "remove_defender",
+   "target_rating": 2480.8,
+   "set_index": 2,
+   "set_position": 4,
+   "pre_index": 9
+  },
+  {
+   "id": "93fyL",
+   "fen": "R2bb2k/3r4/1q1p4/1ppPp1pp/4PpP1/1Q3P1P/4P1B1/R5K1 w - - 2 37",
+   "start_fen": "R2bb2k/3r4/Rq1p4/1ppPp1pp/4PpP1/1Q3P1P/4P1B1/6K1 b - - 3 37",
+   "moves": [
+    "a1a6",
+    "c5c4",
+    "a6b6",
+    "d8b6",
+    "g1h2",
+    "c4b3"
+   ],
+   "solver_moves": [
+    "c5c4",
+    "d8b6",
+    "c4b3"
+   ],
+   "rating": 1955,
+   "rd": 75,
+   "popularity": 96,
+   "plays": 2837,
+   "themes": [
+    "crushing",
+    "discoveredAttack",
+    "discoveredCheck",
+    "exposedKing",
+    "long",
+    "middlegame",
+    "sacrifice"
+   ],
+   "game_url": "https://lichess.org/EUbXirir#73",
+   "opening_tags": [],
+   "track": "sacrifice",
+   "subtheme": null,
+   "target_rating": 1955.0,
+   "set_index": 2,
+   "set_position": 5,
+   "pre_index": 10
+  },
+  {
+   "id": "4EGCk",
+   "fen": "5r2/r3p1bk/b2pQ1p1/qBpPp2p/Pn2P2P/R1N1B3/1P3PP1/2R3K1 w - - 2 22",
+   "start_fen": "5r2/r3p1bk/b2pQ1p1/qBpPp1Bp/Pn2P2P/R1N5/1P3PP1/2R3K1 b - - 3 22",
+   "moves": [
+    "e3g5",
+    "a6c8",
+    "g5e7",
+    "c8e6"
+   ],
+   "solver_moves": [
+    "a6c8",
+    "c8e6"
+   ],
+   "rating": 1801,
+   "rd": 75,
+   "popularity": 95,
+   "plays": 4641,
+   "themes": [
+    "crushing",
+    "master",
+    "middlegame",
+    "short",
+    "trappedPiece"
+   ],
+   "game_url": "https://lichess.org/WAkuHFpB#43",
+   "opening_tags": [],
+   "track": "trapped_piece",
+   "subtheme": null,
+   "target_rating": 1801.3,
+   "set_index": 2,
+   "set_position": 6,
+   "pre_index": 11
+  },
+  {
+   "id": "JDQzZ",
+   "fen": "5r2/7k/6qp/P2Q3b/4P3/5pbP/1BR3P1/R6K w - - 0 38",
+   "start_fen": "5r2/7k/P5qp/3Q3b/4P3/5pbP/1BR3P1/R6K b - - 0 38",
+   "moves": [
+    "a5a6",
+    "f3g2",
+    "c2g2",
+    "h5f3"
+   ],
+   "solver_moves": [
+    "f3g2",
+    "h5f3"
+   ],
+   "rating": 1567,
+   "rd": 78,
+   "popularity": 95,
+   "plays": 21873,
+   "themes": [
+    "advancedPawn",
+    "advantage",
+    "clearance",
+    "middlegame",
+    "pin",
+    "short"
+   ],
+   "game_url": "https://lichess.org/JgMxfhYh#75",
+   "opening_tags": [],
+   "track": "clearance_interference",
+   "subtheme": "clearance",
+   "target_rating": 1566.7,
+   "set_index": 3,
+   "set_position": 1,
+   "pre_index": 12
+  },
+  {
+   "id": "oY0eL",
+   "fen": "r2q4/pp4pb/3pk2p/3np2P/3b1PP1/1Q1P4/PP6/R1B1K2R b KQ - 0 20",
+   "start_fen": "r7/pp4pb/3pk2p/q2np2P/3b1PP1/1Q1P4/PP6/R1B1K2R w KQ - 1 21",
+   "moves": [
+    "d8a5",
+    "c1d2",
+    "a5b6",
+    "f4f5",
+    "e6d7",
+    "b3d5"
+   ],
+   "solver_moves": [
+    "c1d2",
+    "f4f5",
+    "b3d5"
+   ],
+   "rating": 1685,
+   "rd": 96,
+   "popularity": 100,
+   "plays": 80,
+   "themes": [
+    "defensiveMove",
+    "deflection",
+    "equality",
+    "long",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/rgqFpSxk/black#40",
+   "opening_tags": [],
+   "track": "defensive",
+   "subtheme": "draw_trick",
+   "target_rating": 1685.5,
+   "set_index": 3,
+   "set_position": 2,
+   "pre_index": 13
+  },
+  {
+   "id": "s7a6e",
+   "fen": "1r2rk2/pp1qb3/5p1Q/4p3/3p4/P2P1BP1/1PP2P1P/3R2K1 b - - 2 23",
+   "start_fen": "1r2r3/pp1qbk2/5p1Q/4p3/3p4/P2P1BP1/1PP2P1P/3R2K1 w - - 3 24",
+   "moves": [
+    "f8f7",
+    "f3h5",
+    "f7e6",
+    "h5g4",
+    "e6d6",
+    "g4d7"
+   ],
+   "solver_moves": [
+    "f3h5",
+    "h5g4",
+    "g4d7"
+   ],
+   "rating": 1599,
+   "rd": 75,
+   "popularity": 95,
+   "plays": 1941,
+   "themes": [
+    "advantage",
+    "long",
+    "middlegame",
+    "skewer"
+   ],
+   "game_url": "https://lichess.org/rxG1lof4/black#46",
+   "opening_tags": [],
+   "track": "pin_skewer_xray",
+   "subtheme": null,
+   "target_rating": 1599.4,
+   "set_index": 3,
+   "set_position": 3,
+   "pre_index": 14
+  },
+  {
+   "id": "alddJ",
+   "fen": "2rr1bk1/p6p/2p3p1/2P5/2PB1RP1/K6P/P4P2/4R3 w - - 2 36",
+   "start_fen": "2rr1bk1/p6p/2p3p1/2P3P1/2PB1R2/K6P/P4P2/4R3 b - - 0 36",
+   "moves": [
+    "g4g5",
+    "d8d4",
+    "f4d4",
+    "f8c5",
+    "a3a4",
+    "c5d4"
+   ],
+   "solver_moves": [
+    "d8d4",
+    "f8c5",
+    "c5d4"
+   ],
+   "rating": 1389,
+   "rd": 75,
+   "popularity": 100,
+   "plays": 1310,
+   "themes": [
+    "advantage",
+    "attraction",
+    "capturingDefender",
+    "endgame",
+    "exposedKing",
+    "fork",
+    "long"
+   ],
+   "game_url": "https://lichess.org/08qwU68H#71",
+   "opening_tags": [],
+   "track": "deflection",
+   "subtheme": "attraction",
+   "target_rating": 1388.6,
+   "set_index": 3,
+   "set_position": 4,
+   "pre_index": 15
+  },
+  {
+   "id": "n632X",
+   "fen": "1b4rk/4R1p1/r1b2B1p/7N/4p1R1/4P2P/5PP1/6K1 b - - 0 34",
+   "start_fen": "1b4rk/4R3/r1b2p1p/7N/4p1R1/4P2P/5PP1/6K1 w - - 0 35",
+   "moves": [
+    "g7f6",
+    "e7h7",
+    "h8h7",
+    "h5f6",
+    "h7h8",
+    "g4g8"
+   ],
+   "solver_moves": [
+    "e7h7",
+    "h5f6",
+    "g4g8"
+   ],
+   "rating": 2104,
+   "rd": 81,
+   "popularity": 95,
+   "plays": 12761,
+   "themes": [
+    "arabianMate",
+    "attraction",
+    "exposedKing",
+    "fork",
+    "long",
+    "mate",
+    "mateIn3",
+    "middlegame",
+    "sacrifice"
+   ],
+   "game_url": "https://lichess.org/vKal1OUB/black#68",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": null,
+   "target_rating": 2104.3,
+   "set_index": 3,
+   "set_position": 5,
+   "pre_index": 16
+  },
+  {
+   "id": "6ICsY",
+   "fen": "2k3nr/ppp2ppp/5r2/2bPq3/6B1/2N5/PPP3PP/R1Q2R1K b - - 0 15",
+   "start_fen": "1k4nr/ppp2ppp/5r2/2bPq3/6B1/2N5/PPP3PP/R1Q2R1K w - - 1 16",
+   "moves": [
+    "c8b8",
+    "f1e1",
+    "f6f1",
+    "e1f1",
+    "c5d6",
+    "g2g3"
+   ],
+   "solver_moves": [
+    "f1e1",
+    "e1f1",
+    "g2g3"
+   ],
+   "rating": 1799,
+   "rd": 75,
+   "popularity": 95,
+   "plays": 7098,
+   "themes": [
+    "crushing",
+    "defensiveMove",
+    "long",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/cgl0AExi/black#30",
+   "opening_tags": [
+    "Kings_Gambit_Accepted",
+    "Kings_Gambit_Accepted_Modern_Defense"
+   ],
+   "track": "defensive",
+   "subtheme": null,
+   "target_rating": 1799.4,
+   "set_index": 3,
+   "set_position": 6,
+   "pre_index": 17
+  },
+  {
+   "id": "DVbVf",
+   "fen": "2rr2k1/1Bq1npp1/pp2p2p/8/2P3n1/PPN3b1/2Q1NPPP/3R1RK1 w - - 0 21",
+   "start_fen": "2Br2k1/2q1npp1/pp2p2p/8/2P3n1/PPN3b1/2Q1NPPP/3R1RK1 b - - 0 21",
+   "moves": [
+    "b7c8",
+    "g3f2",
+    "f1f2",
+    "c7h2",
+    "g1f1",
+    "g4e3"
+   ],
+   "solver_moves": [
+    "g3f2",
+    "c7h2",
+    "g4e3"
+   ],
+   "rating": 2241,
+   "rd": 74,
+   "popularity": 93,
+   "plays": 7269,
+   "themes": [
+    "crushing",
+    "discoveredAttack",
+    "kingsideAttack",
+    "long",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/5YeBM0a5#41",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": "f_sac",
+   "target_rating": 2241.7,
+   "set_index": 4,
+   "set_position": 1,
+   "pre_index": 18
+  },
+  {
+   "id": "3t2Bq",
+   "fen": "1k1r4/pp2p3/1qp2n1b/3p1B2/3P2n1/2N5/PPP3Q1/1K1R2B1 b - - 4 22",
+   "start_fen": "1k1r4/pp2p3/1qp2n1b/3p1B2/3P4/2N1n3/PPP3Q1/1K1R2B1 w - - 5 23",
+   "moves": [
+    "g4e3",
+    "g1e3",
+    "h6e3",
+    "g2g3",
+    "b6c7",
+    "g3e3"
+   ],
+   "solver_moves": [
+    "g1e3",
+    "g2g3",
+    "g3e3"
+   ],
+   "rating": 2017,
+   "rd": 75,
+   "popularity": 95,
+   "plays": 9504,
+   "themes": [
+    "crushing",
+    "fork",
+    "long",
+    "master",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/rDwFjsht/black#44",
+   "opening_tags": [],
+   "track": "fork",
+   "subtheme": null,
+   "target_rating": 2016.8,
+   "set_index": 4,
+   "set_position": 2,
+   "pre_index": 19
+  },
+  {
+   "id": "rQgel",
+   "fen": "8/7p/4p1p1/3p1pP1/k2P1P2/2KP3P/8/8 w - - 0 53",
+   "start_fen": "8/7p/4p1p1/3p1pP1/k2P1P1P/2KP4/8/8 b - - 0 53",
+   "moves": [
+    "h3h4",
+    "a4a3",
+    "c3c2",
+    "a3a2"
+   ],
+   "solver_moves": [
+    "a4a3",
+    "a3a2"
+   ],
+   "rating": 1856,
+   "rd": 79,
+   "popularity": 92,
+   "plays": 4674,
+   "themes": [
+    "crushing",
+    "defensiveMove",
+    "endgame",
+    "pawnEndgame",
+    "short",
+    "zugzwang"
+   ],
+   "game_url": "https://lichess.org/d17nJKJP#105",
+   "opening_tags": [],
+   "track": "zugzwang_quiet",
+   "subtheme": "zugzwang",
+   "target_rating": 1855.7,
+   "set_index": 4,
+   "set_position": 3,
+   "pre_index": 20
+  },
+  {
+   "id": "DZtzG",
+   "fen": "8/1p6/p1k5/P3p1p1/4Pp1p/2K2P1P/1P4P1/8 b - - 2 44",
+   "start_fen": "8/1p6/p7/P1k1p1p1/4Pp1p/2K2P1P/1P4P1/8 w - - 3 45",
+   "moves": [
+    "c6c5",
+    "b2b4",
+    "c5b5",
+    "c3b3"
+   ],
+   "solver_moves": [
+    "b2b4",
+    "c3b3"
+   ],
+   "rating": 1349,
+   "rd": 74,
+   "popularity": 100,
+   "plays": 1025,
+   "themes": [
+    "crushing",
+    "defensiveMove",
+    "endgame",
+    "master",
+    "masterVsMaster",
+    "pawnEndgame",
+    "short",
+    "zugzwang"
+   ],
+   "game_url": "https://lichess.org/xRAzfq86/black#88",
+   "opening_tags": [],
+   "track": "defensive",
+   "subtheme": "defensive_move",
+   "target_rating": 1349.1,
+   "set_index": 4,
+   "set_position": 4,
+   "pre_index": 21
+  },
+  {
+   "id": "RNSe3",
+   "fen": "bn2k2r/p1p2pp1/4p3/8/2qP4/P4Pp1/P2Q2P1/R1B2RK1 w k - 0 19",
+   "start_fen": "bn2k2r/p1p2pp1/4p3/8/1QqP4/P4Pp1/P5P1/R1B2RK1 b k - 1 19",
+   "moves": [
+    "d2b4",
+    "h8h1",
+    "g1h1",
+    "c4f1"
+   ],
+   "solver_moves": [
+    "h8h1",
+    "c4f1"
+   ],
+   "rating": 1431,
+   "rd": 75,
+   "popularity": 96,
+   "plays": 30125,
+   "themes": [
+    "attraction",
+    "deflection",
+    "kingsideAttack",
+    "mate",
+    "mateIn2",
+    "middlegame",
+    "short"
+   ],
+   "game_url": "https://lichess.org/uzg0yvsE#37",
+   "opening_tags": [
+    "French_Defense",
+    "French_Defense_Schlechter_Variation"
+   ],
+   "track": "deflection",
+   "subtheme": "deflection",
+   "target_rating": 1431.4,
+   "set_index": 4,
+   "set_position": 5,
+   "pre_index": 22
+  },
+  {
+   "id": "F13Pu",
+   "fen": "1r3rk1/p3q1b1/8/P1pp1b1p/4Npp1/3P4/1PQB1P1N/1R3R1K w - - 0 24",
+   "start_fen": "1r3rk1/p3q1b1/8/P1Qp1b1p/4Npp1/3P4/1P1B1P1N/1R3R1K b - - 0 24",
+   "moves": [
+    "c2c5",
+    "f5e4",
+    "d3e4",
+    "e7c5"
+   ],
+   "solver_moves": [
+    "f5e4",
+    "e7c5"
+   ],
+   "rating": 1721,
+   "rd": 76,
+   "popularity": 95,
+   "plays": 4967,
+   "themes": [
+    "crushing",
+    "intermezzo",
+    "master",
+    "middlegame",
+    "short"
+   ],
+   "game_url": "https://lichess.org/fQUEpouA#47",
+   "opening_tags": [],
+   "track": "zwischenzug",
+   "subtheme": null,
+   "target_rating": 1721.4,
+   "set_index": 4,
+   "set_position": 6,
+   "pre_index": 23
+  },
+  {
+   "id": "vxpJL",
+   "fen": "8/4Rp2/5kp1/4p3/p4pP1/K1P5/P7/8 w - - 2 43",
+   "start_fen": "4R3/5p2/5kp1/4p3/p4pP1/K1P5/P7/8 b - - 3 43",
+   "moves": [
+    "e7e8",
+    "f4f3",
+    "g4g5",
+    "f6g7",
+    "e8e5",
+    "f3f2"
+   ],
+   "solver_moves": [
+    "f4f3",
+    "f6g7",
+    "f3f2"
+   ],
+   "rating": 2671,
+   "rd": 81,
+   "popularity": 100,
+   "plays": 197,
+   "themes": [
+    "advancedPawn",
+    "advantage",
+    "defensiveMove",
+    "endgame",
+    "long",
+    "rookEndgame"
+   ],
+   "game_url": "https://lichess.org/WIa2Qp3v#85",
+   "opening_tags": [],
+   "track": "defensive",
+   "subtheme": null,
+   "target_rating": 2671.1,
+   "set_index": 5,
+   "set_position": 1,
+   "pre_index": 24
+  },
+  {
+   "id": "7gzBc",
+   "fen": "8/6k1/6p1/6P1/8/5K2/8/8 b - - 0 50",
+   "start_fen": "6k1/8/6p1/6P1/8/5K2/8/8 w - - 1 51",
+   "moves": [
+    "g7g8",
+    "f3e4",
+    "g8f8",
+    "e4d5",
+    "f8e7",
+    "d5e5"
+   ],
+   "solver_moves": [
+    "f3e4",
+    "e4d5",
+    "d5e5"
+   ],
+   "rating": 2017,
+   "rd": 78,
+   "popularity": 90,
+   "plays": 2715,
+   "themes": [
+    "crushing",
+    "defensiveMove",
+    "endgame",
+    "long",
+    "pawnEndgame",
+    "zugzwang"
+   ],
+   "game_url": "https://lichess.org/dZf6XB93/black#100",
+   "opening_tags": [],
+   "track": "zugzwang_quiet",
+   "subtheme": "zugzwang",
+   "target_rating": 2017.0,
+   "set_index": 5,
+   "set_position": 2,
+   "pre_index": 25
+  },
+  {
+   "id": "RDFo5",
+   "fen": "8/8/4b3/kprp1p2/1R2p1p1/PK2P1P1/2P2P2/5B2 w - - 4 43",
+   "start_fen": "8/8/4b3/kprp1p2/1R2p1p1/PKP1P1P1/5P2/5B2 b - - 0 43",
+   "moves": [
+    "c2c3",
+    "d5d4",
+    "b3b2",
+    "d4d3"
+   ],
+   "solver_moves": [
+    "d5d4",
+    "d4d3"
+   ],
+   "rating": 2231,
+   "rd": 76,
+   "popularity": 96,
+   "plays": 1363,
+   "themes": [
+    "advantage",
+    "discoveredAttack",
+    "discoveredCheck",
+    "endgame",
+    "short"
+   ],
+   "game_url": "https://lichess.org/VV8fNmKK#85",
+   "opening_tags": [],
+   "track": "discovered",
+   "subtheme": "discovered_check",
+   "target_rating": 2231.1,
+   "set_index": 5,
+   "set_position": 3,
+   "pre_index": 26
+  },
+  {
+   "id": "Fu0jn",
+   "fen": "2r2rk1/p4pp1/2N4p/8/1PRP1n2/b7/P4PPP/4R1K1 b - - 0 26",
+   "start_fen": "2r1r1k1/p4pp1/2N4p/8/1PRP1n2/b7/P4PPP/4R1K1 w - - 1 27",
+   "moves": [
+    "f8e8",
+    "c6e7",
+    "g8f8",
+    "c4c8",
+    "e8c8",
+    "e7c8"
+   ],
+   "solver_moves": [
+    "c6e7",
+    "c4c8",
+    "e7c8"
+   ],
+   "rating": 1621,
+   "rd": 75,
+   "popularity": 96,
+   "plays": 15057,
+   "themes": [
+    "crushing",
+    "discoveredAttack",
+    "fork",
+    "long",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/PE1FsFnV/black#52",
+   "opening_tags": [],
+   "track": "discovered",
+   "subtheme": "discovered_attack",
+   "target_rating": 1621.1,
+   "set_index": 5,
+   "set_position": 4,
+   "pre_index": 27
+  },
+  {
+   "id": "30JTb",
+   "fen": "r1r3k1/5pb1/1p2p1qp/1N1p2p1/5P2/P3Q3/1P4PP/2R2RK1 b - - 0 21",
+   "start_fen": "r5k1/5pb1/1p2p1qp/1N1p2p1/5P2/P3Q3/1Pr3PP/2R2RK1 w - - 1 22",
+   "moves": [
+    "c8c2",
+    "f4f5",
+    "e6f5",
+    "c1c2"
+   ],
+   "solver_moves": [
+    "f4f5",
+    "c1c2"
+   ],
+   "rating": 1608,
+   "rd": 75,
+   "popularity": 96,
+   "plays": 3351,
+   "themes": [
+    "advantage",
+    "interference",
+    "middlegame",
+    "short"
+   ],
+   "game_url": "https://lichess.org/Vy7Q4Qes/black#42",
+   "opening_tags": [],
+   "track": "clearance_interference",
+   "subtheme": "interference",
+   "target_rating": 1607.8,
+   "set_index": 5,
+   "set_position": 5,
+   "pre_index": 28
+  },
+  {
+   "id": "jeSHE",
+   "fen": "1rq2rk1/2p2p1p/p1p2np1/2b1pNQ1/2b1P3/P1P4P/1P3PP1/RNBR2K1 b - - 1 19",
+   "start_fen": "1rq2rk1/2p2p1p/p1p3p1/2b1pNQ1/2b1n3/P1P4P/1P3PP1/RNBR2K1 w - - 0 20",
+   "moves": [
+    "f6e4",
+    "f5h6",
+    "g8g7",
+    "g5e5",
+    "f7f6",
+    "e5e4"
+   ],
+   "solver_moves": [
+    "f5h6",
+    "g5e5",
+    "e5e4"
+   ],
+   "rating": 1787,
+   "rd": 76,
+   "popularity": 98,
+   "plays": 4757,
+   "themes": [
+    "advantage",
+    "discoveredAttack",
+    "fork",
+    "long",
+    "opening"
+   ],
+   "game_url": "https://lichess.org/T5gbDQM6/black#38",
+   "opening_tags": [],
+   "track": "fork",
+   "subtheme": null,
+   "target_rating": 1787.4,
+   "set_index": 5,
+   "set_position": 6,
+   "pre_index": 29
+  },
+  {
+   "id": "BokRI",
+   "fen": "7r/1bpr1kp1/2q2pN1/ppb1BP2/6Q1/P2P3P/1PP3P1/R4R1K w - - 1 26",
+   "start_fen": "7r/1bpr1kp1/2q2pN1/ppb2P2/6Q1/P1BP3P/1PP3P1/R4R1K b - - 2 26",
+   "moves": [
+    "e5c3",
+    "c6g2",
+    "g4g2",
+    "h8h3"
+   ],
+   "solver_moves": [
+    "c6g2",
+    "h8h3"
+   ],
+   "rating": 1853,
+   "rd": 79,
+   "popularity": 88,
+   "plays": 419,
+   "themes": [
+    "kingsideAttack",
+    "mate",
+    "mateIn2",
+    "middlegame",
+    "pillsburysMate",
+    "pin",
+    "sacrifice",
+    "short"
+   ],
+   "game_url": "https://lichess.org/f6dirkit#51",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": "g_h_sac",
+   "target_rating": 1853.3,
+   "set_index": 6,
+   "set_position": 1,
+   "pre_index": 30
+  },
+  {
+   "id": "cWdFk",
+   "fen": "2r1nrk1/p1q5/1p4p1/3Pp1Qp/2P1P1p1/6Kb/P3B3/B1R1R3 b - - 1 27",
+   "start_fen": "2r2rk1/p1q5/1p1n2p1/3Pp1Qp/2P1P1p1/6Kb/P3B3/B1R1R3 w - - 2 28",
+   "moves": [
+    "e8d6",
+    "g5g6",
+    "c7g7",
+    "g6g7",
+    "g8g7",
+    "a1e5"
+   ],
+   "solver_moves": [
+    "g5g6",
+    "g6g7",
+    "a1e5"
+   ],
+   "rating": 2150,
+   "rd": 85,
+   "popularity": 82,
+   "plays": 64,
+   "themes": [
+    "advantage",
+    "attraction",
+    "exposedKing",
+    "kingsideAttack",
+    "long",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/2pZltdNp/black#54",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": "exposed_king",
+   "target_rating": 2149.9,
+   "set_index": 6,
+   "set_position": 2,
+   "pre_index": 31
+  },
+  {
+   "id": "qq1if",
+   "fen": "r3rk2/2p1p1b1/p2q2p1/2p3B1/3Pb1P1/1Q6/PP2K3/5RNR b - - 1 21",
+   "start_fen": "r3rk2/2p1p3/p2q1bp1/2p3B1/3Pb1P1/1Q6/PP2K3/5RNR w - - 2 22",
+   "moves": [
+    "g7f6",
+    "g5h6"
+   ],
+   "solver_moves": [
+    "g5h6"
+   ],
+   "rating": 2077,
+   "rd": 88,
+   "popularity": 87,
+   "plays": 2597,
+   "themes": [
+    "mate",
+    "mateIn1",
+    "middlegame",
+    "oneMove",
+    "pin"
+   ],
+   "game_url": "https://lichess.org/KKuawl4u/black#42",
+   "opening_tags": [],
+   "track": "mate_in_1",
+   "subtheme": null,
+   "target_rating": 2071.2,
+   "set_index": 6,
+   "set_position": 3,
+   "pre_index": 32
+  },
+  {
+   "id": "lVBdy",
+   "fen": "8/8/1p6/p2k1p1p/5Pp1/1P1K2P1/1P3P2/8 w - - 0 40",
+   "start_fen": "8/8/1p6/p2k1p1p/1P3Pp1/3K2P1/1P3P2/8 b - - 0 40",
+   "moves": [
+    "b3b4",
+    "a5a4",
+    "b4b5",
+    "d5c5"
+   ],
+   "solver_moves": [
+    "a5a4",
+    "d5c5"
+   ],
+   "rating": 2301,
+   "rd": 80,
+   "popularity": 92,
+   "plays": 5683,
+   "themes": [
+    "crushing",
+    "endgame",
+    "master",
+    "pawnEndgame",
+    "quietMove",
+    "short"
+   ],
+   "game_url": "https://lichess.org/fBm86kVO#79",
+   "opening_tags": [],
+   "track": "zugzwang_quiet",
+   "subtheme": null,
+   "target_rating": 2301.1,
+   "set_index": 6,
+   "set_position": 4,
+   "pre_index": 33
+  },
+  {
+   "id": "Jaku4",
+   "fen": "8/RP4p1/5p2/8/P6p/6kP/1r6/4K3 b - - 0 47",
+   "start_fen": "8/RP4p1/5p2/8/P6p/7k/1r6/4K3 w - - 0 48",
+   "moves": [
+    "g3h3",
+    "a4a5",
+    "h3g2",
+    "a5a6"
+   ],
+   "solver_moves": [
+    "a4a5",
+    "a5a6"
+   ],
+   "rating": 1516,
+   "rd": 77,
+   "popularity": 100,
+   "plays": 2319,
+   "themes": [
+    "crushing",
+    "endgame",
+    "quietMove",
+    "rookEndgame",
+    "short"
+   ],
+   "game_url": "https://lichess.org/ZTk5uoZZ/black#94",
+   "opening_tags": [],
+   "track": "zugzwang_quiet",
+   "subtheme": null,
+   "target_rating": 1516.4,
+   "set_index": 6,
+   "set_position": 5,
+   "pre_index": 34
+  },
+  {
+   "id": "K1Bfn",
+   "fen": "1k1r1b1r/ppp2ppp/4qn2/4N3/Q2P4/2P4P/PP3PP1/4RRK1 b - - 4 16",
+   "start_fen": "1k2rb1r/ppp2ppp/4qn2/4N3/Q2P4/2P4P/PP3PP1/4RRK1 w - - 5 17",
+   "moves": [
+    "d8e8",
+    "e5d7",
+    "f6d7",
+    "e1e6",
+    "e8e6",
+    "a4d7"
+   ],
+   "solver_moves": [
+    "e5d7",
+    "e1e6",
+    "a4d7"
+   ],
+   "rating": 1873,
+   "rd": 77,
+   "popularity": 96,
+   "plays": 2117,
+   "themes": [
+    "advantage",
+    "capturingDefender",
+    "discoveredAttack",
+    "long",
+    "middlegame",
+    "queensideAttack"
+   ],
+   "game_url": "https://lichess.org/1jpD3gHN/black#32",
+   "opening_tags": [
+    "Scandinavian_Defense",
+    "Scandinavian_Defense_Mieses-Kotroc_Variation"
+   ],
+   "track": "attacking",
+   "subtheme": "queenside_attack",
+   "target_rating": 1873.3,
+   "set_index": 6,
+   "set_position": 6,
+   "pre_index": 35
+  },
+  {
+   "id": "OJJ6p",
+   "fen": "8/6p1/7p/5P2/3PK1k1/8/8/8 b - - 0 40",
+   "start_fen": "8/6p1/7p/5Pk1/3PK3/8/8/8 w - - 1 41",
+   "moves": [
+    "g4g5",
+    "e4e5",
+    "g5g4",
+    "d4d5",
+    "h6h5",
+    "d5d6"
+   ],
+   "solver_moves": [
+    "e4e5",
+    "d4d5",
+    "d5d6"
+   ],
+   "rating": 1721,
+   "rd": 76,
+   "popularity": 98,
+   "plays": 2196,
+   "themes": [
+    "crushing",
+    "endgame",
+    "long",
+    "pawnEndgame",
+    "quietMove"
+   ],
+   "game_url": "https://lichess.org/zHCPWXqp/black#80",
+   "opening_tags": [],
+   "track": "zugzwang_quiet",
+   "subtheme": "quiet_move",
+   "target_rating": 1721.1,
+   "set_index": 7,
+   "set_position": 1,
+   "pre_index": 36
+  },
+  {
+   "id": "bheM0",
+   "fen": "Q4rk1/6pp/1p2p3/p5q1/3P3n/P3P3/1P3PPP/3N1RK1 w - - 1 24",
+   "start_fen": "5rk1/6pp/1p2p3/p5q1/3PQ2n/P3P3/1P3PPP/3N1RK1 b - - 2 24",
+   "moves": [
+    "a8e4",
+    "h4f3",
+    "g1h1",
+    "g5b5",
+    "f1g1",
+    "f3g1"
+   ],
+   "solver_moves": [
+    "h4f3",
+    "g5b5",
+    "f3g1"
+   ],
+   "rating": 2634,
+   "rd": 92,
+   "popularity": 86,
+   "plays": 72,
+   "themes": [
+    "advantage",
+    "endgame",
+    "long",
+    "pin",
+    "trappedPiece"
+   ],
+   "game_url": "https://lichess.org/ZCmPezbM#47",
+   "opening_tags": [],
+   "track": "trapped_piece",
+   "subtheme": null,
+   "target_rating": 2635.8,
+   "set_index": 7,
+   "set_position": 2,
+   "pre_index": 37
+  },
+  {
+   "id": "10gow",
+   "fen": "1r2r2k/p1p3pp/2B1b3/8/Q7/2P2PP1/PP4qP/2KR3R w - - 3 22",
+   "start_fen": "1r2r2k/p1p3pp/2B1b3/8/8/Q1P2PP1/PP4qP/2KR3R b - - 4 22",
+   "moves": [
+    "a4a3",
+    "e6f5",
+    "c6e4",
+    "e8e4",
+    "f3e4",
+    "g2e4"
+   ],
+   "solver_moves": [
+    "e6f5",
+    "e8e4",
+    "g2e4"
+   ],
+   "rating": 2626,
+   "rd": 93,
+   "popularity": 79,
+   "plays": 256,
+   "themes": [
+    "advantage",
+    "long",
+    "middlegame",
+    "quietMove",
+    "xRayAttack"
+   ],
+   "game_url": "https://lichess.org/9dcjCPu4#43",
+   "opening_tags": [],
+   "track": "pin_skewer_xray",
+   "subtheme": "xray_attack",
+   "target_rating": 2583.9,
+   "set_index": 7,
+   "set_position": 3,
+   "pre_index": 38
+  },
+  {
+   "id": "Ym7xF",
+   "fen": "r2r2k1/pp2pp1p/6pQ/4Pb2/1q1p4/1P3PN1/P1PR1P1P/6RK b - - 3 22",
+   "start_fen": "r2r2k1/pp3p1p/4p1pQ/4Pb2/1q1p4/1P3PN1/P1PR1P1P/6RK w - - 0 23",
+   "moves": [
+    "e7e6",
+    "g3h5",
+    "b4f8",
+    "h5f6",
+    "g8h8",
+    "h6h7"
+   ],
+   "solver_moves": [
+    "g3h5",
+    "h5f6",
+    "h6h7"
+   ],
+   "rating": 1741,
+   "rd": 73,
+   "popularity": 97,
+   "plays": 15335,
+   "themes": [
+    "kingsideAttack",
+    "long",
+    "mate",
+    "mateIn3",
+    "middlegame",
+    "pin",
+    "quietMove"
+   ],
+   "game_url": "https://lichess.org/6HVCuQws/black#44",
+   "opening_tags": [],
+   "track": "pin_skewer_xray",
+   "subtheme": "pin",
+   "target_rating": 1741.1,
+   "set_index": 7,
+   "set_position": 4,
+   "pre_index": 39
+  },
+  {
+   "id": "uuwpL",
+   "fen": "2kr4/1pp1qp2/p2p1n2/2bP2pr/P2P2np/1B6/1PPBN1PP/R3QR1K w - - 1 21",
+   "start_fen": "2kr4/1pp1qp2/p2p1n2/2PP2pr/P5np/1B6/1PPBN1PP/R3QR1K b - - 0 21",
+   "moves": [
+    "d4c5",
+    "h4h3",
+    "e2g3",
+    "h3g2",
+    "h1g2",
+    "h5h2"
+   ],
+   "solver_moves": [
+    "h4h3",
+    "h3g2",
+    "h5h2"
+   ],
+   "rating": 2452,
+   "rd": 81,
+   "popularity": 91,
+   "plays": 159,
+   "themes": [
+    "advancedPawn",
+    "advantage",
+    "attraction",
+    "discoveredAttack",
+    "kingsideAttack",
+    "long",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/GQ98KgOM#41",
+   "opening_tags": [],
+   "track": "discovered",
+   "subtheme": "discovered_attack",
+   "target_rating": 2452.7,
+   "set_index": 7,
+   "set_position": 5,
+   "pre_index": 40
+  },
+  {
+   "id": "77pwW",
+   "fen": "rn1qkb1r/4p2p/pp2Qnp1/8/P1B5/8/1PPP1PPP/R1B1K2R b KQkq - 0 13",
+   "start_fen": "rn2kb1r/4p2p/pp1qQnp1/8/P1B5/8/1PPP1PPP/R1B1K2R w KQkq - 1 14",
+   "moves": [
+    "d8d6",
+    "e6c8",
+    "d6d8",
+    "c4f7",
+    "e8f7",
+    "c8d8"
+   ],
+   "solver_moves": [
+    "e6c8",
+    "c4f7",
+    "c8d8"
+   ],
+   "rating": 1706,
+   "rd": 74,
+   "popularity": 100,
+   "plays": 1152,
+   "themes": [
+    "advantage",
+    "clearance",
+    "deflection",
+    "long",
+    "opening"
+   ],
+   "game_url": "https://lichess.org/Ht7u9O5x/black#26",
+   "opening_tags": [
+    "Caro-Kann_Defense",
+    "Caro-Kann_Defense_Other_variations"
+   ],
+   "track": "clearance_interference",
+   "subtheme": "clearance",
+   "target_rating": 1706.0,
+   "set_index": 7,
+   "set_position": 6,
+   "pre_index": 41
+  },
+  {
+   "id": "AR3Ej",
+   "fen": "r1b1q1k1/1p4p1/p3p3/3n2N1/3P4/4P2Q/PP4PP/5RK1 b - - 0 21",
+   "start_fen": "r1b3k1/1p4p1/p3p1q1/3n2N1/3P4/4P2Q/PP4PP/5RK1 w - - 1 22",
+   "moves": [
+    "e8g6",
+    "h3h8",
+    "g8h8",
+    "f1f8"
+   ],
+   "solver_moves": [
+    "h3h8",
+    "f1f8"
+   ],
+   "rating": 1822,
+   "rd": 75,
+   "popularity": 96,
+   "plays": 2673,
+   "themes": [
+    "attraction",
+    "mate",
+    "mateIn2",
+    "middlegame",
+    "sacrifice",
+    "short"
+   ],
+   "game_url": "https://lichess.org/EdckxQRs/black#42",
+   "opening_tags": [],
+   "track": "mate_in_2",
+   "subtheme": null,
+   "target_rating": 1822.0,
+   "set_index": 8,
+   "set_position": 1,
+   "pre_index": 42
+  },
+  {
+   "id": "FS6uL",
+   "fen": "3rr3/1Q3p1k/p5b1/1p3Bpp/3qp3/P5BP/1P3PP1/4R1K1 b - - 1 32",
+   "start_fen": "3rr3/1Q3p1k/p5b1/1p3Bp1/3qp2p/P5BP/1P3PP1/4R1K1 w - - 0 33",
+   "moves": [
+    "h5h4",
+    "b7f7",
+    "d4g7",
+    "f5g6",
+    "h7h6",
+    "f7g7"
+   ],
+   "solver_moves": [
+    "b7f7",
+    "f5g6",
+    "f7g7"
+   ],
+   "rating": 1723,
+   "rd": 74,
+   "popularity": 96,
+   "plays": 3615,
+   "themes": [
+    "advantage",
+    "exposedKing",
+    "long",
+    "middlegame",
+    "pin"
+   ],
+   "game_url": "https://lichess.org/8JYdmwaZ/black#64",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": "f_sac",
+   "target_rating": 1722.8,
+   "set_index": 8,
+   "set_position": 2,
+   "pre_index": 43
+  },
+  {
+   "id": "U7zY0",
+   "fen": "5rk1/ppQ2p1p/5Rb1/8/3p2q1/P2P4/1PPBr1PP/5RK1 w - - 5 28",
+   "start_fen": "5rk1/ppQ2p1p/5Rb1/8/3p2q1/P2P4/1PPBrRPP/6K1 b - - 6 28",
+   "moves": [
+    "f1f2",
+    "e2f2",
+    "f6f2",
+    "g4d1",
+    "f2f1",
+    "d1d2"
+   ],
+   "solver_moves": [
+    "e2f2",
+    "g4d1",
+    "d1d2"
+   ],
+   "rating": 1322,
+   "rd": 76,
+   "popularity": 100,
+   "plays": 1643,
+   "themes": [
+    "advantage",
+    "clearance",
+    "deflection",
+    "kingsideAttack",
+    "long",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/WRCYYH60#55",
+   "opening_tags": [],
+   "track": "deflection",
+   "subtheme": null,
+   "target_rating": 1322.1,
+   "set_index": 8,
+   "set_position": 3,
+   "pre_index": 44
+  },
+  {
+   "id": "vAUXn",
+   "fen": "6k1/1pq3b1/3p1pQ1/1r6/p2pP2R/r2P4/1P1RNP2/1K6 w - - 0 27",
+   "start_fen": "6k1/1pq3b1/3p1pQ1/1r6/p2NP2R/r2P4/1P1R1P2/1K6 b - - 0 27",
+   "moves": [
+    "e2d4",
+    "c7c1",
+    "b1c1",
+    "a3a1",
+    "c1c2",
+    "b5c5"
+   ],
+   "solver_moves": [
+    "c7c1",
+    "a3a1",
+    "b5c5"
+   ],
+   "rating": 2251,
+   "rd": 92,
+   "popularity": 82,
+   "plays": 124,
+   "themes": [
+    "attraction",
+    "epauletteMate",
+    "long",
+    "mate",
+    "mateIn3",
+    "middlegame",
+    "pin",
+    "queensideAttack",
+    "sacrifice"
+   ],
+   "game_url": "https://lichess.org/Ybf03aDM#53",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": "queenside_attack",
+   "target_rating": 2250.7,
+   "set_index": 8,
+   "set_position": 4,
+   "pre_index": 45
+  },
+  {
+   "id": "LByaq",
+   "fen": "1k5r/1bp1q3/pp2N3/5P2/1pP3n1/3R1NP1/P3Q1P1/5RK1 w - - 0 26",
+   "start_fen": "1k5r/1bp1q3/pp2N3/4NP2/1pP3n1/3R2P1/P3Q1P1/5RK1 b - - 1 26",
+   "moves": [
+    "f3e5",
+    "h8h1",
+    "g1h1",
+    "e7h7",
+    "h1g1",
+    "h7h2"
+   ],
+   "solver_moves": [
+    "h8h1",
+    "e7h7",
+    "h7h2"
+   ],
+   "rating": 1503,
+   "rd": 77,
+   "popularity": 96,
+   "plays": 28260,
+   "themes": [
+    "attraction",
+    "kingsideAttack",
+    "long",
+    "mate",
+    "mateIn3",
+    "middlegame",
+    "sacrifice"
+   ],
+   "game_url": "https://lichess.org/RedQN7nD#51",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": "king_cover",
+   "target_rating": 1502.6,
+   "set_index": 8,
+   "set_position": 5,
+   "pre_index": 46
+  },
+  {
+   "id": "s7bLh",
+   "fen": "1r1q2rk/2p2p2/pb3n1p/4p3/2NP3N/7b/P1B2PP1/R2QR1K1 w - - 0 22",
+   "start_fen": "1r1q2rk/2p2p2/pb3n1p/4P3/2N4N/7b/P1B2PP1/R2QR1K1 b - - 0 22",
+   "moves": [
+    "d4e5",
+    "b6f2",
+    "g1f2",
+    "f6g4",
+    "f2e2",
+    "d8h4"
+   ],
+   "solver_moves": [
+    "b6f2",
+    "f6g4",
+    "d8h4"
+   ],
+   "rating": 2085,
+   "rd": 90,
+   "popularity": 91,
+   "plays": 1163,
+   "themes": [
+    "advantage",
+    "attraction",
+    "discoveredAttack",
+    "kingsideAttack",
+    "long",
+    "middlegame",
+    "pin",
+    "sacrifice"
+   ],
+   "game_url": "https://lichess.org/Og6fVD0k#43",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": "king_cover",
+   "target_rating": 2085.2,
+   "set_index": 8,
+   "set_position": 6,
+   "pre_index": 47
+  },
+  {
+   "id": "nZxBA",
+   "fen": "r2qr1kR/1p6/5pP1/p2p1b2/3Q4/1Pn5/PP6/2K3R1 b - - 3 24",
+   "start_fen": "r2qr2k/1p6/5pP1/p2p1b2/3Q4/1Pn5/PP6/2K3R1 w - - 0 25",
+   "moves": [
+    "g8h8",
+    "d4h4",
+    "h8g7",
+    "h4h7",
+    "g7f8",
+    "h7f7"
+   ],
+   "solver_moves": [
+    "d4h4",
+    "h4h7",
+    "h7f7"
+   ],
+   "rating": 1729,
+   "rd": 72,
+   "popularity": 96,
+   "plays": 17240,
+   "themes": [
+    "exposedKing",
+    "long",
+    "mate",
+    "mateIn3",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/MjWY9HXh/black#48",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": "exposed_king",
+   "target_rating": 1729.0,
+   "set_index": 9,
+   "set_position": 1,
+   "pre_index": 48
+  },
+  {
+   "id": "tc4IK",
+   "fen": "8/p5R1/3q4/3r3p/Q5pP/P2kBbP1/2p2P1K/8 b - - 11 46",
+   "start_fen": "8/p5R1/3q4/2r4p/Q5pP/P2kBbP1/2p2P1K/8 w - - 12 47",
+   "moves": [
+    "d5c5",
+    "g7d7",
+    "d6d7",
+    "a4d7"
+   ],
+   "solver_moves": [
+    "g7d7",
+    "a4d7"
+   ],
+   "rating": 1494,
+   "rd": 77,
+   "popularity": 98,
+   "plays": 3028,
+   "themes": [
+    "advantage",
+    "endgame",
+    "pin",
+    "short"
+   ],
+   "game_url": "https://lichess.org/jBWJSmZO/black#92",
+   "opening_tags": [],
+   "track": "pin_skewer_xray",
+   "subtheme": null,
+   "target_rating": 1493.9,
+   "set_index": 9,
+   "set_position": 2,
+   "pre_index": 49
+  },
+  {
+   "id": "DNFKb",
+   "fen": "1rn2k2/6b1/4p1Q1/p1N2p1p/1pP4P/1B1P1P2/Pq1K4/4B1R1 w - - 3 33",
+   "start_fen": "1rn2k2/6b1/4p1Q1/p1N2p1p/1pP4P/1B1PKP2/Pq6/4B1R1 b - - 4 33",
+   "moves": [
+    "d2e3",
+    "f5f4",
+    "e3f4",
+    "b2e5"
+   ],
+   "solver_moves": [
+    "f5f4",
+    "b2e5"
+   ],
+   "rating": 2641,
+   "rd": 89,
+   "popularity": 93,
+   "plays": 1318,
+   "themes": [
+    "attraction",
+    "mate",
+    "mateIn2",
+    "middlegame",
+    "short"
+   ],
+   "game_url": "https://lichess.org/0lddrRl2#65",
+   "opening_tags": [],
+   "track": "mate_in_2",
+   "subtheme": null,
+   "target_rating": 2677.2,
+   "set_index": 9,
+   "set_position": 3,
+   "pre_index": 50
+  },
+  {
+   "id": "FgxzW",
+   "fen": "Rr2r1k1/1Pq2p1p/6p1/8/Q2p4/2p4P/6P1/1R4K1 b - - 1 37",
+   "start_fen": "Rr2r1k1/1Pq2p1p/6p1/8/Q7/2pp3P/6P1/1R4K1 w - - 0 38",
+   "moves": [
+    "d4d3",
+    "a4e8",
+    "b8e8",
+    "a8e8",
+    "g8g7",
+    "b7b8q"
+   ],
+   "solver_moves": [
+    "a4e8",
+    "a8e8",
+    "b7b8q"
+   ],
+   "rating": 1410,
+   "rd": 76,
+   "popularity": 94,
+   "plays": 18273,
+   "themes": [
+    "advancedPawn",
+    "crushing",
+    "endgame",
+    "long",
+    "promotion",
+    "xRayAttack"
+   ],
+   "game_url": "https://lichess.org/jj5pa2JN/black#74",
+   "opening_tags": [],
+   "track": "pin_skewer_xray",
+   "subtheme": "xray_attack",
+   "target_rating": 1409.8,
+   "set_index": 9,
+   "set_position": 4,
+   "pre_index": 51
+  },
+  {
+   "id": "DRFW9",
+   "fen": "2k4r/1pp2ppp/B1Q5/4p3/1b4P1/1PB1P2P/P1r2q2/RK5R b - - 1 17",
+   "start_fen": "2k4r/1pp2ppp/B1Q5/4p3/6P1/1Pb1P2P/P1r2q2/RK5R w - - 0 18",
+   "moves": [
+    "b4c3",
+    "c6b7",
+    "c8d8",
+    "b7c8",
+    "d8e7",
+    "c8c7"
+   ],
+   "solver_moves": [
+    "c6b7",
+    "b7c8",
+    "c8c7"
+   ],
+   "rating": 2377,
+   "rd": 84,
+   "popularity": 80,
+   "plays": 273,
+   "themes": [
+    "crushing",
+    "deflection",
+    "long",
+    "master",
+    "middlegame",
+    "queensideAttack"
+   ],
+   "game_url": "https://lichess.org/5tBwBFfB/black#34",
+   "opening_tags": [
+    "Nimzo-Larsen_Attack",
+    "Nimzo-Larsen_Attack_Classical_Variation"
+   ],
+   "track": "deflection",
+   "subtheme": "deflection",
+   "target_rating": 2376.8,
+   "set_index": 9,
+   "set_position": 5,
+   "pre_index": 52
+  },
+  {
+   "id": "j41KS",
+   "fen": "2r2rk1/pp1bp1bB/1q1p4/6NR/5n2/2P5/PP1N1PP1/1QK5 b - - 1 21",
+   "start_fen": "2r2r1k/pp1bp1bB/1q1p4/6NR/5n2/2P5/PP1N1PP1/1QK5 w - - 2 22",
+   "moves": [
+    "g8h8",
+    "h7g8",
+    "f4h5",
+    "b1h7"
+   ],
+   "solver_moves": [
+    "h7g8",
+    "b1h7"
+   ],
+   "rating": 1781,
+   "rd": 74,
+   "popularity": 96,
+   "plays": 5005,
+   "themes": [
+    "clearance",
+    "discoveredAttack",
+    "discoveredCheck",
+    "kingsideAttack",
+    "mate",
+    "mateIn2",
+    "middlegame",
+    "sacrifice",
+    "short"
+   ],
+   "game_url": "https://lichess.org/vcP20QUX/black#42",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": null,
+   "target_rating": 1781.4,
+   "set_index": 9,
+   "set_position": 6,
+   "pre_index": 53
+  },
+  {
+   "id": "bqoIY",
+   "fen": "1r4k1/p1p3p1/2Bq1n1p/2b2b2/8/2NP4/PPP1Q1PP/1R2KR2 w - - 7 19",
+   "start_fen": "1r4k1/p1p3p1/3q1n1p/2bB1b2/8/2NP4/PPP1Q1PP/1R2KR2 b - - 8 19",
+   "moves": [
+    "c6d5",
+    "f6d5",
+    "f1f5",
+    "d5c3",
+    "b2c3",
+    "b8b1"
+   ],
+   "solver_moves": [
+    "f6d5",
+    "d5c3",
+    "b8b1"
+   ],
+   "rating": 1698,
+   "rd": 75,
+   "popularity": 98,
+   "plays": 1415,
+   "themes": [
+    "advantage",
+    "capturingDefender",
+    "long",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/tyX9AZGW#37",
+   "opening_tags": [],
+   "track": "deflection",
+   "subtheme": "remove_defender",
+   "target_rating": 1697.8,
+   "set_index": 10,
+   "set_position": 1,
+   "pre_index": 54
+  },
+  {
+   "id": "Zv7gR",
+   "fen": "1k2r2r/qp4p1/p1n4p/2bpPQ2/1PnP1BP1/P4N2/7P/R4R1K w - - 0 24",
+   "start_fen": "1k2r2r/qp4p1/p1n4p/2PpPQ2/1Pn2BP1/P4N2/7P/R4R1K b - - 0 24",
+   "moves": [
+    "d4c5",
+    "e8f8",
+    "f5d7",
+    "f8f4"
+   ],
+   "solver_moves": [
+    "e8f8",
+    "f8f4"
+   ],
+   "rating": 2290,
+   "rd": 80,
+   "popularity": 86,
+   "plays": 521,
+   "themes": [
+    "advantage",
+    "middlegame",
+    "short",
+    "skewer"
+   ],
+   "game_url": "https://lichess.org/bFl6pI0Q#47",
+   "opening_tags": [],
+   "track": "pin_skewer_xray",
+   "subtheme": "skewer",
+   "target_rating": 2289.6,
+   "set_index": 10,
+   "set_position": 2,
+   "pre_index": 55
+  },
+  {
+   "id": "j3P2E",
+   "fen": "8/P4k1p/1Qp3p1/3p4/1P2q1P1/2P1p3/4K1P1/8 w - - 1 47",
+   "start_fen": "8/P4k1p/2Q3p1/3p4/1P2q1P1/2P1p3/4K1P1/8 b - - 0 47",
+   "moves": [
+    "b6c6",
+    "e4g2",
+    "e2e3",
+    "d5d4",
+    "c3d4",
+    "g2c6"
+   ],
+   "solver_moves": [
+    "e4g2",
+    "d5d4",
+    "g2c6"
+   ],
+   "rating": 1861,
+   "rd": 77,
+   "popularity": 96,
+   "plays": 4496,
+   "themes": [
+    "crushing",
+    "discoveredAttack",
+    "endgame",
+    "exposedKing",
+    "long",
+    "queenEndgame"
+   ],
+   "game_url": "https://lichess.org/okZYBIaK#93",
+   "opening_tags": [],
+   "track": "attacking",
+   "subtheme": "g_h_sac",
+   "target_rating": 1862.1,
+   "set_index": 10,
+   "set_position": 3,
+   "pre_index": 56
+  },
+  {
+   "id": "k1RcQ",
+   "fen": "1r4k1/7p/p2p2pQ/1p1N1b2/3NK2R/2P5/PP1q1rP1/5B2 w - - 5 30",
+   "start_fen": "1r4k1/7p/p2p2pQ/1p1N1N2/4K2R/2P5/PP1q1rP1/5B2 b - - 0 30",
+   "moves": [
+    "d4f5",
+    "g6f5"
+   ],
+   "solver_moves": [
+    "g6f5"
+   ],
+   "rating": 1854,
+   "rd": 75,
+   "popularity": 95,
+   "plays": 1578,
+   "themes": [
+    "mate",
+    "mateIn1",
+    "middlegame",
+    "oneMove"
+   ],
+   "game_url": "https://lichess.org/FeZWmCvH#59",
+   "opening_tags": [],
+   "track": "mate_in_1",
+   "subtheme": null,
+   "target_rating": 1854.3,
+   "set_index": 10,
+   "set_position": 4,
+   "pre_index": 57
+  },
+  {
+   "id": "467dl",
+   "fen": "1r4k1/r4p1p/3p1Qp1/3P2P1/7P/1q1B4/1P6/1K1R1R2 w - - 0 30",
+   "start_fen": "1r4k1/r4p1p/3p1Qp1/3P2PP/8/1q1B4/1P6/1K1R1R2 b - - 0 30",
+   "moves": [
+    "h4h5",
+    "b8c8",
+    "d3c4",
+    "b3c4"
+   ],
+   "solver_moves": [
+    "b8c8",
+    "b3c4"
+   ],
+   "rating": 2464,
+   "rd": 80,
+   "popularity": 93,
+   "plays": 796,
+   "themes": [
+    "crushing",
+    "master",
+    "middlegame",
+    "quietMove",
+    "short"
+   ],
+   "game_url": "https://lichess.org/6gI1KKvv#59",
+   "opening_tags": [],
+   "track": "zugzwang_quiet",
+   "subtheme": "quiet_move",
+   "target_rating": 2463.8,
+   "set_index": 10,
+   "set_position": 5,
+   "pre_index": 58
+  },
+  {
+   "id": "cERka",
+   "fen": "1r1qk2r/pB1bppbp/5np1/2p1N3/5P2/1P1P2PP/PBP5/R2QK2R w KQk - 1 15",
+   "start_fen": "1r1qk2r/p2bppbp/2B2np1/2p1N3/5P2/1P1P2PP/PBP5/R2QK2R b KQk - 2 15",
+   "moves": [
+    "b7c6",
+    "d7c6",
+    "e5c6",
+    "d8d5",
+    "c6b8",
+    "d5h1"
+   ],
+   "solver_moves": [
+    "d7c6",
+    "d8d5",
+    "d5h1"
+   ],
+   "rating": 2136,
+   "rd": 77,
+   "popularity": 100,
+   "plays": 576,
+   "themes": [
+    "advantage",
+    "clearance",
+    "fork",
+    "long",
+    "middlegame"
+   ],
+   "game_url": "https://lichess.org/3xaFNFIb#29",
+   "opening_tags": [
+    "Sicilian_Defense",
+    "Sicilian_Defense_Closed"
+   ],
+   "track": "clearance_interference",
+   "subtheme": null,
+   "target_rating": 2136.1,
+   "set_index": 10,
+   "set_position": 6,
+   "pre_index": 59
+  }
+ ]
+}

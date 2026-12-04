@@ -175,7 +175,7 @@
     {
       "id": "fork_c4",
       "title": "Pawn fork",
-      "status": "draft",
+      "status": "approved",
       "summary": "Even a humble pawn advancing one or two squares can fork two higher-value pieces sitting on adjacent diagonals.",
       "bullets": [
         "Watch for two enemy pieces standing on the same rank with one file between them.",
