@@ -6,17 +6,17 @@ import uuid
 from pathlib import Path
 
 import chess
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
+from app.content.store import store
+from app.deps import require_admin
+from app.templating import render
 from tactics.chess_utils import parse_move_tokens
 from tactics.config import PHASE0_CHAPTERS_DIR
 
-from .data import store
-from .templating import render
-
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 VALID_ARROW_KINDS = {"success", "info", "warning", "danger", "secondary"}
 VALID_MARKER_KINDS = {

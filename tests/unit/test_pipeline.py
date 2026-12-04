@@ -17,7 +17,7 @@ from tactics.config import (
     PART3_HI,
     PART3_LO,
 )
-from app.game import validate_move
+from app.domain.game import validate_move
 from tactics.lichess import normalize_fen, parse_puzzle
 
 

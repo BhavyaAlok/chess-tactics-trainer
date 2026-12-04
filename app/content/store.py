@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import Path
 
+from app.domain import packs as pack_rules
 from tactics.config import (
     MANIFEST_PATH,
     PACK_FILES,
@@ -56,48 +58,14 @@ class PackStore:
                 raise FileNotFoundError(
                     f"Missing pack {path}. Run: python -m scripts.build_packs"
                 )
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            entries = payload["puzzles"]
-            for entry in entries:
-                entry["pack"] = key
-                entry["slot_id"] = entry["id"]
-            self.originals[key] = entries
-            self.packs[key] = payload
+            self._read_pack(key, path)
         for key, path in PHASE0_PACK_FILES.items():
-            if not path.exists():
-                continue
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            entries = payload["puzzles"]
-            for entry in entries:
-                entry["pack"] = key
-                entry["slot_id"] = entry["id"]
-            self.originals[key] = entries
-            self.packs[key] = payload
+            if path.exists():
+                self._read_pack(key, path)
         if PHASE0_LEARN_FILE.exists():
-            learn_payload = json.loads(PHASE0_LEARN_FILE.read_text(encoding="utf-8"))
-            for ch in learn_payload.get("chapters", []):
-                track = ch["track"]
-                ch.setdefault("title", track)
-                ch.setdefault("tagline", "")
-                ch.setdefault("basic_theory", "")
-                ch.setdefault("checklist", [])
-                ch.setdefault("concepts", [])
-                chapter_file = PHASE0_CHAPTERS_DIR / track / "lesson.json"
-                if chapter_file.exists():
-                    override = json.loads(chapter_file.read_text(encoding="utf-8"))
-                    for field_name in ("title", "tagline", "basic_theory", "checklist"):
-                        if field_name in override:
-                            ch[field_name] = override[field_name]
-                    if "concepts" in override:
-                        ch["concepts"] = override["concepts"]
-                for i, concept in enumerate(ch.get("concepts", [])):
-                    concept.setdefault("id", f"{track}_c{i + 1}")
-                    concept.setdefault("status", "draft")
-                self.learn_chapters.append(ch)
-                self.learn_by_track[track] = ch
-                for ex in ch.get("examples", []):
-                    ex["pack"] = "p0_learn"
-                    self.learn_examples_by_id[ex["id"]] = ex
+            self._read_learn_chapters(
+                json.loads(PHASE0_LEARN_FILE.read_text(encoding="utf-8"))
+            )
         self.manifest = (
             json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
             if MANIFEST_PATH.exists()
@@ -105,6 +73,44 @@ class PackStore:
         )
         self._apply_admin()
         return self
+
+    def _read_pack(self, key: str, path: Path) -> None:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        entries = payload["puzzles"]
+        for entry in entries:
+            entry["pack"] = key
+            entry["slot_id"] = entry["id"]
+        self.originals[key] = entries
+        self.packs[key] = payload
+
+    def _read_learn_chapters(self, payload: dict) -> None:
+        for chapter in payload.get("chapters", []):
+            track = chapter["track"]
+            chapter.setdefault("title", track)
+            chapter.setdefault("tagline", "")
+            chapter.setdefault("basic_theory", "")
+            chapter.setdefault("checklist", [])
+            chapter.setdefault("concepts", [])
+            self._apply_chapter_override(chapter)
+            for i, concept in enumerate(chapter["concepts"]):
+                concept.setdefault("id", f"{track}_c{i + 1}")
+                concept.setdefault("status", "draft")
+            self.learn_chapters.append(chapter)
+            self.learn_by_track[track] = chapter
+            for example in chapter.get("examples", []):
+                example["pack"] = "p0_learn"
+                self.learn_examples_by_id[example["id"]] = example
+
+    @staticmethod
+    def _apply_chapter_override(chapter: dict) -> None:
+        """Layer the editable ``lesson.json`` of a chapter over the built pack."""
+        path = PHASE0_CHAPTERS_DIR / chapter["track"] / "lesson.json"
+        if not path.exists():
+            return
+        override = json.loads(path.read_text(encoding="utf-8"))
+        for key in ("title", "tagline", "basic_theory", "checklist", "concepts"):
+            if key in override:
+                chapter[key] = override[key]
 
     def _apply_admin(self) -> None:
         swaps = admin_state.all_swaps()
@@ -176,17 +182,31 @@ class PackStore:
 
     def ordered(self, pack: str, track: str | None = None) -> list[dict]:
         entries = self.entries(pack)
-        if pack == "p1":
-            if track and track != "all":
-                entries = [p for p in entries if p.get("track") == track]
-                entries = sorted(entries, key=lambda p: p.get("track_index", 0))
-            else:
-                entries = sorted(entries, key=lambda p: p.get("curriculum_index", 0))
-        elif pack in ("p2", "p0_tagged"):
-            entries = sorted(entries, key=lambda p: p.get("ladder_index", 0))
-        elif pack in ("p3", "p0_mixed"):
-            entries = sorted(entries, key=lambda p: p.get("deck_index", 0))
-        return entries
+        if pack == pack_rules.P1 and track and track != "all":
+            entries = [p for p in entries if p.get("track") == track]
+            return sorted(entries, key=lambda p: p.get("track_index", 0))
+        field_name = pack_rules.ORDER_FIELD.get(pack)
+        if field_name is None:
+            return entries
+        return sorted(entries, key=lambda p: p.get(field_name, 0))
+
+    def pack_totals(self) -> dict[str, int]:
+        return {
+            key: len(self.entries(key))
+            for key in pack_rules.CURRICULUM_PACKS
+            if key in self.packs
+        }
+
+    def phase0_totals(self) -> dict[str, int]:
+        return {
+            key: len(self.entries(key))
+            for key in pack_rules.PHASE0_PACKS
+            if key in self.packs
+        }
+
+    def track_meta(self) -> dict[str, dict]:
+        tracks = self.manifest.get("report", {}).get("part1", {}).get("tracks", [])
+        return {t["key"]: t for t in tracks}
 
     def phase0_chapters(self) -> list[dict]:
         return list(self.learn_chapters)

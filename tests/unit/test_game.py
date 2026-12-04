@@ -4,8 +4,9 @@ from __future__ import annotations
 import chess
 import pytest
 
-from app.data import store
-from app.game import hint, solution, validate_move
+from app.content.store import store
+from app.domain.game import hint, solution, validate_move
+from app.domain.public import public_puzzle
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -101,8 +102,6 @@ def test_validating_past_the_end_fails():
 
 
 def test_public_view_hides_test_metadata():
-    from app.game import public_puzzle
-
     p3 = next(p for p in store.entries("p3"))
     view = public_puzzle(p3)
     assert view["rating"] is None and view["themes"] is None and view["mate_in"] is None
@@ -113,8 +112,6 @@ def test_public_view_hides_test_metadata():
 
 
 def test_p1_view_keeps_metadata():
-    from app.game import public_puzzle
-
     p1 = next(p for p in store.entries("p1") if p["track"] == "mate_in_1")
     view = public_puzzle(p1)
     assert view["rating"] == p1["rating"]
