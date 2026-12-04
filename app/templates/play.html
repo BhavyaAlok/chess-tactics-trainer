@@ -5,9 +5,9 @@
   <div class="play-head">
     <div>
       <div class="btn-row" style="margin-bottom: 10px">
-        <a class="btn sm ghost" id="play-back-link" href="{{ url('/part1' if pack == 'p1' else ('/phase0' if pack in ('p0_tagged', 'p0_mixed') else ('/' if pack in ('p2', 'p3') else '/review'))) }}">← Back</a>
-        <span class="badge {% if pack == 'p3' or pack == 'p0_mixed' %}purple{% elif pack == 'p2' or pack == 'p0_tagged' %}blue{% else %}green{% endif %}" id="deck-badge">
-          {% if mode %}{{ mode }}{% elif pack == 'p0_tagged' %}PHASE 0 CHECK{% elif pack == 'p0_mixed' %}PHASE 0 TEST{% elif pack %}{{ pack | upper }}{% else %}review{% endif %}
+        <a class="btn sm ghost" id="play-back-link" href="{{ url('/part1' if pack == 'p1' else ('/phase0' if pack in ('p0_tagged', 'p0_mixed') else ('/prealignment' if pack == 'pre' else ('/' if pack in ('p2', 'p3') else '/review')))) }}">← Back</a>
+        <span class="badge {% if pack == 'p3' or pack == 'p0_mixed' %}purple{% elif pack == 'p2' or pack == 'p0_tagged' %}blue{% elif pack == 'pre' %}yellow{% else %}green{% endif %}" id="deck-badge">
+          {% if mode %}{{ mode }}{% elif pack == 'p0_tagged' %}PHASE 0 CHECK{% elif pack == 'p0_mixed' %}PHASE 0 TEST{% elif pack == 'pre' %}PRE · SET {{ set_no }}{% elif pack %}{{ pack | upper }}{% else %}review{% endif %}
         </span>
         <span class="badge{% if not mode %} hidden{% endif %}" id="filter-badge">{{ filter }}</span>
         <select class="badge filter-select{% if mode %} hidden{% endif %}" id="filter-select" aria-label="Filter this deck">
@@ -44,6 +44,7 @@
     data-mode="{{ mode or '' }}"
     data-filter="{{ filter }}"
     data-start="{{ start or '' }}"
+    data-set="{{ set_no or '' }}"
   >
     <div class="board-column">
       <div class="turn-banner" id="turn-badge">Loading…</div>

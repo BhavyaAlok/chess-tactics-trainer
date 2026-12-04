@@ -12,7 +12,7 @@ from app.templating import APP_DIR, render_html
 from tactics.analysis import build_report as build_category_analysis
 from tactics.config import PART1_TRACKS, ROOT
 
-EXPORT_PACKS = ("p0_tagged", "p0_mixed", "p1", "p2", "p3")
+EXPORT_PACKS = ("p0_tagged", "p0_mixed", "pre", "p1", "p2", "p3")
 ADMIN_STATIC_FILES = {
     Path("js/admin.js"),
     Path("js/admin_phase0.js"),
@@ -93,6 +93,9 @@ def _serialize_puzzle(entry: dict) -> dict:
         "curriculum_index": entry.get("curriculum_index"),
         "ladder_index": entry.get("ladder_index"),
         "deck_index": entry.get("deck_index"),
+        "set_index": entry.get("set_index"),
+        "set_position": entry.get("set_position"),
+        "pre_index": entry.get("pre_index"),
         "game_url": entry.get("game_url") or "",
         "note_before": note["before"],
         "note_after": note["after"],
@@ -112,7 +115,9 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     _copy_static(out_dir / "static")
 
     pack_totals = {
-        key: len(store.entries(key)) for key in ("p1", "p2", "p3") if key in store.packs
+        key: len(store.entries(key))
+        for key in ("pre", "p1", "p2", "p3")
+        if key in store.packs
     }
     phase0_totals = {
         key: len(store.packs[key]["puzzles"])
@@ -204,6 +209,15 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p0_total},
         },
         {
+            "key": "pre",
+            "title": "Pre-alignment",
+            "subtitle": "10 sets · 60 puzzles",
+            "blurb": "",
+            "href": "/prealignment",
+            "progress": d["per_pack"].get("pre", {}),
+            "meta": store.meta("pre") if "pre" in store.packs else {},
+        },
+        {
             "key": "p1",
             "title": "Thematic Practice",
             "subtitle": f"{len(PART1_TRACKS)} tracks",
@@ -231,6 +245,42 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         pages_written += 1
 
     _emit("index.html", _page("home.html", d=d, cards=home_cards, active="home"))
+
+    pre_meta = store.meta("pre") if "pre" in store.packs else {}
+    pre_limit = pre_meta.get("time_limit_seconds", 600)
+    pre_sets = []
+    if "pre" in store.packs:
+        for info in store.pre_sets():
+            pre_sets.append(
+                {
+                    **info,
+                    "number": info["set_index"],
+                    "solved": 0,
+                    "attempted": 0,
+                    "mistakes": 0,
+                    "seconds_per_puzzle": pre_limit,
+                    "total_seconds": pre_limit * info["count"],
+                }
+            )
+    pre_total = sum(item["count"] for item in pre_sets)
+    _emit(
+        "prealignment/index.html",
+        _page(
+            "prealignment.html",
+            d=d,
+            sets=pre_sets,
+            merged={
+                "total": pre_total,
+                "solved": 0,
+                "attempted": 0,
+                "mistakes": 0,
+            },
+            next_set=1,
+            meta=pre_meta,
+            active="pre",
+        ),
+    )
+
     _emit(
         "phase0/index.html",
         _page(

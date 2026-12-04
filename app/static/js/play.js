@@ -54,7 +54,7 @@ const SUBTHEME_LABELS = {
   king_cover: { label: "Kingside attack", theme: "kingsideAttack" },
   queenside_attack: { label: "Queenside attack", theme: "queensideAttack" },
   exposed_king: { label: "Exposed king", theme: "exposedKing" },
-  draw_trick: { label: "Drawing trick", theme: "defensiveMove" },
+  draw_trick: { label: "Drawing trick / equality", theme: "equality" },
   defensive_move: { label: "Defensive move", theme: "defensiveMove" },
   zugzwang: { label: "Zugzwang", theme: "zugzwang" },
   quiet_move: { label: "Quiet move", theme: "quietMove" },
@@ -88,6 +88,7 @@ const cfg = {
   mode: (hasQsCfg ? qs.get("mode") : root.dataset.mode) || "",
   filter: (hasQsCfg ? qs.get("filter") : root.dataset.filter) || "all",
   start: (hasQsCfg ? qs.get("start") : root.dataset.start) || "",
+  set: (hasQsCfg ? qs.get("set") : root.dataset.set) || "",
 };
 
 let settings = readSettings();
@@ -114,6 +115,9 @@ let missed = [];
 let analysisCache = null;
 let history = [];
 let viewIdx = 0;
+let deckMeta = {};
+let timeLimit = 0;
+let timedOut = false;
 
 const el = {
   timer: $("timer"),
@@ -164,9 +168,11 @@ const el = {
 };
 
 function resumeKey() {
-  return cfg.mode
-    ? `ctp.resume:mode:${cfg.mode}`
-    : `ctp.resume:pack:${cfg.pack}:${cfg.track || "all"}:${cfg.filter}`;
+  if (cfg.mode) return `ctp.resume:mode:${cfg.mode}`;
+  if (cfg.pack === "pre") {
+    return `ctp.resume:pack:pre:set:${cfg.set || "1"}`;
+  }
+  return `ctp.resume:pack:${cfg.pack}:${cfg.track || "all"}:${cfg.filter}`;
 }
 
 function wait(ms) {
@@ -220,17 +226,41 @@ function shake() {
   setTimeout(() => shell.classList.remove("shake"), 360);
 }
 
+function updateTimerLabel() {
+  if (!timeLimit) {
+    el.timer.textContent = fmtTime(elapsedSeconds());
+    el.timer.classList.remove("low");
+    return;
+  }
+  const left = Math.max(0, timeLimit - elapsedSeconds());
+  el.timer.textContent = fmtTime(Math.ceil(left));
+  el.timer.classList.toggle("low", left <= 60);
+}
+
 function startTimer() {
   stopTimer();
+  updateTimerLabel();
   timerId = setInterval(() => {
     if (!startedAt || solved) return;
-    el.timer.textContent = fmtTime(elapsedSeconds());
+    updateTimerLabel();
+    if (timeLimit && !timedOut && !locked && elapsedSeconds() >= timeLimit) {
+      expirePuzzle();
+    }
   }, 250);
 }
 
 function stopTimer() {
   if (timerId) clearInterval(timerId);
   timerId = null;
+}
+
+function expirePuzzle() {
+  if (solved || timedOut || !puzzle) return;
+  timedOut = true;
+  stopTimer();
+  setFeedback("bad", "Time's up — revealing the solution.");
+  tone(220, 0.2, "square");
+  revealSolution(true);
 }
 
 function setupBoard() {
@@ -258,6 +288,9 @@ function deckTitle() {
   if (cfg.mode) return cfg.mode === "due" ? "Due review" : "Mistake review";
   if (cfg.pack === "p0_tagged") return "Phase 0 · Tagged check";
   if (cfg.pack === "p0_mixed") return "Phase 0 · Untagged test";
+  if (cfg.pack === "pre") {
+    return cfg.set ? `Pre-alignment · Set ${cfg.set}` : "Pre-alignment";
+  }
   if (cfg.pack === "p1") {
     return cfg.track && cfg.track !== "all"
       ? TRACK_LABELS[cfg.track] || "Part 1"
@@ -267,7 +300,9 @@ function deckTitle() {
 }
 
 function primaryTagInfo(p) {
-  if (!p || (p.pack !== "p1" && p.pack !== "p0_tagged")) return { label: "", theme: null };
+  if (!p || (p.pack !== "p1" && p.pack !== "p0_tagged" && p.pack !== "pre")) {
+    return { label: "", theme: null };
+  }
   const sub = p.subtheme ? SUBTHEME_LABELS[p.subtheme] : null;
   if (sub) return sub;
   const themes = new Set(p.themes || []);
@@ -282,6 +317,10 @@ function primaryTagInfo(p) {
 
 function puzzleTitle() {
   if (!puzzle) return "Loading…";
+  if (puzzle.pack === "pre") {
+    const set = puzzle.set_index || cfg.set || 1;
+    return `Set ${set} · Puzzle ${puzzle.set_position || idx + 1}`;
+  }
   if (puzzle.pack === "p1" || puzzle.pack === "p0_tagged") return `Puzzle #${idx + 1}`;
   if (puzzle.pack === "p0_mixed") return `Test puzzle #${idx + 1}`;
   if (puzzle.pack === "p2") return `Mixed puzzle ${idx + 1}`;
@@ -315,7 +354,7 @@ function renderMeta(reveal = null) {
   if (!isLearnPack && rating != null) chips.push(`<span class="badge">◆ ${rating}</span>`);
   if (puzzle.mate_in) chips.push(`<span class="badge yellow">Mate in ${puzzle.mate_in}</span>`);
   const themes = reveal?.themes ?? puzzle.themes;
-  if (themes && puzzle.pack === "p1") {
+  if (themes && (puzzle.pack === "p1" || puzzle.pack === "pre")) {
     const primaryTheme = primaryTagInfo(puzzle).theme;
     const extra = themes
       .filter((t) => t !== puzzle.track && t !== primaryTheme)
@@ -394,22 +433,26 @@ function syncPlayHeader(data) {
   const backLink = $("play-back-link");
   if (backLink) {
     const dest =
-      cfg.pack === "p1"
-        ? "/part1"
-        : cfg.pack === "p0_tagged" || cfg.pack === "p0_mixed"
-          ? "/phase0"
-          : cfg.pack === "p2" || cfg.pack === "p3"
-            ? "/"
-            : "/review";
+      cfg.pack === "pre"
+        ? "/prealignment"
+        : cfg.pack === "p1"
+          ? "/part1"
+          : cfg.pack === "p0_tagged" || cfg.pack === "p0_mixed"
+            ? "/phase0"
+            : cfg.pack === "p2" || cfg.pack === "p3"
+              ? "/"
+              : "/review";
     backLink.href = appUrl(dest);
   }
   if (el.badge) {
     const tone =
       cfg.pack === "p3" || cfg.pack === "p0_mixed"
         ? "purple"
-        : cfg.pack === "p2" || cfg.pack === "p0_tagged"
-          ? "blue"
-          : "green";
+        : cfg.pack === "pre"
+          ? "yellow"
+          : cfg.pack === "p2" || cfg.pack === "p0_tagged"
+            ? "blue"
+            : "green";
     el.badge.className = `badge ${tone}`;
     el.badge.textContent = cfg.mode
       ? cfg.mode
@@ -417,9 +460,11 @@ function syncPlayHeader(data) {
         ? "PHASE 0 CHECK"
         : cfg.pack === "p0_mixed"
           ? "PHASE 0 TEST"
-          : cfg.pack
-            ? cfg.pack.toUpperCase()
-            : "review";
+          : cfg.pack === "pre"
+            ? `PRE · SET ${cfg.set || 1}`
+            : cfg.pack
+              ? cfg.pack.toUpperCase()
+              : "review";
   }
   const fBadge = $("filter-badge");
   const fSelect = $("filter-select");
@@ -457,6 +502,8 @@ function syncPlayHeader(data) {
       sub.textContent = "Unrated 50-puzzle motif check with tags visible.";
     } else if (cfg.pack === "p0_mixed") {
       sub.textContent = "Unrated 100-puzzle shuffled test across all 13 motifs.";
+    } else if (cfg.pack === "pre") {
+      sub.textContent = `Rated set ${cfg.set || 1} of 10 · 6 puzzles · 10:00 per puzzle.`;
     } else if (cfg.pack === "p2") {
       sub.textContent = "Un-categorised ladder climbing from 1500 to 2400.";
     } else if (cfg.pack === "p3") {
@@ -466,16 +513,19 @@ function syncPlayHeader(data) {
 }
 
 async function loadDeck() {
+  if (cfg.pack === "pre" && !cfg.set) cfg.set = "1";
   const params = new URLSearchParams();
   if (cfg.mode) params.set("mode", cfg.mode);
   else {
     params.set("pack", cfg.pack);
     if (cfg.track) params.set("track", cfg.track);
+    if (cfg.pack === "pre") params.set("set", cfg.set || "1");
   }
   params.set("filter", cfg.filter);
 
   const data = await apiJson(`/api/deck?${params}`);
   deck = data.items || [];
+  deckMeta = data.meta || {};
   syncPlayHeader(data);
 
   session = {
@@ -537,6 +587,11 @@ async function loadPuzzle() {
   solved = false;
   visitRecorded = false;
   locked = false;
+  timedOut = false;
+  timeLimit =
+    puzzle.pack === "pre"
+      ? Number(deckMeta.time_limit_seconds || 600)
+      : 0;
   pendingPromotion = null;
   el.promo.classList.add("hidden");
   analysisCache = null;
@@ -554,15 +609,17 @@ async function loadPuzzle() {
   board.enableMoveInput(handleInput, puzzle.orientation);
 
   el.badge.textContent =
-    puzzle.pack === "p1" || puzzle.pack === "p0_tagged"
-      ? primaryTagInfo(puzzle).label.toUpperCase()
-      : puzzle.pack === "p0_mixed"
-        ? "PHASE 0 TEST"
-        : puzzle.pack === "p2"
-          ? "MIXED"
-          : puzzle.pack === "p3"
-            ? "TEST"
-            : "REVIEW";
+    puzzle.pack === "pre"
+      ? `SET ${puzzle.set_index || cfg.set || 1}`
+      : puzzle.pack === "p1" || puzzle.pack === "p0_tagged"
+        ? primaryTagInfo(puzzle).label.toUpperCase()
+        : puzzle.pack === "p0_mixed"
+          ? "PHASE 0 TEST"
+          : puzzle.pack === "p2"
+            ? "MIXED"
+            : puzzle.pack === "p3"
+              ? "TEST"
+              : "REVIEW";
   el.title.textContent = puzzleTitle();
   const sideName = puzzle.orientation === "w" ? "White" : "Black";
   el.prompt.textContent =
@@ -588,7 +645,8 @@ async function loadPuzzle() {
   el.solution.disabled = false;
   el.skip.disabled = false;
   el.next.hidden = true;
-  el.timer.textContent = "0:00";
+  el.timer.textContent = timeLimit ? fmtTime(timeLimit) : "0:00";
+  el.timer.classList.remove("low");
   setFeedback("info", puzzle.pack === "p3" ? "First attempt is scored. Your move." : "Your move.");
 
   startedAt = performance.now();
@@ -743,6 +801,7 @@ async function handleSolved(data) {
   stopTimer();
   const seconds = elapsedSeconds();
   el.timer.textContent = fmtTime(seconds);
+  el.timer.classList.remove("low");
 
   const clean = Boolean(data.first_try);
   if (clean) session.solved += 1;
@@ -763,7 +822,10 @@ async function handleSolved(data) {
           ? "hint used"
           : "wrong move";
     missed.push({
-      label: puzzle.pack === "p1" ? puzzleTitle() : puzzle.pack.toUpperCase(),
+      label:
+        puzzle.pack === "p1" || puzzle.pack === "pre"
+          ? puzzleTitle()
+          : puzzle.pack.toUpperCase(),
       rating: data.rating ?? puzzle.rating,
       themes: data.themes || [],
       note: missReason,
@@ -827,9 +889,9 @@ async function useHint() {
   }
 }
 
-async function revealSolution() {
+async function revealSolution(force = false) {
   if (!puzzle || locked || solved) return;
-  if (!confirm("Reveal the full solution? This marks the puzzle for review.")) return;
+  if (!force && !confirm("Reveal the full solution? This marks the puzzle for review.")) return;
   locked = true;
   board.disableMoveInput();
   try {
@@ -845,6 +907,7 @@ async function revealSolution() {
       el.lastMove.textContent = `Solution: ${step.san || step.uci}`;
     }
     stopTimer();
+    el.timer.classList.remove("low");
     solved = true;
     visitRecorded = true;
     session.missed += 1;
@@ -875,7 +938,10 @@ async function revealSolution() {
     renderNotes(puzzle.note_before || "", fdata.note_after || "");
     renderMeta({ themes: fdata.themes, rating: fdata.rating });
     missed.push({
-      label: puzzle.pack === "p1" ? puzzleTitle() : puzzle.pack.toUpperCase(),
+      label:
+        puzzle.pack === "p1" || puzzle.pack === "pre"
+          ? puzzleTitle()
+          : puzzle.pack.toUpperCase(),
       rating: fdata.rating ?? puzzle.rating,
       themes: fdata.themes || [],
       note: "revealed",
@@ -918,7 +984,10 @@ async function recordAbandonedIfFailed() {
         ? "hint used (skipped)"
         : "wrong move (skipped)";
   missed.push({
-    label: puzzle.pack === "p1" ? puzzleTitle() : puzzle.pack.toUpperCase(),
+    label:
+      puzzle.pack === "p1" || puzzle.pack === "pre"
+        ? puzzleTitle()
+        : puzzle.pack.toUpperCase(),
     rating: puzzle.rating,
     themes: puzzle.themes || [],
     note: missReason,
@@ -972,7 +1041,7 @@ async function showSummary() {
       body: JSON.stringify({
         pack: cfg.pack || null,
         track: cfg.track || null,
-        mode: cfg.mode || (cfg.pack === "p3" ? "test" : "train"),
+        mode: cfg.mode || (cfg.pack === "p3" || cfg.pack === "pre" ? "test" : "train"),
         started_at: session.startedAt,
         total: totalSeen,
         solved: session.solved,
@@ -1022,11 +1091,27 @@ async function showSummary() {
     list.append(li);
   }
 
-  const nextHref = cfg.mode
-    ? "/review"
-    : `/play?pack=${cfg.pack}${cfg.track ? `&track=${cfg.track}` : ""}&filter=unsolved`;
+  let nextHref;
+  let nextLabel;
+  if (cfg.mode) {
+    nextHref = "/review";
+    nextLabel = "Back to review";
+  } else if (cfg.pack === "pre") {
+    const setCount = Number(deckMeta.sets || 10);
+    const nextSet = Number(cfg.set || 1) + 1;
+    if (nextSet <= setCount) {
+      nextHref = `/play?pack=pre&set=${nextSet}`;
+      nextLabel = `Start set ${nextSet}`;
+    } else {
+      nextHref = "/prealignment";
+      nextLabel = "Back to Pre-alignment";
+    }
+  } else {
+    nextHref = `/play?pack=${cfg.pack}${cfg.track ? `&track=${cfg.track}` : ""}&filter=unsolved`;
+    nextLabel = "Start another set";
+  }
   $("summary-next").href = appUrl(nextHref);
-  $("summary-next").textContent = cfg.mode ? "Back to review" : "Start another set";
+  $("summary-next").textContent = nextLabel;
   $("summary-title").textContent =
     session.solved === totalSeen && totalSeen
       ? "Flawless set."
@@ -1049,6 +1134,7 @@ if (filterSelect) {
     else {
       params.set("pack", cfg.pack);
       if (cfg.track) params.set("track", cfg.track);
+      if (cfg.pack === "pre") params.set("set", cfg.set || "1");
     }
     params.set("filter", filterSelect.value);
     location.href = appUrl(`/play?${params}`);

@@ -13,6 +13,7 @@ const START_RATING = 1500;
 const TITLES = {
   p0_tagged: "Phase 0 · Tagged check",
   p0_mixed: "Phase 0 · Untagged test",
+  pre: "Pre-alignment",
   p1: "Part 1 — Categorised tactics",
   p2: "Part 2 — Mixed ladder",
   p3: "Part 3 — Practice test",
@@ -154,8 +155,8 @@ async function findPuzzle(puzzleId) {
   const store = readStore();
   const state = store.tables.puzzle_state.find((s) => s.puzzle_id === puzzleId);
   const candidates = state?.pack
-    ? [state.pack, "p1", "p0_tagged", "p0_mixed", "p2", "p3"]
-    : ["p1", "p0_tagged", "p0_mixed", "p2", "p3"];
+    ? [state.pack, "pre", "p1", "p0_tagged", "p0_mixed", "p2", "p3"]
+    : ["pre", "p1", "p0_tagged", "p0_mixed", "p2", "p3"];
   const tried = new Set();
   for (const pack of candidates) {
     if (tried.has(pack)) continue;
@@ -186,7 +187,7 @@ async function findPhase0Example(exampleId) {
 function publicPuzzle(puzzle, reveal = false) {
   const pack = puzzle.pack;
   const themes = [...(puzzle.themes || [])].sort();
-  const showThemes = pack === "p1" || pack === "p0_tagged" || reveal;
+  const showThemes = pack === "p1" || pack === "p0_tagged" || pack === "pre" || reveal;
   const showRating = (pack !== "p3" && pack !== "p0_mixed") || reveal;
   const chess = new Chess(puzzle.start_fen);
   return {
@@ -202,6 +203,9 @@ function publicPuzzle(puzzle, reveal = false) {
     curriculum_index: puzzle.curriculum_index ?? null,
     ladder_index: puzzle.ladder_index ?? null,
     deck_index: puzzle.deck_index ?? null,
+    set_index: puzzle.set_index ?? null,
+    set_position: puzzle.set_position ?? null,
+    pre_index: puzzle.pre_index ?? null,
     solver_moves: (puzzle.solver_moves || []).length,
     mate_in: showThemes ? mateIn(themes) : null,
     game_url: showThemes || reveal ? puzzle.game_url || "" : "",
@@ -554,6 +558,40 @@ export function clientDashboard(meta) {
   };
 }
 
+export async function clientPreSets() {
+  const packData = await loadStaticPack("pre");
+  const data = readStore();
+  const states = new Map(data.tables.puzzle_state.map((s) => [s.puzzle_id, s]));
+  const groups = new Map();
+  for (const entry of packData.entries || []) {
+    const setIndex = entry.set_index || 1;
+    let group = groups.get(setIndex);
+    if (!group) {
+      group = {
+        set_index: setIndex,
+        number: setIndex,
+        count: 0,
+        min_rating: entry.rating,
+        max_rating: entry.rating,
+        solved: 0,
+        attempted: 0,
+        mistakes: 0,
+      };
+      groups.set(setIndex, group);
+    }
+    group.count += 1;
+    group.min_rating = Math.min(group.min_rating, entry.rating);
+    group.max_rating = Math.max(group.max_rating, entry.rating);
+    const state = states.get(entry.id);
+    if (state) {
+      group.attempted += 1;
+      if (state.solved) group.solved += 1;
+      if (state.wrong && !state.solved) group.mistakes += 1;
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.set_index - b.set_index);
+}
+
 export function clientMistakeAndSolvedRows() {
   const data = readStore();
   const mistakes = data.tables.puzzle_state
@@ -603,6 +641,7 @@ async function handleStaticDeck(params) {
   const track = params.get("track") || null;
   const filter = params.get("filter") || "all";
   const mode = params.get("mode") || null;
+  const setParam = params.get("set") || null;
 
   let entries = [];
   let title = "";
@@ -634,7 +673,21 @@ async function handleStaticDeck(params) {
     if (!pack) throw new Error("unknown pack");
     const [packData, siteMeta] = await Promise.all([loadStaticPack(pack), loadStaticMeta()]);
     entries = packData.entries || [];
-    if (pack === "p1" && track === "all") {
+    if (pack === "pre") {
+      const setNumber = Number.parseInt(setParam || "1", 10);
+      if (!Number.isFinite(setNumber) || setNumber < 1) {
+        throw new Error("unknown set");
+      }
+      entries = [...entries]
+        .sort(
+          (a, b) =>
+            (a.set_index || 0) - (b.set_index || 0) ||
+            (a.set_position || 0) - (b.set_position || 0),
+        )
+        .filter((p) => (p.set_index || 1) === setNumber);
+      if (!entries.length) throw new Error("unknown set");
+      title = `Pre-alignment · Set ${setNumber}`;
+    } else if (pack === "p1" && track === "all") {
       entries = [...entries].sort((a, b) => (a.curriculum_index || 0) - (b.curriculum_index || 0));
       title = "All Part 1";
     } else if (pack === "p1" && track) {
@@ -679,10 +732,17 @@ async function handleStaticDeck(params) {
       id: entry.id,
       index: items.length,
       rating: visiblePack !== "p3" && visiblePack !== "p0_mixed" ? entry.rating : null,
-      track: ["p1", "p0_tagged", "mixed"].includes(visiblePack) ? entry.track || null : null,
-      themes: ["p1", "p0_tagged", "mixed"].includes(visiblePack)
+      track: ["p1", "p0_tagged", "pre", "mixed"].includes(visiblePack)
+        ? entry.track || null
+        : null,
+      subtheme: ["p1", "p0_tagged", "pre", "mixed"].includes(visiblePack)
+        ? entry.subtheme || null
+        : null,
+      themes: ["p1", "p0_tagged", "pre", "mixed"].includes(visiblePack)
         ? [...(entry.themes || [])].sort()
         : null,
+      set_index: entry.set_index ?? null,
+      set_position: entry.set_position ?? null,
       state: statusOf(state),
     });
   }

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Pre-alignment{% endblock %}
+{% block content %}
+{% set pct = (merged.solved / merged.total * 100) if merged.total else 0 %}
+<div class="page-head simple">
+  <div>
+    <p class="eyebrow">Pre-alignment</p>
+    <h1>Find your starting level.</h1>
+    <p class="muted small">
+      10 rated sets of 6 puzzles · ratings 800–3000 on a normal curve ·
+      10:00 per puzzle (up to 1 hour per set).
+    </p>
+  </div>
+  <div class="btn-row">
+    <a class="btn sm ghost" href="{{ url('/stats') }}">Progress</a>
+    <a class="btn sm ghost" href="{{ url('/review') }}">Review</a>
+  </div>
+</div>
+
+<section class="all-card">
+  <div>
+    <h2>All sets</h2>
+    <div class="small muted">
+      {{ merged.solved }} solved · {{ merged.mistakes }} to fix ·
+      every set mixes the 13 motifs and their subtags.
+    </div>
+  </div>
+  <div class="progress">
+    <div class="progress-row"><span id="pre-merged-count">{{ merged.solved }} / {{ merged.total }}</span><span id="pre-merged-pct">{{ pct | round(0) | int }}%</span></div>
+    <div class="bar"><span id="pre-merged-bar" style="width: {{ pct }}%"></span></div>
+    <div class="btn-row" style="margin-top: 12px">
+      <a class="btn primary" id="pre-merged-cta" href="{{ url('/play?pack=pre&set=' ~ next_set) }}">{% if merged.solved %}Continue set {{ next_set }}{% else %}Start set 1{% endif %}</a>
+    </div>
+  </div>
+</section>
+
+<div class="track-grid">
+  {% for s in sets %}
+  {% set spct = (s.solved / s.count * 100) if s.count else 0 %}
+  <a class="track" href="{{ url('/play?pack=pre&set=' ~ s.number) }}" data-pre-set="{{ s.number }}" data-count="{{ s.count }}">
+    <div class="head">
+      <span class="num">Set {{ s.number }}</span>
+      <span class="name">Rated {{ s.min_rating }}–{{ s.max_rating }}</span>
+    </div>
+    <div class="range" data-pre-set-range>
+      {{ s.solved }} / {{ s.count }} solved{% if s.mistakes %} · <span style="color:var(--red)">{{ s.mistakes }} to fix</span>{% endif %} · 10:00 each
+    </div>
+    <div class="bar"><span data-pre-set-bar style="width: {{ spct }}%"></span></div>
+    <span class="qty">{{ s.count }} puzzles</span>
+  </a>
+  {% endfor %}
+</div>
+
+<p class="muted small" style="margin-top: 18px">
+  Each puzzle is scored on its first completion and counts toward your puzzle
+  rating. The board timer is 10 minutes per puzzle; use it as a guide rather
+  than a hard stop. Every set includes easy and hard positions from all 13
+  Thematic Practice tracks, including expanded subtags such as pins, skewers,
+  f7/f2 and h7/g7 sacrifices, discovered checks, quiet moves, and more.
+</p>
+{% endblock %}

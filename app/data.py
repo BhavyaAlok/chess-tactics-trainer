@@ -17,6 +17,7 @@ from tactics.config import (
     PHASE0_CHAPTERS_DIR,
     PHASE0_LEARN_FILE,
     PHASE0_PACK_FILES,
+    PREALIGNMENT_PACK_FILE,
 )
 
 from . import admin_state, candidates
@@ -27,6 +28,9 @@ SLOT_FIELDS = (
     "curriculum_index",
     "ladder_index",
     "deck_index",
+    "set_index",
+    "set_position",
+    "pre_index",
     "target_rating",
     "subtheme",
 )
@@ -73,6 +77,14 @@ class PackStore:
                 entry["slot_id"] = entry["id"]
             self.originals[key] = entries
             self.packs[key] = payload
+        if PREALIGNMENT_PACK_FILE.exists():
+            payload = json.loads(PREALIGNMENT_PACK_FILE.read_text(encoding="utf-8"))
+            entries = payload["puzzles"]
+            for entry in entries:
+                entry["pack"] = "pre"
+                entry["slot_id"] = entry["id"]
+            self.originals["pre"] = entries
+            self.packs["pre"] = payload
         if PHASE0_LEARN_FILE.exists():
             learn_payload = json.loads(PHASE0_LEARN_FILE.read_text(encoding="utf-8"))
             for ch in learn_payload.get("chapters", []):
@@ -174,7 +186,9 @@ class PackStore:
     def meta(self, pack: str) -> dict:
         return self.packs[pack]["meta"]
 
-    def ordered(self, pack: str, track: str | None = None) -> list[dict]:
+    def ordered(
+        self, pack: str, track: str | None = None, set_no: int | None = None
+    ) -> list[dict]:
         entries = self.entries(pack)
         if pack == "p1":
             if track and track != "all":
@@ -186,7 +200,31 @@ class PackStore:
             entries = sorted(entries, key=lambda p: p.get("ladder_index", 0))
         elif pack in ("p3", "p0_mixed"):
             entries = sorted(entries, key=lambda p: p.get("deck_index", 0))
+        elif pack == "pre":
+            entries = sorted(
+                entries,
+                key=lambda p: (p.get("set_index", 0), p.get("set_position", 0)),
+            )
+            if set_no is not None:
+                entries = [p for p in entries if p.get("set_index") == set_no]
         return entries
+
+    def pre_sets(self) -> list[dict]:
+        """Per-set metadata for the Pre-alignment hub."""
+        entries = self.entries("pre")
+        out: list[dict] = []
+        for set_index in sorted({p.get("set_index", 0) for p in entries}):
+            items = [p for p in entries if p.get("set_index") == set_index]
+            ratings = [p["rating"] for p in items]
+            out.append(
+                {
+                    "set_index": set_index,
+                    "count": len(items),
+                    "min_rating": min(ratings) if ratings else 0,
+                    "max_rating": max(ratings) if ratings else 0,
+                }
+            )
+        return out
 
     def phase0_chapters(self) -> list[dict]:
         return list(self.learn_chapters)

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -22,6 +22,7 @@ from .templating import APP_DIR, ASSET_VERSION, admin_enabled, render, templates
 TITLES = {
     "p0_tagged": "Phase 0 · Tagged check",
     "p0_mixed": "Phase 0 · Untagged test",
+    "pre": "Pre-alignment",
     "p1": "Part 1 — Categorised tactics",
     "p2": "Part 2 — Mixed ladder",
     "p3": "Part 3 — Practice test",
@@ -33,7 +34,9 @@ async def lifespan(app: FastAPI):
     store.load()
     db.init()
     app.state.pack_totals = {
-        key: len(store.entries(key)) for key in ("p1", "p2", "p3")
+        key: len(store.entries(key))
+        for key in ("pre", "p1", "p2", "p3")
+        if key in store.packs
     }
     app.state.phase0_totals = {
         key: len(store.packs[key]["puzzles"])
@@ -105,6 +108,15 @@ def home(request: Request):
             "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p0_total},
         },
         {
+            "key": "pre",
+            "title": "Pre-alignment",
+            "subtitle": "10 sets · 60 puzzles",
+            "blurb": "",
+            "href": "/prealignment",
+            "progress": d["per_pack"].get("pre", {}),
+            "meta": store.meta("pre") if "pre" in store.packs else {},
+        },
+        {
             "key": "p1",
             "title": "Thematic Practice",
             "subtitle": f"{len(PART1_TRACKS)} tracks",
@@ -115,6 +127,58 @@ def home(request: Request):
         },
     ]
     return render(request, "home.html", d=d, cards=cards, active="home")
+
+
+def _prealignment_sets() -> list[dict]:
+    states = db.all_states()
+    entries = store.entries("pre") if "pre" in store.packs else []
+    limit = store.meta("pre").get("time_limit_seconds", 600) if "pre" in store.packs else 600
+    sets = []
+    for info in store.pre_sets():
+        items = [e for e in entries if e.get("set_index") == info["set_index"]]
+        set_states = [states.get(e["id"]) for e in items]
+        solved = sum(1 for s in set_states if s and s["solved"])
+        mistakes = sum(
+            1 for s in set_states if s and s["wrong"] and not s["solved"]
+        )
+        sets.append(
+            {
+                **info,
+                "number": info["set_index"],
+                "solved": solved,
+                "attempted": sum(1 for s in set_states if s),
+                "mistakes": mistakes,
+                "seconds_per_puzzle": limit,
+                "total_seconds": limit * info["count"],
+            }
+        )
+    return sets
+
+
+@app.get("/prealignment", response_class=HTMLResponse)
+def prealignment(request: Request):
+    d = _dashboard()
+    sets = _prealignment_sets()
+    total = sum(item["count"] for item in sets)
+    merged = {
+        "total": total,
+        "solved": sum(item["solved"] for item in sets),
+        "attempted": sum(item["attempted"] for item in sets),
+        "mistakes": sum(item["mistakes"] for item in sets),
+    }
+    return render(
+        request,
+        "prealignment.html",
+        d=d,
+        sets=sets,
+        merged=merged,
+        next_set=next(
+            (item["number"] for item in sets if item["solved"] < item["count"]),
+            sets[0]["number"] if sets else 1,
+        ),
+        meta=store.meta("pre") if "pre" in store.packs else {},
+        active="pre",
+    )
 
 
 @app.get("/part1", response_class=HTMLResponse)
@@ -162,6 +226,7 @@ def play(
     mode: str | None = None,
     filter: str = "all",
     start: str | None = None,
+    set_no: int | None = Query(None, alias="set"),
 ):
     if mode in ("mistakes", "due", "solved"):
         title = {
@@ -178,18 +243,30 @@ def play(
         if pack not in store.packs:
             raise HTTPException(404, "unknown pack")
         title = TITLES[pack]
-        if pack == "p1" and track == "all":
+        if pack == "pre":
+            set_count = store.meta("pre").get("sets", 10)
+            if set_no is None:
+                set_no = 1
+            if not 1 <= set_no <= set_count:
+                raise HTTPException(404, "unknown set")
+            title = f"Pre-alignment · Set {set_no}"
+            subtitle = (
+                f"Rated set {set_no} of {set_count} · 6 puzzles · "
+                "10:00 per puzzle (up to 1 hour)."
+            )
+        elif pack == "p1" and track == "all":
             title = "All Part 1"
         elif pack == "p1" and track:
             label = next((t.label for t in PART1_TRACKS if t.key == track), track)
             title = f"Part 1 · {label}"
-        subtitle = {
-            "p0_tagged": "Phase 0 tagged readiness check: 50 positions climbing from ~1000 to ~1400 (unrated).",
-            "p0_mixed": "Phase 0 untagged test: 100 shuffled positions (~1000–1600), motifs hidden until solved (unrated).",
-            "p1": "Solve each position. The track's difficulty climbs as you go.",
-            "p2": "Themes stay hidden. Difficulty climbs from 1500 to 2400.",
-            "p3": "Practice test: shuffled, first attempt scored, retries allowed.",
-        }[pack]
+        if pack != "pre":
+            subtitle = {
+                "p0_tagged": "Phase 0 tagged readiness check: 50 positions climbing from ~1000 to ~1400 (unrated).",
+                "p0_mixed": "Phase 0 untagged test: 100 shuffled positions (~1000–1600), motifs hidden until solved (unrated).",
+                "p1": "Solve each position. The track's difficulty climbs as you go.",
+                "p2": "Themes stay hidden. Difficulty climbs from 1500 to 2400.",
+                "p3": "Practice test: shuffled, first attempt scored, retries allowed.",
+            }[pack]
     track_labels = {t.key: t.label for t in PART1_TRACKS}
     track_labels["extra"] = "Extra tactics"
     return render(
@@ -202,8 +279,15 @@ def play(
         mode=mode,
         filter=filter,
         start=start or "",
+        set_no=set_no or "",
         track_labels=track_labels,
-        active="phase0" if pack in ("p0_tagged", "p0_mixed") else (pack or "review"),
+        active=(
+            "pre"
+            if pack == "pre"
+            else "phase0"
+            if pack in ("p0_tagged", "p0_mixed")
+            else (pack or "review")
+        ),
     )
 
 
@@ -294,6 +378,7 @@ def api_deck(
     track: str | None = None,
     filter: str = "all",
     mode: str | None = None,
+    set_no: int | None = Query(None, alias="set"),
 ):
     states = db.all_states()
     now = db.now_iso()
@@ -315,7 +400,14 @@ def api_deck(
     else:
         if pack not in store.packs:
             raise HTTPException(404, "unknown pack")
-        entries = store.ordered(pack, track)
+        if pack == "pre":
+            set_count = store.meta("pre").get("sets", 10)
+            if set_no is None:
+                set_no = 1
+            if not 1 <= set_no <= set_count:
+                raise HTTPException(404, "unknown set")
+            title = f"Pre-alignment · Set {set_no}"
+        entries = store.ordered(pack, track, set_no)
         if pack == "p1" and track == "all":
             title = "All Part 1"
         elif pack == "p1" and track:
@@ -323,7 +415,7 @@ def api_deck(
                 raise HTTPException(404, "unknown track")
             label = next((t.label for t in PART1_TRACKS if t.key == track), track)
             title = f"Part 1 · {label}"
-        else:
+        elif pack != "pre":
             title = TITLES[pack]
         meta = store.meta(pack)
 
@@ -374,14 +466,21 @@ def api_deck(
                 ),
                 "track": (
                     entry.get("track")
-                    if visible_pack in ("p1", "p0_tagged", "mixed")
+                    if visible_pack in ("p1", "p0_tagged", "pre", "mixed")
+                    else None
+                ),
+                "subtheme": (
+                    entry.get("subtheme")
+                    if visible_pack in ("p1", "p0_tagged", "pre", "mixed")
                     else None
                 ),
                 "themes": (
                     sorted(entry.get("themes") or [])
-                    if visible_pack in ("p1", "p0_tagged", "mixed")
+                    if visible_pack in ("p1", "p0_tagged", "pre", "mixed")
                     else None
                 ),
+                "set_index": entry.get("set_index"),
+                "set_position": entry.get("set_position"),
                 "state": status(state),
             }
         )

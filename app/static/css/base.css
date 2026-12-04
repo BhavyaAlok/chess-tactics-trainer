@@ -334,6 +334,7 @@ code, .mono { font-family: var(--mono); }
 .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .panel-head h2 { font-size: 18px; }
 .timer { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--yellow); }
+.timer.low { color: var(--red); }
 .badge {
   display: inline-flex;
   align-items: center;
@@ -785,7 +786,7 @@ body {
   max-width: 980px;
   margin: 30px auto 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 .choice {
@@ -843,6 +844,8 @@ body {
   font-weight: 700;
   color: var(--accent);
 }
+.choice-pre .choice-label,
+.choice-pre .choice-cta { color: var(--yellow); }
 
 .home-stats {
   max-width: 980px;

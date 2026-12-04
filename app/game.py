@@ -44,7 +44,7 @@ def mate_in(themes) -> int | None:
 def public_puzzle(puzzle: dict, *, reveal: bool = False) -> dict:
     pack = puzzle["pack"]
     themes = sorted(puzzle.get("themes") or [])
-    show_themes = pack in ("p1", "p0_tagged") or reveal
+    show_themes = pack in ("p1", "p0_tagged", "pre") or reveal
     show_rating = pack not in ("p3", "p0_mixed") or reveal
     note = admin_state.get_note(puzzle["id"])
     data = {
@@ -60,6 +60,9 @@ def public_puzzle(puzzle: dict, *, reveal: bool = False) -> dict:
         "curriculum_index": puzzle.get("curriculum_index"),
         "ladder_index": puzzle.get("ladder_index"),
         "deck_index": puzzle.get("deck_index"),
+        "set_index": puzzle.get("set_index"),
+        "set_position": puzzle.get("set_position"),
+        "pre_index": puzzle.get("pre_index"),
         "solver_moves": len(puzzle.get("solver_moves") or []),
         "mate_in": mate_in(themes) if show_themes else None,
         "game_url": (puzzle.get("game_url") or "") if (show_themes or reveal) else "",
