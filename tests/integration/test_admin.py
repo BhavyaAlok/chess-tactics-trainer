@@ -5,74 +5,9 @@ use an in-memory fake with the same interface instead of depending on it.
 """
 from __future__ import annotations
 
-import copy
-
-import pytest
-from fastapi.testclient import TestClient
-
-from app import admin_state, candidates, db
-from app.data import store
-from app.main import app
+from app.content.store import store
 
 CANDIDATE_ID = "candTEST01"
-
-
-def _candidate() -> dict:
-    base = copy.deepcopy(store.originals["p2"][0])
-    base["id"] = CANDIDATE_ID
-    base["pack"] = None
-    return {
-        "id": CANDIDATE_ID,
-        "fen": base["fen"],
-        "start_fen": base["start_fen"],
-        "moves": list(base["moves"]),
-        "solver_moves": list(base["solver_moves"]),
-        "rating": base["rating"],
-        "rd": base["rd"],
-        "popularity": base["popularity"],
-        "plays": base["plays"],
-        "themes": ["fork", "middlegame"],
-        "game_url": base.get("game_url", ""),
-        "opening_tags": list(base.get("opening_tags") or []),
-    }
-
-
-@pytest.fixture()
-def admin_client(tmp_path, monkeypatch):
-    db.close()
-    monkeypatch.setattr(admin_state, "PATH", tmp_path / "admin.json")
-    admin_state._state = None
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "progress.db")
-    db._conn = None
-
-    store.load()
-    candidate = _candidate()
-    monkeypatch.setattr(candidates, "available", lambda: True)
-    monkeypatch.setattr(
-        candidates,
-        "meta",
-        lambda: {
-            "count": 1,
-            "min_rating": candidate["rating"],
-            "max_rating": candidate["rating"],
-            "themes": len(candidate["themes"]),
-            "seed": 1,
-        },
-    )
-    monkeypatch.setattr(
-        candidates,
-        "get",
-        lambda cid: {**candidate, "id": cid},
-    )
-    monkeypatch.setattr(candidates, "search", lambda **kwargs: [candidate])
-    store.load()
-
-    with TestClient(app) as client:
-        yield client, candidate
-
-    admin_state.reset()
-    store.load()
-    db.close()
 
 
 def test_admin_pages_render(admin_client):

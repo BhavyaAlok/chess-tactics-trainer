@@ -1,6 +1,7 @@
 """Shared Jinja2 template configuration and render helper."""
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 
@@ -9,10 +10,23 @@ from fastapi.templating import Jinja2Templates
 
 from tactics.config import PART1_TRACKS
 
-from . import db
+from . import progress
 
 APP_DIR = Path(__file__).resolve().parent
-ASSET_VERSION = "20261202-7"
+
+
+def _asset_version() -> str:
+    """Fingerprint of our own JS/CSS so browsers refetch exactly when it changes."""
+    digest = hashlib.sha1()
+    for folder in ("js", "css"):
+        for path in sorted((APP_DIR / "static" / folder).rglob("*")):
+            if path.is_file():
+                digest.update(path.relative_to(APP_DIR).as_posix().encode())
+                digest.update(path.read_bytes())
+    return digest.hexdigest()[:10]
+
+
+ASSET_VERSION = _asset_version()
 
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
@@ -31,7 +45,7 @@ def admin_enabled() -> bool:
 
 
 def _apply_defaults(context: dict, *, pack_totals: dict[str, int], base_path: str, static_mode: bool, rating: int | None = None) -> dict:
-    context.setdefault("rating", db.user_rating() if rating is None else rating)
+    context.setdefault("rating", progress.user_rating() if rating is None else rating)
     context.setdefault("active", "")
     context.setdefault("pack_totals", pack_totals)
     context.setdefault("total_puzzles", sum(pack_totals.values()))

@@ -7,10 +7,12 @@ import chess
 import pytest
 from fastapi.testclient import TestClient
 
-from app import admin_phase0 as admin_phase0_mod, admin_state, data as data_mod, db
-from app.data import store
-from app.game import validate_move
+from app import progress
+from app.content import store as store_module
+from app.content.store import store
+from app.domain.game import validate_move
 from app.main import app
+from app.routes import admin_phase0 as admin_phase0_mod
 from tactics.config import (
     PACK_FILES,
     PART1_TRACKS,
@@ -22,15 +24,8 @@ from tactics.lichess import normalize_fen
 
 
 @pytest.fixture(scope="module")
-def client(tmp_path_factory):
-    db.close()
-    db.DB_PATH = tmp_path_factory.mktemp("phase0_progress") / "progress.db"
-    db._conn = None
-    admin_state.reset()
-    store.load()
-    with TestClient(app) as test_client:
-        yield test_client
-    db.close()
+def client(shared_client):
+    return shared_client
 
 
 def test_phase0_packs_counts_and_zero_collisions():
@@ -142,7 +137,7 @@ def test_phase0_pages_and_unrated_flows(client):
     assert mixed_pub["rating"] is None and mixed_pub["themes"] is None
 
     # Learn example completion marks progress without touching Elo.
-    rating_before = db.user_rating()
+    rating_before = progress.user_rating()
     ex = store.phase0_chapter("mate_in_1")["examples"][0]
     hint = client.get("/api/phase0/hint", params={"example_id": ex["id"], "ply": 0}).json()
     assert hint["from"] and hint["to"]
@@ -153,8 +148,8 @@ def test_phase0_pages_and_unrated_flows(client):
     ).json()
     assert attempt["completed"] is True
     assert attempt["arrows"]
-    assert db.user_rating() == rating_before
-    assert ex["id"] in db.phase0_completed_map().get("mate_in_1", set())
+    assert progress.user_rating() == rating_before
+    assert ex["id"] in progress.phase0_completed_map().get("mate_in_1", set())
 
     # Solving/missing in p0_tagged and p0_mixed also leaves Elo unchanged.
     p0_puz = next(
@@ -174,10 +169,11 @@ def test_phase0_pages_and_unrated_flows(client):
         },
     ).json()
     assert res["recorded"]["delta"] == 0
-    assert db.user_rating() == rating_before
+    assert progress.user_rating() == rating_before
 
 
-def test_phase0_admin_review_and_per_chapter_edits(tmp_path, monkeypatch):
+def test_phase0_admin_review_and_per_chapter_edits(state_dir, monkeypatch):
+    tmp_path = state_dir
     # Copy chapter lesson.json files into an isolated temp chapters directory.
     temp_chapters = tmp_path / "chapters"
     for track in PART1_TRACKS:
@@ -188,12 +184,8 @@ def test_phase0_admin_review_and_per_chapter_edits(tmp_path, monkeypatch):
         (dst_dir / "lesson.json").write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
     (temp_chapters / "fork" / "notes.md").write_text("Test note for fork", encoding="utf-8")
 
-    monkeypatch.setattr(data_mod, "PHASE0_CHAPTERS_DIR", temp_chapters)
+    monkeypatch.setattr(store_module, "PHASE0_CHAPTERS_DIR", temp_chapters)
     monkeypatch.setattr(admin_phase0_mod, "PHASE0_CHAPTERS_DIR", temp_chapters)
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "phase0_admin.db")
-    db.close()
-    db._conn = None
-    store.load()
 
     with TestClient(app) as c:
         assert c.get("/admin/phase0").status_code == 200
@@ -243,4 +235,6 @@ def test_phase0_admin_review_and_per_chapter_edits(tmp_path, monkeypatch):
         # Delete the added test concept cleanly.
         deleted = c.post("/api/admin/phase0/fork/concept/delete", json={"id": concept["id"]})
         assert deleted.status_code == 200
-    db.close()
+
+    monkeypatch.undo()
+    store.load()  # the store was loaded from the temporary chapters above

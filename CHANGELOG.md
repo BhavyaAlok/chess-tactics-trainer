@@ -2,6 +2,59 @@
 
 Notable changes to Chess Tactics Player, newest first.
 
+## 2026-12-05
+
+### Testing
+
+- Added a **live-server end-to-end suite** (`tests/e2e/`). It starts the real
+  app with `uvicorn` on a free port and throwaway state, then drives it over
+  HTTP: every page renders inside the app shell, the play page has its board
+  mount point, every referenced CSS/JS asset and ES-module import resolves,
+  every deck lists loadable puzzles, a puzzle can be played to completion
+  (wrong move, hint, opponent replies, solve) and shows up in Review/Stats, a
+  Phase 0 lesson example can be completed, and export → reset → import
+  round-trips. It needs no browser, Playwright or Node.
+- Grew the suite from 58 to 335 tests (≈98 % line coverage of `app/`),
+  organised as `tests/unit/`, `tests/integration/` and `tests/e2e/`: new unit
+  tests for Elo, spaced repetition, the progress repository, import/export,
+  admin state, the candidate pool, the pack store, deck rules, custom puzzles
+  and the admin catalogue, plus HTTP-contract tests for error paths,
+  validation, deck filters, cache headers and the Admin/Phase 0 admin APIs.
+- Shared fixtures in `tests/conftest.py` isolate the progress database and
+  admin state per test, so tests can no longer touch `data/progress.db` or
+  `data/admin.json`.
+- Added a **Tests** GitHub Actions workflow (unit + integration with coverage,
+  then end-to-end) and `pytest-cov` to `requirements-dev.txt`.
+
+### Refactor (no behaviour change)
+
+- Split the 500-line `app/main.py` into an app factory plus routers under
+  `app/routes/` (`pages`, `puzzles`, `learner`, `phase0`, `admin`,
+  `admin_phase0`).
+- Replaced `app/db.py` with the `app/progress/` package: `connection`,
+  pure `rating` and `srs` logic, `repository`, `dashboard` and `portability`.
+- Grouped the rest by role: `app/domain/` (puzzle rules, pack rules, public
+  puzzle view), `app/content/` (pack store, admin state, candidate pool) and
+  `app/services/` (deck building, page view-models, completion recording and
+  the Admin catalogue).
+- Pack rules (titles, which packs hide themes or ratings, ordering, which are
+  rated) now live in one module, `app/domain/packs.py`, instead of being
+  repeated across routes, `db` and `game`.
+- One `puzzle_or_404` dependency and one `rule_errors()` helper replace about
+  ten copies of the same 404/400 handling; Admin Mode is gated by a router
+  dependency instead of at include time.
+- The asset cache-busting version is now a hash of the JS/CSS files rather
+  than a hand-bumped string.
+- `CTART_PROGRESS_DB` and `CTART_ADMIN_STATE` environment variables can point
+  the app at other state files (used by the end-to-end tests).
+
+### Fixes
+
+- Importing a malformed progress file (non-list tables, non-object rows,
+  rows that violate the schema) now returns HTTP 400 and leaves existing
+  progress untouched instead of failing with a server error.
+- `/api/import` no longer runs blocking SQLite work on the event loop.
+
 ## 2026-12-02
 
 ### Overview

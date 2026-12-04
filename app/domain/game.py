@@ -6,10 +6,7 @@ from urllib.parse import quote
 import chess
 import chess.pgn
 
-from . import admin_state
-
 MATE_THEME_PREFIX = "mateIn"
-DRAW_THEMES = {"defensiveMove", "equality"}
 
 
 def _position_after(puzzle: dict, ply: int) -> chess.Board:
@@ -28,7 +25,7 @@ def _board_at(puzzle: dict, ply: int) -> chess.Board:
     return _position_after(puzzle, ply)
 
 
-def _orientation(fen: str) -> str:
+def orientation(fen: str) -> str:
     return "w" if chess.Board(fen).turn == chess.WHITE else "b"
 
 
@@ -39,35 +36,6 @@ def mate_in(themes) -> int | None:
         if t.startswith(MATE_THEME_PREFIX) and t[len(MATE_THEME_PREFIX) :].isdigit()
     ]
     return min(values) if values else None
-
-
-def public_puzzle(puzzle: dict, *, reveal: bool = False) -> dict:
-    pack = puzzle["pack"]
-    themes = sorted(puzzle.get("themes") or [])
-    show_themes = pack in ("p1", "p0_tagged") or reveal
-    show_rating = pack not in ("p3", "p0_mixed") or reveal
-    note = admin_state.get_note(puzzle["id"])
-    data = {
-        "id": puzzle["id"],
-        "pack": pack,
-        "start_fen": puzzle["start_fen"],
-        "orientation": _orientation(puzzle["start_fen"]),
-        "rating": puzzle["rating"] if show_rating else None,
-        "themes": themes if show_themes else None,
-        "track": puzzle.get("track"),
-        "subtheme": puzzle.get("subtheme"),
-        "track_index": puzzle.get("track_index"),
-        "curriculum_index": puzzle.get("curriculum_index"),
-        "ladder_index": puzzle.get("ladder_index"),
-        "deck_index": puzzle.get("deck_index"),
-        "solver_moves": len(puzzle.get("solver_moves") or []),
-        "mate_in": mate_in(themes) if show_themes else None,
-        "game_url": (puzzle.get("game_url") or "") if (show_themes or reveal) else "",
-        "note_before": note["before"],
-        "note_after": note["after"] if reveal else "",
-        "source": "lichess",
-    }
-    return data
 
 
 def validate_move(puzzle: dict, uci: str, ply: int) -> dict:

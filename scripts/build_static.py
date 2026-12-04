@@ -6,13 +6,14 @@ import json
 import shutil
 from pathlib import Path
 
-from app import admin_state
-from app.data import PackStore
+from app.content import admin_state
+from app.content.store import PackStore
+from app.domain import packs
 from app.templating import APP_DIR, render_html
 from tactics.analysis import build_report as build_category_analysis
 from tactics.config import PART1_TRACKS, ROOT
 
-EXPORT_PACKS = ("p0_tagged", "p0_mixed", "p1", "p2", "p3")
+EXPORT_PACKS = (*packs.PHASE0_PACKS, *packs.CURRICULUM_PACKS)
 ADMIN_STATIC_FILES = {
     Path("js/admin.js"),
     Path("js/admin_phase0.js"),
@@ -111,18 +112,9 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
 
     _copy_static(out_dir / "static")
 
-    pack_totals = {
-        key: len(store.entries(key)) for key in ("p1", "p2", "p3") if key in store.packs
-    }
-    phase0_totals = {
-        key: len(store.packs[key]["puzzles"])
-        for key in ("p0_tagged", "p0_mixed")
-        if key in store.packs
-    }
-    track_meta = {
-        t["key"]: t
-        for t in store.manifest.get("report", {}).get("part1", {}).get("tracks", [])
-    }
+    pack_totals = store.pack_totals()
+    phase0_totals = store.phase0_totals()
+    track_meta = store.track_meta()
     track_labels = {t.key: t.label for t in PART1_TRACKS}
     track_labels["extra"] = "Extra tactics"
 

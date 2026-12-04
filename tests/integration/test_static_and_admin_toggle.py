@@ -11,9 +11,10 @@ from app.main import app
 from scripts.build_static import build_static
 from tactics.config import PART1_TRACKS
 
+ROOT = Path(__file__).resolve().parents[2]
 
-def test_enable_admin_false_blocks_admin_routes_and_links(tmp_path, monkeypatch):
-    monkeypatch.setattr("app.db.DB_PATH", tmp_path / "test_admin_off.db")
+
+def test_enable_admin_false_blocks_admin_routes_and_links(state_dir, monkeypatch):
     monkeypatch.setenv("ENABLE_ADMIN", "false")
 
     with TestClient(app) as client:
@@ -80,7 +81,7 @@ def test_build_static_bundle_excludes_admin_and_prefixes_base_path(tmp_path):
 
 
 def test_public_js_files_use_relative_imports():
-    js_dir = Path("app/static/js")
+    js_dir = ROOT / "app" / "static" / "js"
     for name in ("backend.js", "board_utils.js", "phase0_lesson.js", "play.js", "static_hydrate.js"):
         src = (js_dir / name).read_text(encoding="utf-8")
         assert not re.search(r"""from\s+["']/static/""", src), f"Root-relative import in {name}"

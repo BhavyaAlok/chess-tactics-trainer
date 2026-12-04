@@ -2,20 +2,14 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app import db
-from app.data import store
-from app.main import app
+from app import progress
+from app.content.store import store
 
 
 @pytest.fixture(scope="module")
-def client(tmp_path_factory):
-    db.DB_PATH = tmp_path_factory.mktemp("progress") / "progress.db"
-    db._conn = None
-    with TestClient(app) as test_client:
-        yield test_client
-    db.close()
+def client(shared_client):
+    return shared_client
 
 
 @pytest.fixture(scope="module")
@@ -166,7 +160,7 @@ def test_hint_or_wrong_move_marks_mistake_and_lowers_rating(client):
     # Pick an entry-level p1 puzzle (~1200) so pure Elo score=0.0 produces a negative delta even at K=2.
     deck = client.get("/api/deck", params={"pack": "p1", "track": "mate_in_1"}).json()
     puzzle = store.get(deck["items"][0]["id"])
-    rating_before = db.user_rating()
+    rating_before = progress.user_rating()
 
     response = client.post(
         "/api/attempt",
@@ -187,7 +181,7 @@ def test_hint_or_wrong_move_marks_mistake_and_lowers_rating(client):
     assert state["wrong"] == 1
     assert state["last_result"] == "missed"
     assert state["box"] == 1
-    assert state["due_at"] <= db.now_iso()
+    assert state["due_at"] <= progress.now_iso()
 
     due = client.get("/api/deck", params={"mode": "due"}).json()
     assert puzzle["id"] in {item["id"] for item in due["items"]}
@@ -224,9 +218,9 @@ def test_wrong_move_completion_lowers_rating(client):
         store.get(item["id"])
         for item in p2_deck["items"]
         if len(store.get(item["id"])["solver_moves"]) == 1
-        and db.get_state(item["id"]) is None
+        and progress.get_state(item["id"]) is None
     )
-    rating_before = db.user_rating()
+    rating_before = progress.user_rating()
     response = client.post(
         "/api/attempt",
         json={
@@ -250,10 +244,10 @@ def test_skip_after_wrong_move_records_mistake_and_lowers_rating(client):
     puzzles = [
         store.get(item["id"])
         for item in p2_deck["items"]
-        if db.get_state(item["id"]) is None
+        if progress.get_state(item["id"]) is None
     ]
     clean_skip = puzzles[0]
-    rating_before = db.user_rating()
+    rating_before = progress.user_rating()
     res_clean = client.post(
         "/api/finish",
         json={
@@ -266,8 +260,8 @@ def test_skip_after_wrong_move_records_mistake_and_lowers_rating(client):
         },
     ).json()
     assert res_clean["recorded"] is None
-    assert db.user_rating() == rating_before
-    assert db.get_state(clean_skip["id"]) is None
+    assert progress.user_rating() == rating_before
+    assert progress.get_state(clean_skip["id"]) is None
 
     failed_skip = puzzles[1]
     res_failed = client.post(
@@ -308,7 +302,7 @@ def test_export_reset_and_import(client):
 
     imported = client.post("/api/import", json=exported).json()
     assert imported["imported"]["puzzle_state"] == len(exported["tables"]["puzzle_state"])
-    assert imported["rating"] == db.user_rating()
-    states = db.all_states()
+    assert imported["rating"] == progress.user_rating()
+    states = progress.all_states()
     assert len(states) == len(exported["tables"]["puzzle_state"])
     assert exported["tables"]["meta"] == rating

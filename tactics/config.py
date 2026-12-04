@@ -1,6 +1,7 @@
 """Shared configuration for the dataset pipeline and the app."""
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,10 +11,12 @@ RAW_DIR = DATA_DIR / "raw"
 WORK_DIR = DATA_DIR / "work"
 PACK_DIR = DATA_DIR / "packs"
 FIXTURE_DIR = DATA_DIR / "fixtures"
-PROGRESS_DB = DATA_DIR / "progress.db"
+# CTART_PROGRESS_DB / CTART_ADMIN_STATE let a server run against throwaway
+# state (used by the end-to-end tests) without touching the real files.
+PROGRESS_DB = Path(os.environ.get("CTART_PROGRESS_DB") or DATA_DIR / "progress.db")
 CANDIDATES_DB = DATA_DIR / "candidates.db"
 CANDIDATES_META_PATH = DATA_DIR / "candidates.meta.json"
-ADMIN_PATH = DATA_DIR / "admin.json"
+ADMIN_PATH = Path(os.environ.get("CTART_ADMIN_STATE") or DATA_DIR / "admin.json")
 
 SOURCE_URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
 SOURCE_PATH = RAW_DIR / "lichess_db_puzzle.csv.zst"

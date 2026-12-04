@@ -8,19 +8,19 @@ from pathlib import Path
 
 import chess
 import pytest
-from fastapi.testclient import TestClient
 
-from app import admin_state, db
-from app.data import store
-from app.main import app
+from app import progress
+from app.content import admin_state
+from app.content.store import store
 from tactics.build import _merge_curriculum
 from tactics.config import PART1_MAX_SOLVER_MOVES, PART1_TOTAL, PART1_TRACKS, Track
 from tactics.lichess import normalize_fen
 from tactics.models import Puzzle
 from tactics.sampling import Pool, select_track
 
-PLAY_JS = Path(__file__).resolve().parents[1] / "app" / "static" / "js" / "play.js"
-BOARD_UTILS_JS = Path(__file__).resolve().parents[1] / "app" / "static" / "js" / "board_utils.js"
+ROOT = Path(__file__).resolve().parents[2]
+PLAY_JS = ROOT / "app" / "static" / "js" / "play.js"
+BOARD_UTILS_JS = ROOT / "app" / "static" / "js" / "board_utils.js"
 
 
 def _js_track_labels() -> set[str]:
@@ -68,18 +68,8 @@ def _make_puzzle(
 
 
 @pytest.fixture()
-def isolated_client(tmp_path, monkeypatch):
-    db.close()
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "progress.db")
-    db._conn = None
-    monkeypatch.setattr(admin_state, "PATH", tmp_path / "admin.json")
-    admin_state._state = None
-    store.load()
-    with TestClient(app) as client:
-        yield client
-    admin_state.reset()
-    store.load()
-    db.close()
+def isolated_client(client):
+    return client
 
 
 def test_part1_track_indices_and_store_ordering():
@@ -351,7 +341,7 @@ def test_synthetic_track_reorg_add_and_remove():
 def test_app_survives_removed_chapter_and_orphan_progress(isolated_client):
     # Simulate historical progress referencing a removed Part 1 chapter / puzzle ID
     # and an orphaned pending puzzle in admin.json.
-    db.record_completion(
+    progress.record_completion(
         puzzle_id="removed_p1_id",
         pack="p1",
         track="removed_chapter",

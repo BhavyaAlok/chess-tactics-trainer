@@ -300,30 +300,65 @@ the solver-only moves.
 Install dev dependencies (`pip install -r requirements-dev.txt`), then run:
 
 ```bash
-.venv\Scripts\python -m pytest -q
+.venv\Scripts\python -m pytest -q                      # everything (~40 s)
+.venv\Scripts\python -m pytest -q -m "not e2e"         # unit + integration only
+.venv\Scripts\python -m pytest -q -m e2e               # live-server end-to-end only
+.venv\Scripts\python -m pytest --cov=app --cov-report=term-missing   # with coverage
 ```
 
-The suite covers pack counts, uniqueness, ladder ordering, Part 3 shuffling,
-legal replay of all 3,202 lines, mate detection, castling, en passant,
-under-promotion, hints/solutions, metadata hiding for Parts 2–3, the solve /
-reveal / rating flow, deck filters, export/reset/import, Admin swaps and restore,
-pending flags, custom FEN validation, and analysis links. Admin tests use an
-in-memory replacement candidate, so they do not require the 174 MB pool.
+The suite is split by how much of the system each test exercises:
+
+| Folder | What it covers |
+|---|---|
+| `tests/unit/` | Pure logic and single modules: move validation, hints and solutions, pack rules, Elo, spaced repetition, the progress repository (real temp SQLite), import/export, admin state, the candidate pool, the pack store and swaps, deck filters, custom FEN puzzles, the admin catalogue, template helpers, and the dataset pipeline. |
+| `tests/integration/` | The FastAPI app through `TestClient`: API contract (404/400/422 paths, validation, deck filters, cache headers), solve/reveal/rating flow, Part 1 chapter wiring, Phase 0 flows, Admin swaps/notes/pending/custom FENs, Phase 0 admin editing, `ENABLE_ADMIN` gating, and the static GitHub Pages bundle. |
+| `tests/e2e/` | A real `uvicorn` server on a free port with throwaway state, driven over HTTP: every page renders with its board mount point, every referenced asset and ES-module import resolves, every deck loads, a puzzle is played to completion and appears in Review/Stats, a Phase 0 lesson is completed, and export → reset → import round-trips. |
+
+The end-to-end tests do not run a browser, so they cannot prove that pixels
+render or that dragging works; they verify everything the browser needs in
+order to do so. No Playwright or Node is required.
+
+Every fixture that boots the app points the progress database and admin state
+at temporary files (see `tests/conftest.py`), so tests never modify
+`data/progress.db` or `data/admin.json`. Admin tests use an in-memory
+replacement candidate, so they do not require the 174 MB pool. CI runs the same
+commands (`.github/workflows/tests.yml`).
 
 ## Project layout
 
 ```
 app/                 FastAPI app, templates, static assets
-  admin.py           Admin puzzle browser, swaps, pending, custom FENs, notes
-  admin_phase0.py    Admin Phase 0 theory & diagram review/editor routes
-  admin_state.py     persistent swaps, pending flags, custom FENs, audit
-  candidates.py      read-only queries against the replacement pool
-  data.py            pack loading, Phase 0 chapter loading, deck ordering
-  db.py              SQLite progress, rating, Leitner boxes, Phase 0 learn
-  game.py            server-side move/hint/solution validation
-  main.py            core pages, trainer API, router wiring
-  phase0.py          Thematic Learning hub, chapter list, lesson pages, example API
-  templating.py      shared Jinja2 templates & asset versioning
+  main.py            app factory, lifespan, router wiring
+  deps.py            shared dependencies: admin gate, puzzle_or_404, rule_errors
+  templating.py      shared Jinja2 templates & content-hashed asset version
+  routes/            HTTP layer, one router per area
+    pages.py           home, Part 1, play, review, stats, analysis, settings
+    puzzles.py         /api deck, puzzle, attempt, finish, hint, solution, analysis
+    learner.py         /api session, export, import, reset
+    phase0.py          Thematic Learning hub, lessons, example API
+    admin.py           Admin puzzle browser, swaps, pending, custom FENs, notes
+    admin_phase0.py    Admin Phase 0 theory & diagram review/editor
+  services/          application logic shared by routes
+    deck.py            deck building, filters, titles
+    views.py           page view-models (home cards, Part 1 overview, review rows)
+    completion.py      recording solves, skips and reveals
+    admin_catalog.py   Admin listing/paging, solution steps, candidate search
+    custom_puzzles.py  validation of hand-written FEN puzzles
+  domain/            pure rules, no I/O
+    game.py            move/hint/solution validation, analysis links
+    packs.py           pack ids, titles, visibility and ordering rules
+    public.py          the learner-safe view of a puzzle
+  progress/          learner progress (SQLite)
+    connection.py      schema, connection, transactions
+    rating.py          Elo maths
+    srs.py             Leitner boxes and the per-puzzle state transition
+    repository.py      reads/writes: states, attempts, sessions, review queues
+    dashboard.py       aggregated stats and Phase 0 summary
+    portability.py     export / import / reset
+  content/           data loaded from disk
+    store.py           pack loading, Phase 0 chapters, deck ordering, swaps
+    admin_state.py     persistent swaps, pending flags, custom FENs, audit
+    candidates.py      read-only queries against the replacement pool
   static/js/
     backend.js       dual FastAPI / static-browser API + Elo/Leitner adapter
     board_utils.js   shared cm-chessboard creation, arrows/markers, stepping
@@ -349,7 +384,7 @@ data/phase0/chapters/ per-chapter Phase 0 theory (`lesson.json`), `notes.md`, sc
 data/progress.db     created on first run (gitignored)
 data/candidates.db   optional Admin replacement pool (gitignored)
 data/admin.json      local Admin swaps/pending/custom FENs (gitignored)
-tests/               pipeline, game, Phase 0, and API tests
+tests/               unit/ (logic), integration/ (FastAPI TestClient), e2e/ (live server) + shared conftest
 ```
 
 Vendored front-end dependencies (no build step, no CDN):
@@ -363,11 +398,13 @@ Vendored front-end dependencies (no build step, no CDN):
   Analysis links only leave the machine when you click them. You can verify by
   disconnecting the network after launch and using the trainer normally.
 - The progress database lives at `data/progress.db`. Export/import JSON is on
-  the Settings page; erasing progress requires typing `RESET`.
+  the Settings page; erasing progress requires typing `RESET`. Set
+  `CTART_PROGRESS_DB` / `CTART_ADMIN_STATE` to use other state files (the
+  end-to-end tests do this).
 - Python 3.11+ is supported. On Python 3.14 the standard-library
   `compression.zstd` module is used; older versions need the `zstandard`
   package from `requirements-dev.txt` for the dataset build scripts.
 - `requirements.txt` contains only the minimal runtime and static-build
   dependencies (`fastapi`, `uvicorn`, `jinja2`, `python-chess`) so GitHub Pages
-  CI builds stay fast. `requirements-dev.txt` adds `pytest`, `httpx`, `pyarrow`,
-  and `zstandard`.
+  CI builds stay fast. `requirements-dev.txt` adds `pytest`, `pytest-cov`, `httpx`,
+    `pyarrow`, and `zstandard`.
