@@ -68,6 +68,7 @@ def test_review_mode_heading_ignores_pack(loaded_store):
     assert deck.heading("due", "nonsense", None) == (
         packs.MODE_TITLES["due"],
         packs.MODE_SUBTITLES["due"],
+        None,
     )
 
 
@@ -75,3 +76,14 @@ def test_unknown_pack_heading_is_404(loaded_store):
     with pytest.raises(HTTPException) as exc:
         deck.heading(None, "nope", None)
     assert exc.value.status_code == 404
+
+
+def test_prealignment_heading_and_set_resolution(loaded_store):
+    title, subtitle, set_no = deck.heading(None, packs.PRE, None, None)
+    assert (title, set_no) == ("Pre-alignment · Set 1", 1)
+    assert "set 1 of 10" in subtitle
+    assert deck.heading(None, packs.PRE, None, 10)[2] == 10
+    for bad in (0, 11, -1):
+        with pytest.raises(HTTPException) as exc:
+            deck.resolve_set(bad)
+        assert exc.value.status_code == 404

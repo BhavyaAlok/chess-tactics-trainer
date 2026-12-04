@@ -1,7 +1,7 @@
 """Server-rendered pages."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse
 
 from app import progress
@@ -18,11 +18,26 @@ def _dashboard(request: Request) -> dict:
     return progress.dashboard(request.app.state.pack_totals)
 
 
+def _play_nav(pack: str | None) -> str:
+    """Which sidebar entry is highlighted while playing ``pack``."""
+    if packs.is_phase0(pack):
+        return "phase0"
+    return pack or "review"
+
+
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
     dash = _dashboard(request)
     cards = views.home_cards(dash, request.app.state.phase0_totals)
     return render(request, "home.html", d=dash, cards=cards, active="home")
+
+
+@router.get("/prealignment", response_class=HTMLResponse)
+def prealignment(request: Request):
+    overview = views.prealignment_overview(progress.all_states())
+    return render(
+        request, "prealignment.html", d=_dashboard(request), active="pre", **overview
+    )
 
 
 @router.get("/part1", response_class=HTMLResponse)
@@ -50,8 +65,9 @@ def play(
     mode: str | None = None,
     filter: str = "all",
     start: str | None = None,
+    set_no: int | None = Query(None, alias="set"),
 ):
-    title, subtitle = deck.heading(mode, pack, track)
+    title, subtitle, set_no = deck.heading(mode, pack, track, set_no)
     return render(
         request,
         "play.html",
@@ -62,8 +78,9 @@ def play(
         mode=mode,
         filter=filter,
         start=start or "",
+        set_no=set_no or "",
         track_labels=views.track_labels(),
-        active="phase0" if packs.is_phase0(pack) else (pack or "review"),
+        active=_play_nav(pack),
     )
 
 

@@ -38,6 +38,15 @@ def home_cards(
             "meta": {"actual_lo": low, "actual_hi": high, "count": total},
         },
         {
+            "key": packs.PRE,
+            "title": "Pre-alignment",
+            "subtitle": "10 sets · 60 puzzles",
+            "blurb": "",
+            "href": "/prealignment",
+            "progress": dash["per_pack"].get(packs.PRE, {}),
+            "meta": store.meta(packs.PRE) if packs.PRE in store.packs else {},
+        },
+        {
             "key": "p1",
             "title": "Thematic Practice",
             "subtitle": f"{len(PART1_TRACKS)} tracks",
@@ -47,6 +56,44 @@ def home_cards(
             "meta": store.meta(packs.P1),
         },
     ]
+
+
+def prealignment_overview(states: dict[str, dict]) -> dict:
+    """Hub data: per-set progress, merged totals and the next unfinished set."""
+    in_pack = packs.PRE in store.packs
+    entries = store.entries(packs.PRE) if in_pack else []
+    limit = store.meta(packs.PRE).get("time_limit_seconds", 600) if in_pack else 600
+    sets = []
+    for info in store.pre_sets():
+        items = [e for e in entries if e.get("set_index") == info["set_index"]]
+        set_states = [states.get(e["id"]) for e in items]
+        sets.append(
+            {
+                **info,
+                "number": info["set_index"],
+                "solved": sum(1 for s in set_states if s and s["solved"]),
+                "attempted": sum(1 for s in set_states if s),
+                "mistakes": sum(1 for s in set_states if s and s["wrong"] and not s["solved"]),
+                "seconds_per_puzzle": limit,
+                "total_seconds": limit * info["count"],
+            }
+        )
+    merged = {
+        "total": sum(s["count"] for s in sets),
+        "solved": sum(s["solved"] for s in sets),
+        "attempted": sum(s["attempted"] for s in sets),
+        "mistakes": sum(s["mistakes"] for s in sets),
+    }
+    next_set = next(
+        (s["number"] for s in sets if s["solved"] < s["count"]),
+        sets[0]["number"] if sets else 1,
+    )
+    return {
+        "sets": sets,
+        "merged": merged,
+        "next_set": next_set,
+        "meta": store.meta(packs.PRE) if in_pack else {},
+    }
 
 
 def part1_overview(

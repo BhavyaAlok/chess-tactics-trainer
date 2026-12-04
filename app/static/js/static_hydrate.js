@@ -7,6 +7,7 @@ import {
   clientDashboard,
   clientMistakeAndSolvedRows,
   clientPhase0Summary,
+  clientPreSets,
   clientRating,
   isStaticMode,
   loadStaticMeta,
@@ -117,6 +118,55 @@ function hydratePhase0(meta) {
       rangeEl.textContent = `${done} / ${total} examples`;
     }
     if (barEl) barEl.style.width = `${pct}%`;
+  });
+}
+
+async function hydratePrealignment() {
+  const sets = await clientPreSets();
+
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  const merged = sets.reduce(
+    (acc, s) => {
+      acc.total += s.count;
+      acc.solved += s.solved;
+      acc.attempted += s.attempted;
+      acc.mistakes += s.mistakes;
+      return acc;
+    },
+    { total: 0, solved: 0, attempted: 0, mistakes: 0 },
+  );
+  const pct = merged.total ? (merged.solved / merged.total) * 100 : 0;
+  setText("pre-merged-count", `${merged.solved} / ${merged.total}`);
+  setText("pre-merged-pct", `${Math.round(pct)}%`);
+  const bar = document.getElementById("pre-merged-bar");
+  if (bar) bar.style.width = `${pct}%`;
+
+  const next = sets.find((s) => s.solved < s.count) || sets[0];
+  const cta = document.getElementById("pre-merged-cta");
+  if (cta && next) {
+    cta.href = appUrl(`/play?pack=pre&set=${next.number}`);
+    cta.textContent = merged.solved
+      ? `Continue set ${next.number}`
+      : "Start set 1";
+  }
+
+  document.querySelectorAll("[data-pre-set]").forEach((card) => {
+    const number = Number(card.dataset.preSet || 0);
+    const info = sets.find((s) => s.number === number);
+    if (!info) return;
+    const setPct = info.count ? (info.solved / info.count) * 100 : 0;
+    const rangeEl = card.querySelector("[data-pre-set-range]");
+    const barEl = card.querySelector("[data-pre-set-bar]");
+    if (rangeEl) {
+      const fixHtml = info.mistakes
+        ? ` · <span style="color:var(--red)">${info.mistakes} to fix</span>`
+        : "";
+      rangeEl.innerHTML = `${info.solved} / ${info.count} solved${fixHtml} · 10:00 each`;
+    }
+    if (barEl) barEl.style.width = `${setPct}%`;
   });
 }
 
@@ -427,6 +477,7 @@ async function bootStaticHydration() {
   const meta = await loadStaticMeta();
   if (page === "home") hydrateHome(meta);
   else if (page === "phase0") hydratePhase0(meta);
+  else if (page === "pre") await hydratePrealignment();
   else if (page === "part1") hydratePart1(meta);
   else if (page === "review") await hydrateReview(meta);
   else if (page === "stats") hydrateStats(meta);

@@ -484,4 +484,19 @@ PHASE0_PACK_FILES = {
     "p0_mixed": PACK_DIR / "phase0_mixed.json",
 }
 
+# Pre-alignment: 10 rated, timed sets of 6 puzzles. Ratings follow a normal
+# distribution across the 800–3000 band and the selection covers all 13 motifs
+# plus their expanded subtags (pin, skewer, f7/h7 sacrifices, and so on).
+PREALIGNMENT_PACK_FILE = PACK_DIR / "prealignment.json"
+PREALIGNMENT_SETS = 10
+PREALIGNMENT_SET_SIZE = 6
+PREALIGNMENT_COUNT = PREALIGNMENT_SETS * PREALIGNMENT_SET_SIZE
+PREALIGNMENT_SEED = 20261204
+PREALIGNMENT_RATING_LO = 800
+PREALIGNMENT_RATING_HI = 3000
+PREALIGNMENT_MEAN = 1900
+PREALIGNMENT_SD = 420
+PREALIGNMENT_MAX_SOLVER_MOVES = 3
+PREALIGNMENT_TIME_LIMIT = 600  # seconds per puzzle (10:00 × 6 = 1 hour per set)
+
 MANIFEST_PATH = PACK_DIR / "manifest.json"

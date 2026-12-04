@@ -8,19 +8,23 @@ from __future__ import annotations
 
 P0_TAGGED = "p0_tagged"
 P0_MIXED = "p0_mixed"
+PRE = "pre"
 P1 = "p1"
 P2 = "p2"
 P3 = "p3"
 
 CURRICULUM_PACKS = (P1, P2, P3)
 PHASE0_PACKS = (P0_TAGGED, P0_MIXED)
+# Packs counted in the sidebar/dashboard totals, in display order.
+TRAINING_PACKS = (PRE, *CURRICULUM_PACKS)
 
 # Review lists mix puzzles from every pack; they are shown after a puzzle was
 # attempted, so they behave like a pack that reveals everything.
 MIXED_VIEW = "mixed"
 REVIEW_MODES = ("mistakes", "due", "solved")
 
-# Which field orders puzzles inside each pack.
+# Which field orders puzzles inside each pack. Pre-alignment is ordered by
+# (set_index, set_position) instead, see ``PackStore.ordered``.
 ORDER_FIELD = {
     P1: "curriculum_index",
     P2: "ladder_index",
@@ -29,12 +33,13 @@ ORDER_FIELD = {
     P0_MIXED: "deck_index",
 }
 
-_THEMES_VISIBLE = frozenset({P1, P0_TAGGED, MIXED_VIEW})
+_THEMES_VISIBLE = frozenset({P1, P0_TAGGED, PRE, MIXED_VIEW})
 _RATING_HIDDEN = frozenset({P3, P0_MIXED})
 
 PACK_TITLES = {
     P0_TAGGED: "Phase 0 · Tagged check",
     P0_MIXED: "Phase 0 · Untagged test",
+    PRE: "Pre-alignment",
     P1: "Part 1 — Categorised tactics",
     P2: "Part 2 — Mixed ladder",
     P3: "Part 3 — Practice test",

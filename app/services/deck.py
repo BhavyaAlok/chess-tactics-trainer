@@ -20,7 +20,18 @@ def part1_label(track: str) -> str:
     return next((t.label for t in PART1_TRACKS if t.key == track), track)
 
 
-def deck_title(pack: str, track: str | None) -> str:
+def resolve_set(set_no: int | None) -> int:
+    """The Pre-alignment set to show: defaults to 1, 404 outside ``1..sets``."""
+    set_count = store.meta(packs.PRE).get("sets", 10)
+    set_no = 1 if set_no is None else set_no
+    if not 1 <= set_no <= set_count:
+        raise HTTPException(404, "unknown set")
+    return set_no
+
+
+def deck_title(pack: str, track: str | None, set_no: int | None = None) -> str:
+    if pack == packs.PRE:
+        return f"{packs.PACK_TITLES[pack]} · Set {set_no}"
     if pack == packs.P1 and track == "all":
         return "All Part 1"
     if pack == packs.P1 and track:
@@ -28,13 +39,23 @@ def deck_title(pack: str, track: str | None) -> str:
     return packs.PACK_TITLES[pack]
 
 
-def heading(mode: str | None, pack: str | None, track: str | None) -> tuple[str, str]:
-    """Title and subtitle for the play page; 404s for an unknown pack."""
+def heading(
+    mode: str | None, pack: str | None, track: str | None, set_no: int | None = None
+) -> tuple[str, str, int | None]:
+    """Title, subtitle and resolved set number for the play page; 404s for bad input."""
     if mode in packs.REVIEW_MODES:
-        return packs.MODE_TITLES[mode], packs.MODE_SUBTITLES[mode]
+        return packs.MODE_TITLES[mode], packs.MODE_SUBTITLES[mode], None
     if pack not in store.packs:
         raise HTTPException(404, "unknown pack")
-    return deck_title(pack, track), packs.PACK_SUBTITLES[pack]
+    if pack == packs.PRE:
+        set_no = resolve_set(set_no)
+        set_count = store.meta(packs.PRE).get("sets", 10)
+        subtitle = (
+            f"Rated set {set_no} of {set_count} · 6 puzzles · "
+            "10:00 per puzzle (up to 1 hour)."
+        )
+        return deck_title(pack, track, set_no), subtitle, set_no
+    return deck_title(pack, track), packs.PACK_SUBTITLES[pack], None
 
 
 def puzzle_status(state: dict | None) -> str:
@@ -76,7 +97,10 @@ def _deck_item(entry: dict, index: int, state: dict | None, visible: str) -> dic
         "index": index,
         "rating": entry["rating"] if packs.shows_rating(visible) else None,
         "track": entry.get("track") if show_themes else None,
+        "subtheme": entry.get("subtheme") if show_themes else None,
         "themes": sorted(entry.get("themes") or []) if show_themes else None,
+        "set_index": entry.get("set_index"),
+        "set_position": entry.get("set_position"),
         "state": puzzle_status(state),
     }
 
@@ -87,6 +111,7 @@ def build_deck(
     track: str | None,
     filter: str = "all",
     mode: str | None = None,
+    set_no: int | None = None,
 ) -> dict:
     states = progress.all_states()
     now = progress.now_iso()
@@ -98,10 +123,12 @@ def build_deck(
     else:
         if pack not in store.packs:
             raise HTTPException(404, "unknown pack")
-        entries = store.ordered(pack, track)
+        if pack == packs.PRE:
+            set_no = resolve_set(set_no)
+        entries = store.ordered(pack, track, set_no)
         if pack == packs.P1 and track and track != "all" and not entries:
             raise HTTPException(404, "unknown track")
-        title = deck_title(pack, track)
+        title = deck_title(pack, track, set_no)
         meta, filter_applies = store.meta(pack), True
 
     visible = pack or packs.MIXED_VIEW

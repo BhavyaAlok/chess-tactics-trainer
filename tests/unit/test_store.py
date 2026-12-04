@@ -26,9 +26,21 @@ def clean_store(state_dir):
 
 def test_totals_match_the_committed_packs(clean_store):
     assert clean_store.pack_totals() == {
-        key: len(clean_store.entries(key)) for key in packs.CURRICULUM_PACKS
+        key: len(clean_store.entries(key)) for key in packs.TRAINING_PACKS
     }
+    assert clean_store.pack_totals()[packs.PRE] == 60
     assert clean_store.phase0_totals() == {packs.P0_TAGGED: 50, packs.P0_MIXED: 100}
+
+
+def test_prealignment_sets_are_ordered_and_summarised(clean_store):
+    ordered = clean_store.ordered(packs.PRE)
+    keys = [(p["set_index"], p["set_position"]) for p in ordered]
+    assert keys == sorted(keys) and len(keys) == 60
+    third = clean_store.ordered(packs.PRE, set_no=3)
+    assert {p["set_index"] for p in third} == {3} and len(third) == 6
+    sets = clean_store.pre_sets()
+    assert [s["set_index"] for s in sets] == list(range(1, 11))
+    assert all(s["count"] == 6 and s["min_rating"] <= s["max_rating"] for s in sets)
 
 
 def test_every_entry_is_tagged_with_its_pack_and_slot(clean_store):

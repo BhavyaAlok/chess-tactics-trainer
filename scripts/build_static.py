@@ -9,11 +9,12 @@ from pathlib import Path
 from app.content import admin_state
 from app.content.store import PackStore
 from app.domain import packs
+from app.services import views
 from app.templating import APP_DIR, render_html
 from tactics.analysis import build_report as build_category_analysis
 from tactics.config import PART1_TRACKS, ROOT
 
-EXPORT_PACKS = (*packs.PHASE0_PACKS, *packs.CURRICULUM_PACKS)
+EXPORT_PACKS = (*packs.PHASE0_PACKS, packs.PRE, *packs.CURRICULUM_PACKS)
 ADMIN_STATIC_FILES = {
     Path("js/admin.js"),
     Path("js/admin_phase0.js"),
@@ -94,6 +95,9 @@ def _serialize_puzzle(entry: dict) -> dict:
         "curriculum_index": entry.get("curriculum_index"),
         "ladder_index": entry.get("ladder_index"),
         "deck_index": entry.get("deck_index"),
+        "set_index": entry.get("set_index"),
+        "set_position": entry.get("set_position"),
+        "pre_index": entry.get("pre_index"),
         "game_url": entry.get("game_url") or "",
         "note_before": note["before"],
         "note_after": note["after"],
@@ -196,6 +200,15 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p0_total},
         },
         {
+            "key": "pre",
+            "title": "Pre-alignment",
+            "subtitle": "10 sets · 60 puzzles",
+            "blurb": "",
+            "href": "/prealignment",
+            "progress": d["per_pack"].get("pre", {}),
+            "meta": store.meta("pre") if "pre" in store.packs else {},
+        },
+        {
             "key": "p1",
             "title": "Thematic Practice",
             "subtitle": f"{len(PART1_TRACKS)} tracks",
@@ -223,6 +236,18 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         pages_written += 1
 
     _emit("index.html", _page("home.html", d=d, cards=home_cards, active="home"))
+
+    # No learner progress at build time: the browser hydrates it from localStorage.
+    _emit(
+        "prealignment/index.html",
+        _page(
+            "prealignment.html",
+            d=d,
+            active="pre",
+            **views.prealignment_overview({}),
+        ),
+    )
+
     _emit(
         "phase0/index.html",
         _page(

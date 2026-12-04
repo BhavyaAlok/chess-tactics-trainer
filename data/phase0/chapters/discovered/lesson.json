@@ -18,38 +18,40 @@
         "Look for masked batteries aimed at an enemy queen, rook, or mating square.",
         "Moving the blocker with a capture or check threat prevents the opponent from saving both targets."
       ],
-      "fen": "8/p2r2p1/1p4R1/1P4PP/2K3k1/8/8/8 w - - 3 64",
+      "fen": "5rk1/4R2p/8/8/8/2B4P/r4P2/6K1 w - - 0 1",
       "moves": [
-        "h5h6",
-        "g7h6",
-        "g5h6"
+        "e7g7",
+        "g8h8",
+        "g7a7",
+        "h8g8",
+        "a7a2"
       ],
       "orientation": "w",
-      "caption": "1. h6 gxh6 2. gxh6+ \u2014 discovered attack creating two threats (Lichess #0YDnk, ~1178)",
+      "caption": "1. Rg7+ Kg8 2. Ra7+ (Discovered! check) from bishop ...2 Kg7 3. Rxa2 (free rook!)",
       "arrows": [
         {
-          "from": "h5",
-          "to": "h6",
+          "from": "e7",
+          "to": "g7",
           "kind": "success"
         },
         {
-          "from": "h6",
-          "to": "g7",
-          "kind": "danger"
+          "from": "c3",
+          "to": "h8",
+          "kind": "success"
         },
         {
-          "from": "g5",
-          "to": "h6",
-          "kind": "info"
+          "from": "a7",
+          "to": "a2",
+          "kind": "danger"
         }
       ],
       "markers": [
         {
-          "sq": "h5",
-          "kind": "framePrimary"
+          "sq": "a2",
+          "kind": "frameDanger"
         },
         {
-          "sq": "g7",
+          "sq": "h8",
           "kind": "frameDanger"
         }
       ]
@@ -129,12 +131,98 @@
           "from": "f1",
           "to": "f8",
           "kind": "danger"
+        },
+        {
+          "from": "f2",
+          "to": "f1",
+          "kind": "success"
+        },
+        {
+          "from": "f1",
+          "to": "e2",
+          "kind": "danger"
+        },
+        {
+          "from": "f1",
+          "to": "f8",
+          "kind": "danger"
+        },
+        {
+          "from": "f2",
+          "to": "f1",
+          "kind": "success"
+        },
+        {
+          "from": "f1",
+          "to": "e2",
+          "kind": "danger"
+        },
+        {
+          "from": "f1",
+          "to": "f8",
+          "kind": "danger"
+        },
+        {
+          "from": "f2",
+          "to": "f1",
+          "kind": "success"
+        },
+        {
+          "from": "f1",
+          "to": "e2",
+          "kind": "danger"
+        },
+        {
+          "from": "f1",
+          "to": "f8",
+          "kind": "danger"
+        },
+        {
+          "from": "h2",
+          "to": "e2",
+          "kind": "info"
         }
       ],
       "markers": [
         {
           "sq": "f2",
-          "kind": "framePrimary"
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "e2",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "f8",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "f2",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "e2",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "f8",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "f2",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "e2",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "f8",
+          "kind": "frameDanger"
+        },
+        {
+          "sq": "f2",
+          "kind": "frameDanger"
         },
         {
           "sq": "e2",

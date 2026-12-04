@@ -12,6 +12,7 @@ from app.domain import packs
         (packs.P1, True, True),
         (packs.P2, False, True),
         (packs.P3, False, False),
+        (packs.PRE, True, True),
         (packs.P0_TAGGED, True, True),
         (packs.P0_MIXED, False, False),
         (packs.MIXED_VIEW, True, True),
@@ -29,18 +30,20 @@ def test_reveal_shows_everything(pack):
 
 
 def test_only_phase0_is_unrated():
-    assert [p for p in (*packs.CURRICULUM_PACKS, *packs.PHASE0_PACKS) if not packs.is_rated(p)] == list(
-        packs.PHASE0_PACKS
-    )
+    every_pack = (*packs.TRAINING_PACKS, *packs.PHASE0_PACKS)
+    assert [p for p in every_pack if not packs.is_rated(p)] == list(packs.PHASE0_PACKS)
+    assert packs.is_rated(packs.PRE), "Pre-alignment is a rated pack"
     assert not packs.is_phase0(None)
     assert not packs.is_phase0("")
 
 
-def test_every_pack_has_title_subtitle_and_order():
-    for pack in (*packs.CURRICULUM_PACKS, *packs.PHASE0_PACKS):
+def test_every_pack_has_a_title_and_a_stable_order():
+    for pack in (*packs.TRAINING_PACKS, *packs.PHASE0_PACKS):
         assert packs.PACK_TITLES[pack]
+    for pack in (*packs.CURRICULUM_PACKS, *packs.PHASE0_PACKS):
         assert packs.PACK_SUBTITLES[pack]
         assert packs.ORDER_FIELD[pack].endswith("_index")
+    assert packs.PRE not in packs.ORDER_FIELD, "ordered by (set_index, set_position)"
 
 
 def test_every_review_mode_has_a_heading():

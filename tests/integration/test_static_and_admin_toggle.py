@@ -37,13 +37,14 @@ def test_build_static_bundle_excludes_admin_and_prefixes_base_path(tmp_path):
     summary = build_static(out_dir, base_path="/chess-tactics-player")
 
     assert summary["chapters"] == len(PART1_TRACKS)
-    assert summary["pages"] == 9 + len(PART1_TRACKS)
+    assert summary["pages"] == 10 + len(PART1_TRACKS)
     assert (out_dir / ".nojekyll").exists()
 
     expected_pages = [
         "index.html",
         "phase0/index.html",
         "phase0/chapters/index.html",
+        "prealignment/index.html",
         "part1/index.html",
         "play/index.html",
         "review/index.html",
@@ -68,8 +69,14 @@ def test_build_static_bundle_excludes_admin_and_prefixes_base_path(tmp_path):
 
     meta = json.loads((out_dir / "data/meta.json").read_text(encoding="utf-8"))
     assert meta["pack_totals"]["p1"] == 1000
+    assert meta["pack_totals"]["pre"] == 60
     assert meta["phase0_totals"]["p0_tagged"] == 50
     assert meta["phase0_totals"]["p0_mixed"] == 100
+
+    pre = json.loads((out_dir / "data/packs/pre.json").read_text(encoding="utf-8"))
+    assert len(pre["entries"]) == 60
+    assert {e["set_index"] for e in pre["entries"]} == set(range(1, 11))
+    assert all(e["set_index"] in range(1, 11) for e in pre["entries"])
 
     p1 = json.loads((out_dir / "data/packs/p1.json").read_text(encoding="utf-8"))
     assert len(p1["entries"]) == 1000

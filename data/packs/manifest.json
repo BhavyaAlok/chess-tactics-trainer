@@ -26,6 +26,12 @@
    "count": 1101,
    "sha256": "c76071d2c7d155f5af4493bb0458e8bc43b052cd01d3532c0848112f63c3ff2f",
    "bytes": 740122
+  },
+  "pre": {
+   "file": "prealignment.json",
+   "count": 60,
+   "sha256": "af4d4736953f4fa674f80a7987097239aab2832d41b7c233858adb4904c30ec0",
+   "bytes": 47980
   }
  },
  "report": {
@@ -387,6 +393,109 @@
     "smotheredMate": 1
    }
   },
-  "seed": 20261130
+  "seed": 20261130,
+  "prealignment": {
+   "count": 60,
+   "min_rating": 949,
+   "max_rating": 2671,
+   "sets": [
+    {
+     "set_index": 1,
+     "count": 6,
+     "min_rating": 949,
+     "max_rating": 2290
+    },
+    {
+     "set_index": 2,
+     "count": 6,
+     "min_rating": 1801,
+     "max_rating": 2475
+    },
+    {
+     "set_index": 3,
+     "count": 6,
+     "min_rating": 1389,
+     "max_rating": 2104
+    },
+    {
+     "set_index": 4,
+     "count": 6,
+     "min_rating": 1349,
+     "max_rating": 2241
+    },
+    {
+     "set_index": 5,
+     "count": 6,
+     "min_rating": 1608,
+     "max_rating": 2671
+    },
+    {
+     "set_index": 6,
+     "count": 6,
+     "min_rating": 1516,
+     "max_rating": 2301
+    },
+    {
+     "set_index": 7,
+     "count": 6,
+     "min_rating": 1706,
+     "max_rating": 2634
+    },
+    {
+     "set_index": 8,
+     "count": 6,
+     "min_rating": 1322,
+     "max_rating": 2251
+    },
+    {
+     "set_index": 9,
+     "count": 6,
+     "min_rating": 1410,
+     "max_rating": 2641
+    },
+    {
+     "set_index": 10,
+     "count": 6,
+     "min_rating": 1698,
+     "max_rating": 2464
+    }
+   ],
+   "tracks": {
+    "discovered": 6,
+    "deflection": 7,
+    "clearance_interference": 6,
+    "zwischenzug": 2,
+    "pin_skewer_xray": 7,
+    "defensive": 5,
+    "sacrifice": 1,
+    "trapped_piece": 2,
+    "attacking": 12,
+    "fork": 2,
+    "zugzwang_quiet": 6,
+    "mate_in_1": 2,
+    "mate_in_2": 2
+   },
+   "subthemes": {
+    "discovered_check": 2,
+    "skewer": 2,
+    "interference": 2,
+    "defensive_move": 2,
+    "remove_defender": 2,
+    "clearance": 2,
+    "draw_trick": 1,
+    "attraction": 1,
+    "f_sac": 2,
+    "zugzwang": 2,
+    "deflection": 2,
+    "discovered_attack": 2,
+    "g_h_sac": 2,
+    "exposed_king": 2,
+    "queenside_attack": 2,
+    "quiet_move": 2,
+    "xray_attack": 2,
+    "pin": 1,
+    "king_cover": 2
+   }
+  }
  }
 }
