@@ -12,7 +12,7 @@
     {
       "id": "mate_in_1_c1",
       "title": "Back-rank & corridor mates",
-      "status": "draft",
+      "status": "approved",
       "summary": "When castled pawns trap the king on the 1st or 8th rank, a rook or queen reaching the back rank delivers instant mate.",
       "bullets": [
         "The pawns on f7, g7, and h7 form a wall blocking escape to the 7th rank.",
@@ -54,7 +54,7 @@
     {
       "id": "mate_in_1_c2",
       "title": "Smothered knight mate",
-      "status": "draft",
+      "status": "approved",
       "summary": "A knight mate cannot be blocked even when the king is surrounded by its own pieces.",
       "bullets": [
         "Knights jump over pieces, making cornered kings vulnerable to smothered mate.",
@@ -65,7 +65,7 @@
         "e5f7"
       ],
       "orientation": "w",
-      "caption": "1. Nf7# — smothered mate! The rook on g8 and pawns on g7/h7 leave Black's king no escape square.",
+      "caption": "1. Nf7# \u2014 smothered mate! The rook on g8 and pawns on g7/h7 leave Black's king no escape square.",
       "arrows": [
         {
           "from": "e5",
@@ -96,7 +96,7 @@
     {
       "id": "mate_in_1_c3",
       "title": "Supported queen mate",
-      "status": "draft",
+      "status": "approved",
       "summary": "A queen landing right next to the enemy king needs just one helper piece protecting it so the king cannot capture back.",
       "bullets": [
         "Queen + bishop (or knight/pawn) support turns a g7 or h7 capture into instant checkmate.",
@@ -107,7 +107,7 @@
         "g3g7"
       ],
       "orientation": "w",
-      "caption": "1. Qxg7# — the queen controls f8, f7, and h7 while the bishop on d4 protects g7.",
+      "caption": "1. Qxg7# \u2014 the queen controls f8, f7, and h7 while the bishop on d4 protects g7.",
       "arrows": [
         {
           "from": "g3",

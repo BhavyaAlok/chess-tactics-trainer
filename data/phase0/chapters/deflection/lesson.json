@@ -117,28 +117,23 @@
       "caption": "1. Kxf5 g4 2. hxg4# \u2014 removing the defender first (Lichess #nH9jV, ~1223)",
       "arrows": [
         {
-          "from": "f6",
-          "to": "f5",
-          "kind": "success"
-        },
-        {
           "from": "f5",
-          "to": "g5",
+          "to": "g4",
           "kind": "danger"
         },
         {
-          "from": "h3",
-          "to": "g4",
-          "kind": "info"
+          "from": "f6",
+          "to": "f5",
+          "kind": "success"
         }
       ],
       "markers": [
         {
           "sq": "f6",
-          "kind": "framePrimary"
+          "kind": "frameDanger"
         },
         {
-          "sq": "g5",
+          "sq": "g4",
           "kind": "frameDanger"
         }
       ]

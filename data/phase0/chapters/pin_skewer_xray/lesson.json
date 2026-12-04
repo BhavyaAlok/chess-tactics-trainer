@@ -12,7 +12,7 @@
     {
       "id": "pin_skewer_xray_c1",
       "title": "Absolute pin (against the king)",
-      "status": "draft",
+      "status": "approved",
       "summary": "An absolute pin freezes the front piece against its own king, making any move off the pin line strictly illegal.",
       "bullets": [
         "Because it cannot legally move, an absolutely pinned piece loses all defensive power outside the pin line.",
@@ -41,12 +41,17 @@
           "from": "e5",
           "to": "e4",
           "kind": "info"
+        },
+        {
+          "from": "e4",
+          "to": "e2",
+          "kind": "danger"
         }
       ],
       "markers": [
         {
           "sq": "f5",
-          "kind": "framePrimary"
+          "kind": "frameDanger"
         },
         {
           "sq": "e4",
@@ -57,7 +62,7 @@
     {
       "id": "pin_skewer_xray_c2",
       "title": "Relative pin (against queen or rook)",
-      "status": "draft",
+      "status": "approved",
       "summary": "In a relative pin, moving the front piece is legal\u2014but doing so hangs the queen, rook, or mating square behind it.",
       "bullets": [
         "Always verify whether the pinned piece can break the pin with a check or capture.",
@@ -86,12 +91,17 @@
           "from": "b5",
           "to": "c5",
           "kind": "info"
+        },
+        {
+          "from": "c5",
+          "to": "f5",
+          "kind": "danger"
         }
       ],
       "markers": [
         {
           "sq": "b4",
-          "kind": "framePrimary"
+          "kind": "frameDanger"
         },
         {
           "sq": "c5",
@@ -102,7 +112,7 @@
     {
       "id": "pin_skewer_xray_c3",
       "title": "Skewer (the reverse pin)",
-      "status": "draft",
+      "status": "approved",
       "summary": "Attack a high-value piece (usually king or queen) sitting in front of a less valuable or undefended piece behind it.",
       "bullets": [
         "An absolute skewer gives check so the king must move, exposing the piece behind it.",
@@ -147,7 +157,7 @@
     {
       "id": "pin_skewer_xray_c4",
       "title": "X-ray attack & defence",
-      "status": "draft",
+      "status": "approved",
       "summary": "A long-range piece defends or attacks a critical square indirectly right through an enemy piece blocking the line.",
       "bullets": [
         "Even when an enemy rook or queen stands in the way, your slider still backs up squares behind it.",
