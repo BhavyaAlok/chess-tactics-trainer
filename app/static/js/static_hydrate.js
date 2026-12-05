@@ -280,7 +280,7 @@ async function hydrateReview(meta) {
 
   const root = document.getElementById("review-lists-root");
   if (!root) return;
-  const { mistakes, solved } = clientMistakeAndSolvedRows();
+  const { mistakes, solved } = clientMistakeAndSolvedRows(meta);
   const labels = meta.track_labels || {};
 
   const enrich = async (rows) =>

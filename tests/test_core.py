@@ -341,6 +341,16 @@ def test_clean_solve_multi_move_reveal_and_deck_filters(http):
     assert rev_id in {i["id"] for i in revealed_deck["items"]}
 
 
+def test_due_review_queue_includes_revealed_and_excludes_future_solve(http):
+    set2 = http.get("/api/deck", params={"pack": "p3_2", "set": 2}).json()["items"]
+    due_id = set2[0]["id"]
+    future_id = set2[1]["id"]
+    http.post("/api/finish", json={"puzzle_id": due_id, "result": "revealed"})
+    _play_solution(http, future_id)
+    due_ids = {i["id"] for i in http.get("/api/deck", params={"mode": "due"}).json()["items"]}
+    assert due_id in due_ids and future_id not in due_ids
+
+
 def test_phase1_example_completion(http):
     html = http.get("/phase1/mate_in_1").text
     payload = re.search(
@@ -377,6 +387,34 @@ def test_export_reset_import_round_trip_and_invalid_import(http):
     # Malformed import fails with 400 and preserves existing progress.
     assert http.post("/api/import", json={"tables": []}).status_code == 400
     assert http.get("/api/export").json()["tables"]["puzzle_state"] == snapshot["tables"]["puzzle_state"]
+
+
+def test_legacy_export_import_migrates_old_pack_keys(state_dir):
+    with TestClient(app) as client:
+        legacy_payload = {
+            "version": 1,
+            "tables": {
+                "puzzle_state": [
+                    {
+                        "puzzle_id": "8cHLj",
+                        "pack": "p1",
+                        "track": "castling",
+                        "attempts": 1,
+                        "solved": 1,
+                        "last_seen_at": "2026-01-01T00:00:00+00:00",
+                    }
+                ],
+                "attempts": [],
+                "sessions": [],
+                "rating_history": [],
+                "meta": [{"key": "user_rating", "value": "1520"}],
+                "phase0_learn_progress": [],
+            },
+        }
+        res = client.post("/api/import", json=legacy_payload)
+        assert res.status_code == 200
+        exported = client.get("/api/export").json()
+        assert exported["tables"]["puzzle_state"][0]["pack"] == "p2_1"
 
 
 # ------------------------------------------------------------------ Admin curation
@@ -422,10 +460,76 @@ def test_admin_custom_swap_note_and_restore(state_dir):
         assert target_id in {i["id"] for i in client.get("/api/deck", params={"pack": "p3_2", "set": 1}).json()["items"]}
 
 
+def test_replaced_puzzle_progress_excludes_retired_slot_and_preserves_rating(state_dir):
+    with TestClient(app) as client:
+        items = client.get("/api/deck", params={"pack": "p3_2", "set": 1}).json()["items"]
+        target_id = items[0]["id"]
+        ghost_id = items[1]["id"]
+        sol = client.get("/api/solution", params={"puzzle_id": target_id, "ply": 0}).json()["moves"]
+        for ply in range(0, len(sol), 2):
+            client.post("/api/attempt", json={"puzzle_id": target_id, "uci": sol[ply]["uci"], "ply": ply})
+        client.post("/api/finish", json={"puzzle_id": ghost_id, "result": "revealed"})
+
+        rating_after_first = progress.user_rating()
+        assert rating_after_first != 1500
+        dash_before = progress.dashboard(client.app.state.pack_totals)
+        assert dash_before["per_pack"]["p3_2"]["solved"] == 1
+        assert dash_before["due"] == 1
+
+        # Swap both puzzles out; solved/due counts drop to 0 while Elo stays preserved.
+        b1 = chess.Board("6k1/5ppp/8/8/Q7/8/8/4R1K1 b - - 0 1")
+        b1.push_uci("g8h8")
+        r1 = client.post("/api/admin/custom", json={"puzzle_id": target_id, "fen": b1.fen(), "moves": "a4e8", "rating": 1500})
+        assert r1.status_code == 200
+        new_id = r1.json()["redirect"].rsplit("/", 1)[-1]
+
+        b2 = chess.Board("6k1/5ppp/8/8/R7/8/8/4Q1K1 b - - 0 1")
+        b2.push_uci("g8h8")
+        r2 = client.post("/api/admin/custom", json={"puzzle_id": ghost_id, "fen": b2.fen(), "moves": "a4a8", "rating": 1600})
+        assert r2.status_code == 200
+
+        dash_mid = progress.dashboard(client.app.state.pack_totals)
+        assert dash_mid["per_pack"]["p3_2"]["solved"] == 0
+        assert dash_mid["due"] == 0 and dash_mid["mistakes"] == 0
+        assert progress.user_rating() == rating_after_first
+        assert ghost_id not in {i["id"] for i in client.get("/api/deck", params={"mode": "due"}).json()["items"]}
+        assert ghost_id not in client.get("/review").text
+
+        # Solving the replacement counts as 1 (never 2).
+        client.post("/api/attempt", json={"puzzle_id": new_id, "uci": "a4e8", "ply": 0})
+        dash_after = progress.dashboard(client.app.state.pack_totals)
+        assert dash_after["per_pack"]["p3_2"]["solved"] == 1
+
+
 def test_admin_phase1_lists_exercises(http):
     resp = http.get("/admin/phase1/mate_in_1")
     assert resp.status_code == 200
     assert "Exercises (5)" in resp.text and "Review / replace" in resp.text
+
+
+def test_admin_phase1_exercise_swap_and_restore(state_dir):
+    with TestClient(app) as client:
+        html = client.get("/phase1/mate_in_1").text
+        payload = re.search(
+            r'<script id="phase1-chapter-data" type="application/json">(.*?)</script>',
+            html,
+            re.DOTALL,
+        )
+        ex_id = json.loads(payload.group(1))["examples"][0]["id"]
+        board = chess.Board("6k1/5ppp/8/8/Q7/8/8/4R1K1 b - - 0 1")
+        board.push_uci("g8h8")
+
+        swapped = client.post(
+            "/api/admin/custom",
+            json={"puzzle_id": ex_id, "fen": board.fen(), "moves": "a4e8", "rating": 900},
+        )
+        assert swapped.status_code == 200
+        new_id = swapped.json()["redirect"].rsplit("/", 1)[-1]
+        assert new_id in client.get("/phase1/mate_in_1").text
+
+        restored = client.post("/api/admin/restore", json={"puzzle_id": new_id})
+        assert restored.status_code == 200
+        assert ex_id in client.get("/phase1/mate_in_1").text
 
 
 # ------------------------------------------------------------------ static build
@@ -440,6 +544,9 @@ def test_static_build_excludes_admin_and_respects_disabled_feature(tmp_path, mon
         assert (out_on / f"data/packs/{pack}.json").exists(), pack
     for sub in (1, 2, 3):
         assert (out_on / f"phase3/{sub}/index.html").exists()
+    meta = json.loads((out_on / "data/meta.json").read_text(encoding="utf-8"))
+    assert len(meta["active_ids"]) == sum(meta["pack_totals"].values()) + sum(meta["phase1_totals"].values())
+    assert len(meta["active_example_ids"]) == 65
 
     monkeypatch.setenv(features.ENV_VAR, "prealignment=off")
     out_off = tmp_path / "dist_off"

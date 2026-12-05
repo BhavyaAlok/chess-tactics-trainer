@@ -31,11 +31,10 @@ Notable changes to Chess Tactics Player, newest first.
   without numeric prefixes, rating ranges, or hidden-status clutter.
   `/phase3/2` and `/phase3/3` group sets cleanly under *Set of 5s*, *Set of 10s*,
   *Set of 25s*, *Set of 50s*, and *Set of 101* with highlighted `Set N` titles.
-- **Fixes for Review & Admin filters.** Updated `views.review_rows()` so `/review`
-  renders logged mistakes and solved rows without crashing (`puzzle_id`, `themes`,
-  `track_label`, `wrong_moves`, `best_time_ms`, `last_seen_at`); updated
-  `/admin/puzzles` to accept empty form strings (`pack=""`, `rating_min=""`,
-  `rating_max=""`) cleanly; added `&set=` to Admin's *Play this puzzle* link.
+- **Fixes for Review, Admin filters & replaced-puzzle progress.**
+  - Updated `views.review_rows()` so `/review` renders logged mistakes and solved rows without crashing (`puzzle_id`, `themes`, `track_label`, `wrong_moves`, `best_time_ms`, `last_seen_at`).
+  - Updated `/admin/puzzles` to accept empty form strings (`pack=""`, `rating_min=""`, `rating_max=""`), added a `← Browser` link that preserves filters/page, and included `&set=` on Admin's *Play this puzzle* link.
+  - Filtered server (`dashboard.py`, `deck.py`, `pages.py`) and static client (`backend.js`, `meta.json` `active_ids`) progress/review counts to currently active puzzles so swapping or replacing a puzzle never inflates `solved > total` or leaves ghost due/mistake items, while preserving earned Elo and attempt history.
 
 ### Test suite cleanup & optional Playwright smoke tests
 

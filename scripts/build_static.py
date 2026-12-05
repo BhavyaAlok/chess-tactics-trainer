@@ -180,6 +180,8 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "track_meta": track_meta,
             "track_labels": track_labels,
             "phase1_summary": phase1_summary_meta,
+            "active_ids": sorted(store.effective_by_id),
+            "active_example_ids": sorted(store.learn_examples_by_id),
         },
     )
 

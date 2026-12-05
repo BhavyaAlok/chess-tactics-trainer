@@ -94,7 +94,11 @@ def matches_filter(state: dict | None, name: str, now: str) -> bool:
 
 def _review_entries(mode: str) -> list[dict]:
     rows = _REVIEW_SOURCES[mode](REVIEW_LIMIT)
-    return [p for p in (store.get(r["puzzle_id"]) for r in rows) if p]
+    return [
+        store.effective_by_id[r["puzzle_id"]]
+        for r in rows
+        if r["puzzle_id"] in store.effective_by_id
+    ]
 
 
 def _deck_item(entry: dict, index: int, state: dict | None, visible: str) -> dict:
