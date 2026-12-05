@@ -1,4 +1,4 @@
-﻿import { readSettings } from "./settings.js";
+import { readSettings } from "./settings.js";
 import {
   buildStepFrames,
   clearAnnotations,
@@ -57,15 +57,15 @@ function createConceptCard(concept) {
       <div class="board-toolbar">
         <span class="badge js-step-label">Start</span>
         <div class="move-nav">
-          <button class="btn sm ghost js-nav" data-nav="first" type="button">â®</button>
-          <button class="btn sm ghost js-nav" data-nav="prev" type="button">â—€</button>
-          <button class="btn sm ghost js-nav" data-nav="next" type="button">â–¶</button>
-          <button class="btn sm ghost js-nav" data-nav="last" type="button">â­</button>
+          <button class="btn sm ghost js-nav" data-nav="first" type="button">⏮</button>
+          <button class="btn sm ghost js-nav" data-nav="prev" type="button">◀</button>
+          <button class="btn sm ghost js-nav" data-nav="next" type="button">▶</button>
+          <button class="btn sm ghost js-nav" data-nav="last" type="button">⏭</button>
         </div>
       </div>
       <div class="btn-row">
         <button class="btn sm ghost js-sync-ann" type="button" title="Copy right-click arrows/circles from board into the fields">Sync drawn arrows</button>
-        <a class="btn sm ghost js-lichess-edit" target="_blank" rel="noopener noreferrer">Lichess editor â†—</a>
+        <a class="btn sm ghost js-lichess-edit" target="_blank" rel="noopener noreferrer">Lichess editor ↗</a>
       </div>
       <p class="tiny muted">Right-click drag on the board to draw arrows (Alt blue, Shift red); right-click a square to mark it.</p>
     </div>
@@ -187,7 +187,7 @@ function createConceptCard(concept) {
     if (step === 0) drawFromFields();
     else clearAnnotations(board);
     stepLabelEl.textContent =
-      step === 0 ? "Start" : `${step}/${frames.length - 1} Â· ${frames[step].label}`;
+      step === 0 ? "Start" : `${step}/${frames.length - 1} · ${frames[step].label}`;
   }
 
   card.querySelectorAll(".js-nav").forEach((btn) => {
@@ -220,7 +220,7 @@ function createConceptCard(concept) {
   });
 
   card.querySelector(".js-save").addEventListener("click", async () => {
-    fbEl.textContent = "Savingâ€¦";
+    fbEl.textContent = "Saving…";
     try {
       const res = await fetch(`/api/admin/phase1/${encodeURIComponent(data.track)}/concept`, {
         method: "POST",
@@ -312,4 +312,3 @@ document.getElementById("theory-form")?.addEventListener("submit", async (e) => 
   if (res.ok) window.toast("Theory saved");
   else window.toast("Could not save theory", true);
 });
-
