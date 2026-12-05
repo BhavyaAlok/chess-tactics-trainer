@@ -93,8 +93,8 @@
         {% set e = row.entry %}
         <tr>
           <td>
-            <a class="mono" href="/admin/puzzle/{{ e.id }}">{{ e.id }}</a>
-            {% if row.swapped %}<div class="tiny muted">slot <a class="mono" href="/admin/puzzle/{{ row.slot_id }}">{{ row.slot_id }}</a></div>{% endif %}
+            <a class="mono" href="/admin/puzzle/{{ e.id }}?back={{ current_url | urlencode }}">{{ e.id }}</a>
+            {% if row.swapped %}<div class="tiny muted">slot <a class="mono" href="/admin/puzzle/{{ row.slot_id }}?back={{ current_url | urlencode }}">{{ row.slot_id }}</a></div>{% endif %}
           </td>
           <td><span class="badge {% if row.pack == 'p2_1' %}green{% elif row.pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% else %}purple{% endif %}">{{ row.pack | upper }}</span></td>
           <td class="small">{{ e.track or '—' }}</td>
@@ -113,7 +113,7 @@
               {% if not row.pending and not row.swapped and not (row.state and row.state.solved) and not (row.state and row.state.wrong) %}<span class="tiny muted">—</span>{% endif %}
             </div>
           </td>
-          <td><a class="btn sm" href="/admin/puzzle/{{ e.id }}">View</a></td>
+          <td><a class="btn sm" href="/admin/puzzle/{{ e.id }}?back={{ current_url | urlencode }}">View</a></td>
         </tr>
         {% endfor %}
       </tbody>

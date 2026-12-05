@@ -56,6 +56,23 @@ def admin_home(request: Request):
     )
 
 
+def _safe_admin_back(raw: str | None) -> str:
+    target = (raw or "").strip()
+    if target.startswith("/admin") and not target.startswith("//"):
+        return target
+    return "/admin/puzzles"
+
+
+def _optional_int(raw: str | None, name: str) -> int | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    try:
+        return int(text)
+    except ValueError as exc:
+        raise HTTPException(400, f"{name} must be an integer") from exc
+
+
 @router.get("/admin/puzzles", response_class=HTMLResponse)
 def admin_puzzles(
     request: Request,
@@ -63,11 +80,15 @@ def admin_puzzles(
     track: str | None = None,
     status: str = "all",
     q: str = "",
-    rating_min: int | None = None,
-    rating_max: int | None = None,
+    rating_min: str | None = None,
+    rating_max: str | None = None,
     page: int = 1,
     per_page: int = admin_catalog.DEFAULT_PER_PAGE,
 ):
+    pack = packs.normalize_pack((pack or "").strip() or None)
+    track = (track or "").strip() or None
+    r_min = _optional_int(rating_min, "rating_min")
+    r_max = _optional_int(rating_max, "rating_max")
     if pack not in (None, *admin_catalog.ADMIN_PACKS):
         raise HTTPException(404, "unknown pack")
     listing = admin_catalog.list_puzzles(
@@ -75,11 +96,13 @@ def admin_puzzles(
         track=track,
         status=status,
         query=q,
-        rating_min=rating_min,
-        rating_max=rating_max,
+        rating_min=r_min,
+        rating_max=r_max,
         page=page,
         per_page=per_page,
     )
+    qs_parts = [p for p in (listing["base_query"], f"page={listing['page']}" if listing["page"] > 1 else "") if p]
+    current_url = "/admin/puzzles" + (f"?{'&'.join(qs_parts)}" if qs_parts else "")
     return _render(
         request,
         "admin_puzzles.html",
@@ -92,9 +115,10 @@ def admin_puzzles(
         track=listing["track"],
         status=status,
         q=q,
-        rating_min=rating_min,
-        rating_max=rating_max,
+        rating_min=r_min,
+        rating_max=r_max,
         base_query=listing["base_query"],
+        current_url=current_url,
         tracks=store.track_labels(),
         candidate_available=candidates.available(),
     )
@@ -108,6 +132,7 @@ def admin_puzzle(
     theme: str = "",
     pop: int = 50,
     min_moves: int = 1,
+    back: str = "",
 ):
     pack, effective, original = _resolved_or_404(puzzle_id)
     display = effective or original
@@ -134,6 +159,7 @@ def admin_puzzle(
         theme=theme,
         pop=pop,
         min_moves=min_moves,
+        back_url=_safe_admin_back(back),
         pending=admin_state.is_pending(slot_id),
         can_restore=slot_id in admin_state.swaps_for(pack),
         note=admin_state.get_note(display["id"]),

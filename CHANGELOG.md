@@ -25,14 +25,27 @@ Notable changes to Chess Tactics Player, newest first.
   with each set ascending from lowest to highest rating (`1500–2400` in 3.2,
   `1700–2700` in 3.3).
 
+- **Clean UI & Phase 3 set layout.** Simplified sidebar nav (`Home`, `Learning`,
+  `Practice`, `Apply`), Home cards (`13 chapters and drills`, `1000 puzzles · 13 tracks`,
+  `3000+ puzzles`), `/phase3` cards, and the Play header (`SET N`, `Set N of total · count puzzles`)
+  without numeric prefixes, rating ranges, or hidden-status clutter.
+  `/phase3/2` and `/phase3/3` group sets cleanly under *Set of 5s*, *Set of 10s*,
+  *Set of 25s*, *Set of 50s*, and *Set of 101* with highlighted `Set N` titles.
+- **Fixes for Review & Admin filters.** Updated `views.review_rows()` so `/review`
+  renders logged mistakes and solved rows without crashing (`puzzle_id`, `themes`,
+  `track_label`, `wrong_moves`, `best_time_ms`, `last_seen_at`); updated
+  `/admin/puzzles` to accept empty form strings (`pack=""`, `rating_min=""`,
+  `rating_max=""`) cleanly; added `&set=` to Admin's *Play this puzzle* link.
+
 ### Test suite cleanup & optional Playwright smoke tests
 
 - **Streamlined core suite (`tests/test_core.py`).** Replaced the 39-file,
   400-test coverage suite (`tests/unit/`, `tests/integration/`, `tests/e2e/`)
-  with 11 core functional tests covering pages, feature-switch gating, pack
-  loading, move validation, Elo/SRS basics, live gameplay (wrong move, hint,
-  multi-move reply, reveal, Phase 0 example), export/reset/import, and the
-  static build.
+  with 22 core functional tests covering pages & legacy redirects, feature-switch
+  gating, pack & Phase 3 set rules, move validation & alternative checkmates,
+  analysis links, Elo/SRS & SQLite migration, live gameplay (wrong move, hint,
+  multi-move reply, reveal, deck filters, Phase 1 example), export/reset/import,
+  Admin filters/swaps/Phase 1 lessons, and the static build.
 - **Optional Playwright browser smoke tests (`tests/browser/`).** Excluded by
   default in `pytest.ini` (`-m "not browser"`) and skipped if `playwright` is
   not installed; run manually with `pytest -m browser` to verify in real

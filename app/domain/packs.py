@@ -54,22 +54,22 @@ _RATING_HIDDEN = frozenset({P3_3, P1_MIXED, PRE})
 _REVEAL_WHEN_TRIED = frozenset({PRE})
 
 PACK_TITLES = {
-    P1_TAGGED: "1.2 · Tagged check",
-    P1_MIXED: "1.3 · Untagged test",
-    LEARN: "1.1 · Lesson example",
+    P1_TAGGED: "Tagged check",
+    P1_MIXED: "Untagged test",
+    LEARN: "Lesson example",
     PRE: "Pre-alignment",
-    P2_1: "2.1 · Thematic Practice",
-    P3_1: "3.1 · Daily Mixed Sets",
-    P3_2: "3.2 · Mixed Ladder",
-    P3_3: "3.3 · Final Practice Test",
+    P2_1: "Thematic Practice",
+    P3_1: "Daily Mixed Sets",
+    P3_2: "Mixed Ladder",
+    P3_3: "Final Practice Test",
 }
 PACK_SUBTITLES = {
-    P1_TAGGED: "Phase 1.2 tagged readiness check: 50 positions climbing from ~1000 to ~1400 (unrated).",
-    P1_MIXED: "Phase 1.3 untagged test: 100 shuffled positions (~1000–1600), motifs hidden until solved (unrated).",
+    P1_TAGGED: "Tagged readiness check: 50 positions (unrated).",
+    P1_MIXED: "Untagged test: 100 shuffled positions (unrated).",
     P2_1: "Solve each position. The track's difficulty climbs as you go.",
-    P3_1: "Daily mixed sets (5–7 puzzles per set), 1200–2500 ascending per set, themes hidden.",
-    P3_2: "Themes stay hidden. Each set climbs from ~1500 to ~2400.",
-    P3_3: "Final practice test: ratings and themes hidden until solved, ascending per set (~1700–2700).",
+    P3_1: "Daily mixed sets.",
+    P3_2: "Mixed ladder.",
+    P3_3: "Final practice test.",
 }
 MODE_TITLES = {
     "mistakes": "Mistake review",

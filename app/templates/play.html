@@ -7,7 +7,7 @@
       <div class="btn-row" style="margin-bottom: 10px">
         <a class="btn sm ghost" id="play-back-link" href="{{ url('/phase2' if pack == 'p2_1' else ('/phase1' if pack in ('p1_tagged', 'p1_mixed') else ('/phase3/1' if pack == 'p3_1' else ('/phase3/2' if pack == 'p3_2' else ('/phase3/3' if pack == 'p3_3' else ('/prealignment' if pack == 'pre' else '/review')))))) }}">← Back</a>
         <span class="badge {% if pack in ('p3_3', 'p1_mixed') %}purple{% elif pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% elif pack == 'pre' %}yellow{% else %}green{% endif %}" id="deck-badge">
-          {% if mode %}{{ mode }}{% elif pack == 'p1_tagged' %}1.2 CHECK{% elif pack == 'p1_mixed' %}1.3 TEST{% elif pack == 'p2_1' %}2.1{% elif pack == 'p3_1' %}3.1 · SET {{ set_no }}{% elif pack == 'p3_2' %}3.2 · SET {{ set_no }}{% elif pack == 'p3_3' %}3.3 · SET {{ set_no }}{% elif pack == 'pre' %}PRE · SET {{ set_no }}{% elif pack %}{{ pack | upper }}{% else %}review{% endif %}
+          {% if mode %}{{ mode }}{% elif pack == 'p1_tagged' %}TAGGED CHECK{% elif pack == 'p1_mixed' %}UNTAGGED TEST{% elif pack == 'p2_1' %}PRACTICE{% elif pack in ('p3_1', 'p3_2', 'p3_3') %}SET {{ set_no }}{% elif pack == 'pre' %}PRE · SET {{ set_no }}{% elif pack %}{{ pack | upper }}{% else %}review{% endif %}
         </span>
         <span class="badge{% if not mode %} hidden{% endif %}" id="filter-badge">{{ filter }}</span>
         <select class="badge filter-select{% if mode %} hidden{% endif %}" id="filter-select" aria-label="Filter this deck">

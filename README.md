@@ -163,7 +163,7 @@ HTML page at `/analysis` (linked from **Thematic Practice** and **Stats**).
   squares (bevels on captures) in both the trainer and the lesson exercises —
   handy on touch screens where the selected piece is otherwise hard to spot.
 - **Interface themes:** modular CSS (`app/static/css/base.css` + `themes/*.css`)
-  supports **Windows XP** (default), **Dark**, **Light**, **Retro Pastel**, and
+  supports **Retro Pastel** (default), **Windows XP**, **Dark**, **Light**, and
   **Classic 90s** from **Settings** (applied immediately without refresh).
 - **Hint** draws the next move as an arrow; **Solution** plays the rest of the
   line. Using a hint, making a wrong move, or revealing the solution marks the
@@ -183,8 +183,8 @@ HTML page at `/analysis` (linked from **Thematic Practice** and **Stats**).
   60 days (boxes 1–6).
 - Missed (wrong move or hint) or revealed: marked as a mistake (not solved),
   box 1, and due immediately until solved cleanly.
-- Rating: an Elo estimate starting at 1500 (`K = 2` for tagged Part 1 puzzles,
-  `K = 24` for Parts 2–3 and Pre-alignment), updated only on the first ever
+- Rating: an Elo estimate starting at 1500 (`K = 2` for Thematic Practice `p2_1`,
+  `K = 24` for Apply the Concepts `p3_1`–`p3_3` and Pre-alignment; Phase 1 Learning is unrated), updated only on the first ever
   completion of a puzzle (a clean solve scores 1; a wrong move, hint, or reveal
   scores 0).
 
@@ -203,9 +203,9 @@ Deck filters: `all`, `new`, `unsolved`, `wrong`, `revealed`, `solved`, and
 
 The repository supports two modes from the same codebase:
 
-- **Development (`dev` branch / local `python run.py`):** Full FastAPI app + SQLite (`data/progress.db`) + `/admin` and `/admin/phase0` curation tools. Install everything with `pip install -r requirements-dev.txt`. Set `ENABLE_ADMIN=false` if you want to run FastAPI locally without exposing Admin routes.
+- **Development (`dev` branch / local `python run.py`):** Full FastAPI app + SQLite (`data/progress.db`) + `/admin` and `/admin/phase1` curation tools. Install everything with `pip install -r requirements-dev.txt`. Set `ENABLE_ADMIN=false` if you want to run FastAPI locally without exposing Admin routes.
 - **Production (`main` branch / GitHub Pages static site):** Pushing to `main` triggers `.github/workflows/pages.yml`, which runs `python -m scripts.build_static --out dist --base-path ...` (using only lightweight `requirements.txt`, no `pyarrow` or test dependencies) and deploys `dist/` to GitHub Pages.
-  - Excludes `/admin` and `/admin/phase0` completely.
+  - Excludes `/admin` and `/admin/phase1` completely.
   - Runs 100% statically with client-side `chess.js` move/hint/solution/analysis checking and `localStorage` persistence (`ctp.progress.v1`, using the same JSON schema so Settings Export/Import works cleanly across SQLite and GitHub Pages).
 
 Build and inspect the static bundle locally anytime:
@@ -241,10 +241,10 @@ To add one, give it a default in `app/features.py`, gate its routes with
 Open **Admin** in the sidebar (or `/admin`). This is a local curation tool, not a
 separate mode with its own progress: your training history is unchanged.
 
-- **Browse** every puzzle in Parts 1–3 and the Phase 0 tagged check (50) and
-  untagged test (100) with pack, track, rating, text, and status filters
+- **Browse** every puzzle across Phases 1–3 (`p2_1`, `p3_1`, `p3_2`, `p3_3`, `p1_tagged`,
+  and `p1_mixed`) with pack, track, rating, text, and status filters
   (`pending`, `swapped`, `solved`, `unsolved`, `mistakes`).
-- **Lesson exercises:** open `/admin/phase0/<chapter>` to see the 5 exercises of
+- **Lesson exercises:** open `/admin/phase1/<chapter>` to see the 5 exercises of
   a Thematic Learning chapter as board thumbnails. **Review / replace** opens the
   same viewer, swap finder and custom-FEN form used for packs, and the
   replacement keeps the exercise's position in the lesson (arrows and the
@@ -366,8 +366,8 @@ Install dev dependencies (`pip install -r requirements-dev.txt`), then run:
 
 | Path | What it covers |
 |---|---|
-| `tests/test_core.py` | Core functionality: pages, feature switch gating, pack loading, chess move validation, Elo & Leitner SRS basics, live gameplay flow (wrong move, hint, multi-move, reveal, Phase 0 example), export/reset/import, and static bundle build. |
-| `tests/browser/` | Optional Playwright Chromium smoke tests (excluded by default in `pytest.ini`): board renders, pieces load, moves capture on the board, hints, and Phase 0 boards. |
+| `tests/test_core.py` | Core functionality (~22 tests): pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo & Leitner SRS, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, and static bundle build. |
+| `tests/browser/` | Optional Playwright Chromium smoke tests (excluded by default in `pytest.ini`): board renders, pieces load, moves capture on the board, hints, and Phase 1 boards. |
 
 Every fixture that boots the app points the progress database and admin state at temporary files (see `tests/conftest.py`), so tests never modify `data/progress.db` or `data/admin.json`. CI runs `python -m pytest -q` (`.github/workflows/tests.yml`).
 
