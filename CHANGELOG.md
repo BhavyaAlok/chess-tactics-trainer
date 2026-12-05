@@ -4,6 +4,17 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-05
 
+### Publishing Admin edits to packs (`bake_admin`)
+
+- **Bake Admin swaps, custom FENs & notes into packs (`tactics/bake_admin.py`, `scripts/bake_admin.py`).**
+  Added a **Publish edit(s) to packs** button on `/admin` (`POST /api/admin/publish`)
+  and `python -m scripts.bake_admin` CLI. It materialises local `data/admin.json`
+  swaps, custom FEN puzzles, and before/after notes directly into the committed
+  `data/packs/*.json` files so pushing `dev` → `main` publishes them to GitHub Pages.
+- **Baked note fallback (`admin_state.note_for`).** Runtime API, completion
+  responses, Admin viewer, and `build_static` now read `note_before`/`note_after`
+  embedded in pack JSON whenever no local `data/admin.json` override is set.
+
 ### Refined Phase 1 learning sets (50 & 100 puzzles)
 
 - **Targeted endgame & zugzwang/quiet balance (`tactics/phase0.py`, `scripts/build_phase0.py --refine`).**

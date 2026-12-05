@@ -27,7 +27,7 @@ def api_deck(
 
 @router.get("/puzzle/{puzzle_id}")
 def api_puzzle(puzzle: dict = Depends(puzzle_or_404)):
-    note = admin_state.get_note(puzzle["id"])
+    note = admin_state.note_for(puzzle)
     state = progress.get_state(puzzle["id"])
     reveal = state is not None and packs.reveals_when_tried(puzzle["pack"])
     return {

@@ -80,7 +80,7 @@ def _copy_static(dest_static: Path) -> None:
 
 
 def _serialize_puzzle(entry: dict) -> dict:
-    note = admin_state.get_note(entry["id"])
+    note = admin_state.note_for(entry)
     return {
         "id": entry["id"],
         "pack": entry["pack"],

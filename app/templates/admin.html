@@ -16,6 +16,9 @@
     <a class="btn blue" href="/admin/phase1">Review Phase 1 lessons</a>
     <a class="btn" href="/admin/puzzles?status=pending">Pending list</a>
     <a class="btn" href="/admin/puzzles?status=swapped">Swapped</a>
+    {% if swapped or notes_count %}
+    <button class="btn green" type="button" id="publish-btn">Publish {{ swapped + notes_count }} edit(s) to packs</button>
+    {% endif %}
   </div>
 </div>
 
@@ -99,4 +102,23 @@
   <p class="small muted">No swaps or pending flags yet.</p>
   {% endif %}
 </section>
+
+<script>
+document.getElementById("publish-btn")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  if (!confirm("Write all Admin swaps, custom puzzles, and notes into the pack JSON files so they can be committed to dev/main?")) return;
+  btn.disabled = true;
+  btn.textContent = "Publishing…";
+  try {
+    const res = await fetch("/api/admin/publish", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Publish failed");
+    window.toast(`Baked into ${data.files.join(", ")}`);
+    setTimeout(() => location.reload(), 700);
+  } catch (err) {
+    btn.disabled = false;
+    window.toast(err.message || "Publish failed", true);
+  }
+});
+</script>
 {% endblock %}

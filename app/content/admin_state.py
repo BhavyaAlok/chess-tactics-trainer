@@ -205,6 +205,34 @@ def get_note(puzzle_id: str) -> dict[str, str]:
         }
 
 
+def note_for(puzzle: dict) -> dict[str, str]:
+    """Effective note: local ``admin.json`` edit if present, else baked pack note."""
+    with _lock:
+        notes = load()["notes"]
+        pid = str(puzzle.get("id") or "")
+        if pid in notes:
+            entry = notes[pid]
+            return {
+                "before": str(entry.get("before") or ""),
+                "after": str(entry.get("after") or ""),
+            }
+    return {
+        "before": str(puzzle.get("note_before") or ""),
+        "after": str(puzzle.get("note_after") or ""),
+    }
+
+
+def clear_published(files: list[str]) -> None:
+    """Clear swaps, custom entries, and notes after baking them into pack JSONs."""
+    with _lock:
+        state = load()
+        state["swaps"] = {}
+        state["custom"] = {}
+        state["notes"] = {}
+        _audit("publish", note=", ".join(files))
+        _persist()
+
+
 def set_note(puzzle_id: str, before: str = "", after: str = "") -> dict[str, str]:
     clean_before = (before or "").strip()
     clean_after = (after or "").strip()
