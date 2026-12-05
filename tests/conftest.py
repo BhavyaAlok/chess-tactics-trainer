@@ -7,13 +7,19 @@ touch ``data/progress.db`` or ``data/admin.json``.
 """
 from __future__ import annotations
 
+import os
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import progress
+# Pre-alignment is switched off by default (features.toml); the suite exercises
+# it, so turn it on before the app is imported. Tests for the "off" state
+# override this per test.
+os.environ["CTART_FEATURES"] = "prealignment"
+
+from app import progress  # noqa: E402
 from app.content import admin_state
 from app.content.store import store
 from app.main import app

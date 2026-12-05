@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 
 import chess
@@ -116,8 +117,6 @@ def test_prealignment_hub_and_set_decks(client):
     deck = client.get("/api/deck", params={"pack": "pre", "set": 4}).json()
     assert deck["count"] == PREALIGNMENT_SET_SIZE
     assert {item["set_index"] for item in deck["items"]} == {4}
-    assert all(item["rating"] is not None for item in deck["items"])
-    assert all(item["themes"] for item in deck["items"])
     assert deck["meta"]["time_limit_seconds"] == PREALIGNMENT_TIME_LIMIT
 
     assert client.get("/api/deck", params={"pack": "pre", "set": 0}).status_code == 404
@@ -126,16 +125,44 @@ def test_prealignment_hub_and_set_decks(client):
     first = deck["items"][0]
     public = client.get(f"/api/puzzle/{first['id']}").json()["puzzle"]
     assert public["set_index"] == 4
-    assert public["rating"] is not None
-    assert public["themes"]
+
+
+def _hidden(item: dict) -> bool:
+    return all(item.get(k) is None for k in ("rating", "themes", "track", "subtheme"))
+
+
+def _single_move_puzzles() -> list[dict]:
+    return [p for p in _payload()["puzzles"] if len(p["solver_moves"]) == 1]
+
+
+def test_prealignment_hides_ratings_and_tags_until_tried(client):
+    hub = client.get("/prealignment").text
+    assert not re.search(r"Rated \d", hub), "the hub must not list rating ranges"
+
+    target = _single_move_puzzles()[-1]  # the other test below uses the first one
+    set_no = target["set_index"]
+    deck = client.get("/api/deck", params={"pack": "pre", "set": set_no}).json()
+    assert all(_hidden(item) for item in deck["items"])
+    before = client.get(f"/api/puzzle/{target['id']}").json()["puzzle"]
+    assert _hidden(before) and before["mate_in"] is None
+
+    solved = client.post(
+        "/api/attempt",
+        json={"puzzle_id": target["id"], "uci": target["moves"][1], "ply": 0},
+    ).json()
+    assert solved["rating"] == target["rating"] and solved["themes"]
+
+    after_deck = client.get("/api/deck", params={"pack": "pre", "set": set_no}).json()
+    by_id = {i["id"]: i for i in after_deck["items"]}
+    assert by_id[target["id"]]["rating"] == target["rating"]
+    assert by_id[target["id"]]["themes"]
+    assert all(_hidden(i) for pid, i in by_id.items() if pid != target["id"])
+    after = client.get(f"/api/puzzle/{target['id']}").json()["puzzle"]
+    assert after["rating"] == target["rating"] and after["themes"]
 
 
 def test_prealignment_solves_are_rated(client):
-    puzzle = next(
-        entry
-        for entry in _payload()["puzzles"]
-        if len(entry["solver_moves"]) == 1
-    )
+    puzzle = _single_move_puzzles()[0]
     before = progress.user_rating()
     response = client.post(
         "/api/attempt",

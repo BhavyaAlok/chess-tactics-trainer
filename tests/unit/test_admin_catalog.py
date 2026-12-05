@@ -44,11 +44,12 @@ def test_empty_theme_filter_falls_back_to_the_puzzle_defaults():
     assert catalog.theme_filter({"themes": ["fork"]}, "") == ["fork"]
 
 
-def test_listing_covers_every_curriculum_pack_and_pages():
+def test_listing_covers_every_admin_pack_and_pages():
     out = _list()
-    assert out["total"] == sum(len(store.entries(p)) for p in packs.CURRICULUM_PACKS)
+    assert out["total"] == sum(len(store.entries(p)) for p in catalog.ADMIN_PACKS)
     assert len(out["rows"]) == 50 and out["page"] == 1 and out["pages"] > 1
-    assert [r["pack"] for r in out["rows"]] == [packs.P1] * 50
+    assert {r["pack"] for r in _list(per_page=10_000)["rows"]} == set(catalog.ADMIN_PACKS)
+    assert packs.P0_TAGGED in catalog.ADMIN_PACKS and packs.P0_MIXED in catalog.ADMIN_PACKS
 
 
 def test_page_numbers_are_clamped():

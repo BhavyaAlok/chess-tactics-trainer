@@ -27,7 +27,7 @@ def home_cards(
     done = phase0["learn_completed"] + tagged.get("solved", 0) + mixed.get("solved", 0)
     total = learn_total + tagged.get("total", 0) + mixed.get("total", 0)
     low, high = PHASE0_RATING_RANGE
-    return [
+    cards = [
         {
             "key": "p0",
             "title": "Thematic Learning",
@@ -36,15 +36,6 @@ def home_cards(
             "href": "/phase0",
             "progress": {"solved": done, "total": total},
             "meta": {"actual_lo": low, "actual_hi": high, "count": total},
-        },
-        {
-            "key": packs.PRE,
-            "title": "Pre-alignment",
-            "subtitle": "10 sets · 60 puzzles",
-            "blurb": "",
-            "href": "/prealignment",
-            "progress": dash["per_pack"].get(packs.PRE, {}),
-            "meta": store.meta(packs.PRE) if packs.PRE in store.packs else {},
         },
         {
             "key": "p1",
@@ -56,6 +47,20 @@ def home_cards(
             "meta": store.meta(packs.P1),
         },
     ]
+    if packs.PRE in store.packs:  # only loaded when the feature is switched on
+        cards.insert(
+            1,
+            {
+                "key": packs.PRE,
+                "title": "Pre-alignment",
+                "subtitle": "10 sets · 60 puzzles",
+                "blurb": "",
+                "href": "/prealignment",
+                "progress": dash["per_pack"].get(packs.PRE, {}),
+                "meta": store.meta(packs.PRE),
+            },
+        )
+    return cards
 
 
 def prealignment_overview(states: dict[str, dict]) -> dict:

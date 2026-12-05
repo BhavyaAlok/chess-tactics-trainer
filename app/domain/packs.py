@@ -8,6 +8,9 @@ from __future__ import annotations
 
 P0_TAGGED = "p0_tagged"
 P0_MIXED = "p0_mixed"
+# Lesson examples inside the Phase 0 chapters (5 per chapter). Not a playable
+# pack: they are only reachable through their lesson page and the Admin.
+LEARN = "p0_learn"
 PRE = "pre"
 P1 = "p1"
 P2 = "p2"
@@ -33,12 +36,16 @@ ORDER_FIELD = {
     P0_MIXED: "deck_index",
 }
 
-_THEMES_VISIBLE = frozenset({P1, P0_TAGGED, PRE, MIXED_VIEW})
-_RATING_HIDDEN = frozenset({P3, P0_MIXED})
+_THEMES_VISIBLE = frozenset({P1, P0_TAGGED, MIXED_VIEW})
+_RATING_HIDDEN = frozenset({P3, P0_MIXED, PRE})
+# Packs whose rating and tags stay hidden until the learner has tried a puzzle
+# (they are shown again whenever that puzzle is revisited).
+_REVEAL_WHEN_TRIED = frozenset({PRE})
 
 PACK_TITLES = {
     P0_TAGGED: "Phase 0 · Tagged check",
     P0_MIXED: "Phase 0 · Untagged test",
+    LEARN: "Phase 0 · Lesson example",
     PRE: "Pre-alignment",
     P1: "Part 1 — Categorised tactics",
     P2: "Part 2 — Mixed ladder",
@@ -78,3 +85,7 @@ def shows_themes(pack: str, *, reveal: bool = False) -> bool:
 
 def shows_rating(pack: str, *, reveal: bool = False) -> bool:
     return reveal or pack not in _RATING_HIDDEN
+
+
+def reveals_when_tried(pack: str) -> bool:
+    return pack in _REVEAL_WHEN_TRIED

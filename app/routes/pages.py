@@ -1,11 +1,12 @@
 """Server-rendered pages."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
 
-from app import progress
+from app import features, progress
 from app.content.store import store
+from app.deps import require_feature
 from app.domain import packs
 from app.services import deck, views
 from app.templating import render
@@ -32,7 +33,11 @@ def home(request: Request):
     return render(request, "home.html", d=dash, cards=cards, active="home")
 
 
-@router.get("/prealignment", response_class=HTMLResponse)
+@router.get(
+    "/prealignment",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_feature(features.PREALIGNMENT))],
+)
 def prealignment(request: Request):
     overview = views.prealignment_overview(progress.all_states())
     return render(

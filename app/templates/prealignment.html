@@ -7,8 +7,8 @@
     <p class="eyebrow">Pre-alignment</p>
     <h1>Find your starting level.</h1>
     <p class="muted small">
-      10 rated sets of 6 puzzles · ratings 800–3000 on a normal curve ·
-      10:00 per puzzle (up to 1 hour per set).
+      10 rated sets of 6 puzzles · 10:00 per puzzle (up to 1 hour per set).
+      Ratings and tags are revealed once you have tried a puzzle.
     </p>
   </div>
   <div class="btn-row">
@@ -22,7 +22,7 @@
     <h2>All sets</h2>
     <div class="small muted">
       {{ merged.solved }} solved · {{ merged.mistakes }} to fix ·
-      every set mixes the 13 motifs and their subtags.
+      every set mixes all the motifs.
     </div>
   </div>
   <div class="progress">
@@ -40,7 +40,7 @@
   <a class="track" href="{{ url('/play?pack=pre&set=' ~ s.number) }}" data-pre-set="{{ s.number }}" data-count="{{ s.count }}">
     <div class="head">
       <span class="num">Set {{ s.number }}</span>
-      <span class="name">Rated {{ s.min_rating }}–{{ s.max_rating }}</span>
+      <span class="name">Timed set</span>
     </div>
     <div class="range" data-pre-set-range>
       {{ s.solved }} / {{ s.count }} solved{% if s.mistakes %} · <span style="color:var(--red)">{{ s.mistakes }} to fix</span>{% endif %} · 10:00 each
@@ -54,8 +54,8 @@
 <p class="muted small" style="margin-top: 18px">
   Each puzzle is scored on its first completion and counts toward your puzzle
   rating. The board timer is 10 minutes per puzzle; use it as a guide rather
-  than a hard stop. Every set includes easy and hard positions from all 13
-  Thematic Practice tracks, including expanded subtags such as pins, skewers,
-  f7/f2 and h7/g7 sacrifices, discovered checks, quiet moves, and more.
+  than a hard stop. Every set mixes easy and hard positions from all of the
+  Thematic Practice motifs. Ratings and tags stay hidden until you have tried a
+  puzzle, so the position itself is the only clue.
 </p>
 {% endblock %}

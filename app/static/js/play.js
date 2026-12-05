@@ -151,6 +151,8 @@ const el = {
   sMissed: $("s-missed"),
   sWrong: $("s-wrong"),
   turn: $("turn-badge"),
+  turnBar: $("turn-bar"),
+  turnNext: $("turn-next-btn"),
   lastMove: $("last-move"),
   navFirst: $("nav-first"),
   navPrev: $("nav-prev"),
@@ -378,11 +380,12 @@ function setOrientation() {
       : "w"
     : puzzle.orientation;
   board.setOrientation(color, true);
-  if (puzzle.orientation === "w") {
-    el.turn.innerHTML = '<span class="turn-shape white-sq" aria-hidden="true"></span><span>White to move</span>';
-  } else {
-    el.turn.innerHTML = '<span class="turn-shape black-tri" aria-hidden="true"></span><span>Black to move</span>';
-  }
+  const white = puzzle.orientation === "w";
+  el.turnBar.classList.toggle("turn-w", white);
+  el.turnBar.classList.toggle("turn-b", !white);
+  el.turn.innerHTML = white
+    ? '<span class="turn-shape white-sq" aria-hidden="true"></span><span>White to move</span>'
+    : '<span class="turn-shape black-tri" aria-hidden="true"></span><span>Black to move</span>';
 }
 
 function renderNotes(beforeText, afterText) {
@@ -566,6 +569,8 @@ function showEmpty() {
   el.deckCount.textContent = "0 / 0";
   el.deckBar.style.width = "0%";
   el.turn.textContent = "—";
+  el.turnBar.classList.remove("turn-w", "turn-b");
+  el.turnNext.hidden = true;
 }
 
 async function loadPuzzle() {
@@ -645,6 +650,7 @@ async function loadPuzzle() {
   el.solution.disabled = false;
   el.skip.disabled = false;
   el.next.hidden = true;
+  el.turnNext.hidden = true;
   el.timer.textContent = timeLimit ? fmtTime(timeLimit) : "0:00";
   el.timer.classList.remove("low");
   setFeedback("info", puzzle.pack === "p3" ? "First attempt is scored. Your move." : "Your move.");
@@ -864,6 +870,8 @@ function pointResumeAtNext() {
 
 function showNext() {
   el.next.hidden = false;
+  // Also offered on the turn bar above the board, so phones need no scrolling.
+  el.turnNext.hidden = false;
   el.hint.disabled = true;
   el.solution.disabled = true;
   if (settings.autonext) {
@@ -1184,6 +1192,7 @@ el.hint.addEventListener("click", useHint);
 el.solution.addEventListener("click", revealSolution);
 el.skip.addEventListener("click", skipPuzzle);
 el.next.addEventListener("click", nextPuzzle);
+el.turnNext.addEventListener("click", nextPuzzle);
 el.clearArrows?.addEventListener("click", clearUserAnnotations);
 el.navFirst?.addEventListener("click", () => showHistoryStep(0));
 el.navPrev?.addEventListener("click", () => showHistoryStep(viewIdx - 1));

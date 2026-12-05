@@ -31,6 +31,7 @@
     <div class="bar"><span data-card-bar style="width: {{ ((learn_solved / learn_total * 100) if learn_total else 0) }}%"></span></div>
   </a>
 
+  {% if pre %}
   <a class="choice choice-pre" data-home-card="pre" data-total="{{ pre_total }}" href="{{ url('/prealignment') }}">
     <div class="choice-top">
       <span class="choice-label">Pre-alignment</span>
@@ -45,6 +46,7 @@
     <div class="bar"><span data-card-bar style="width: {{ ((pre_solved / pre_total * 100) if pre_total else 0) }}%"></span></div>
     <span class="choice-cta" data-card-cta>Open</span>
   </a>
+  {% endif %}
 
   <a class="choice choice-practice" data-home-card="p1" data-total="{{ practice_total }}" href="{{ url('/part1') }}">
     <div class="choice-top">

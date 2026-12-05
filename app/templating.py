@@ -10,7 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from tactics.config import PART1_TRACKS
 
-from . import progress
+from . import features, progress
 
 APP_DIR = Path(__file__).resolve().parent
 
@@ -54,6 +54,7 @@ def _apply_defaults(context: dict, *, pack_totals: dict[str, int], base_path: st
     context.setdefault("base_path", base_path)
     context.setdefault("static_mode", static_mode)
     context.setdefault("show_admin", (not static_mode) and admin_enabled())
+    context.setdefault("features", features.snapshot())
     context.setdefault("url", lambda p: make_url(p, base_path))
     return context
 

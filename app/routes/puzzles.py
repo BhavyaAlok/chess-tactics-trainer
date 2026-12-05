@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from app import progress
 from app.content import admin_state
 from app.deps import puzzle_or_404, rule_errors
-from app.domain import game
+from app.domain import game, packs
 from app.domain.public import public_puzzle
 from app.services import completion, deck
 
@@ -28,9 +28,11 @@ def api_deck(
 @router.get("/puzzle/{puzzle_id}")
 def api_puzzle(puzzle: dict = Depends(puzzle_or_404)):
     note = admin_state.get_note(puzzle["id"])
+    state = progress.get_state(puzzle["id"])
+    reveal = state is not None and packs.reveals_when_tried(puzzle["pack"])
     return {
-        "puzzle": public_puzzle(puzzle, note=note),
-        "state": progress.get_state(puzzle["id"]),
+        "puzzle": public_puzzle(puzzle, reveal=reveal, note=note),
+        "state": state,
     }
 
 

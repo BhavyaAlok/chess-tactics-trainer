@@ -40,7 +40,9 @@ def test_prealignment_sets_are_ordered_and_summarised(clean_store):
     assert {p["set_index"] for p in third} == {3} and len(third) == 6
     sets = clean_store.pre_sets()
     assert [s["set_index"] for s in sets] == list(range(1, 11))
-    assert all(s["count"] == 6 and s["min_rating"] <= s["max_rating"] for s in sets)
+    assert all(s["count"] == 6 and set(s) == {"set_index", "count"} for s in sets), (
+        "set summaries carry no ratings"
+    )
 
 
 def test_every_entry_is_tagged_with_its_pack_and_slot(clean_store):
@@ -144,3 +146,62 @@ def test_chapter_lesson_json_overrides_the_built_pack(state_dir, monkeypatch):
         monkeypatch.undo()
         store.load()
     assert store.phase0_chapter("fork")["title"] != "Forks, rewritten"
+
+
+# ------------------------------------------------------------ lesson exercises
+
+
+def _custom_learn_replacement(clean_store, index: int = 2):
+    slot = clean_store.phase0_chapter("mate_in_1")["examples"][index]
+    custom = build_custom_puzzle(
+        fen_raw=CUSTOM_FEN, moves_raw="a1a8", rating=950, themes_raw="backRankMate"
+    )
+    admin_state.put_custom(custom)
+    admin_state.apply_swap(packs.LEARN, slot["id"], custom["id"])
+    clean_store.load()
+    return slot, custom
+
+
+def test_lesson_examples_are_slots_before_any_swap(clean_store):
+    for chapter in clean_store.phase0_chapters():
+        assert len(chapter["examples"]) == 5
+        for ex in chapter["examples"]:
+            assert ex["pack"] == packs.LEARN and ex["slot_id"] == ex["id"]
+            assert clean_store.learn_slots[ex["id"]] is ex
+            assert clean_store.phase0_example(ex["id"]) is ex
+
+
+def test_swapping_a_lesson_example_keeps_its_position(clean_store):
+    slot, custom = _custom_learn_replacement(clean_store)
+    examples = clean_store.phase0_chapter("mate_in_1")["examples"]
+    assert examples[2]["id"] == custom["id"] and len(examples) == 5
+    live = examples[2]
+    assert live["swapped_from"] == slot["id"]
+    assert live["example_index"] == slot["example_index"]
+    assert live["track"] == "mate_in_1" and live["rating"] == 950
+    assert live["orientation"] == "w" and live["arrows"]
+    assert clean_store.phase0_example(custom["id"]) is live
+    assert clean_store.phase0_example(slot["id"]) is None, "the old one is no longer live"
+
+
+def test_lesson_swaps_resolve_for_the_admin_viewer(clean_store):
+    slot, custom = _custom_learn_replacement(clean_store)
+    pack, effective, original = clean_store.resolve(custom["id"])
+    assert (pack, effective["id"], original["id"]) == (packs.LEARN, custom["id"], slot["id"])
+    pack, effective, original = clean_store.resolve(slot["id"])
+    assert (pack, effective, original["id"]) == (packs.LEARN, None, slot["id"])
+    assert {slot["id"], custom["id"]} <= clean_store.all_ids()
+    assert clean_store.get(custom["id"]) is None, "lesson examples are not playable puzzles"
+
+
+def test_lesson_swap_to_a_puzzle_already_in_use_is_ignored(clean_store):
+    slot = clean_store.phase0_chapter("mate_in_1")["examples"][0]
+    admin_state.apply_swap(packs.LEARN, slot["id"], clean_store.entries(packs.P2)[0]["id"])
+    clean_store.load()
+    assert clean_store.phase0_chapter("mate_in_1")["examples"][0]["id"] == slot["id"]
+
+
+def test_live_entries_cover_packs_and_lessons(clean_store):
+    live = list(clean_store.live_entries())
+    assert len(live) == sum(len(clean_store.entries(p)) for p in clean_store.packs) + 65
+    assert {e["pack"] for e in live} >= {packs.P1, packs.P0_MIXED, packs.LEARN}

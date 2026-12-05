@@ -4,6 +4,34 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-05
 
+### Reorganisation: features, Admin and play screen
+
+- **Feature switches.** Added `app/features.py` and a root `features.toml`
+  (override with `CTART_FEATURES=...`). A disabled feature disappears
+  everywhere: pages and API return 404, its pack is not loaded, and it is left
+  out of the sidebar, home page and static GitHub Pages build. Pre-alignment is
+  the first one and ships **off by default**, so it can be pushed without being
+  exposed. Enable it locally with `CTART_FEATURES=prealignment`.
+- **Pre-alignment hides ratings and tags until a puzzle is tried.** The hub no
+  longer lists rating ranges, set cards say "Timed set", and the board shows no
+  rating, themes or mate-in hint beforehand. They appear after the puzzle is
+  solved, missed or revealed, and stay visible on revisits. The same rule is
+  applied to the API, the deck browser and the static (browser) backend.
+  Puzzle payloads for packs that hide themes (Part 2/3, Phase 0 untagged, and
+  Pre-alignment) also stop leaking `track` and `subtheme`.
+- **Admin can replace Phase 0 puzzles.** The Admin browser now lists the Phase 0
+  tagged check (50) and untagged test (100), and every chapter page at
+  `/admin/phase0/<chapter>` has an **Exercises** section with board thumbnails
+  and a *Review / replace* link for each of the 5 lesson exercises. They reuse
+  the existing viewer, candidate search, swap, restore and custom-FEN tools; a
+  replacement keeps its position in the lesson and gets freshly computed
+  arrows and explanation. Lesson exercises are also checked for duplicates.
+- **Play screen on phones.** The *Next* button now also appears on the
+  "White/Black to move" bar above the board after a puzzle is solved or failed,
+  so there is no scrolling down to find it. The bar is centred, larger and
+  colour-coded (light for White, dark for Black); the lesson exercises use the
+  same bar.
+
 ### Testing
 
 - Added a **live-server end-to-end suite** (`tests/e2e/`). It starts the real
@@ -14,12 +42,17 @@ Notable changes to Chess Tactics Player, newest first.
   (wrong move, hint, opponent replies, solve) and shows up in Review/Stats, a
   Phase 0 lesson example can be completed, and export → reset → import
   round-trips. It needs no browser, Playwright or Node.
-- Grew the suite from 58 to 335 tests (≈98 % line coverage of `app/`),
+- Grew the suite from 58 to 400 tests (≈98 % line coverage of `app/`),
   organised as `tests/unit/`, `tests/integration/` and `tests/e2e/`: new unit
   tests for Elo, spaced repetition, the progress repository, import/export,
   admin state, the candidate pool, the pack store, deck rules, custom puzzles
   and the admin catalogue, plus HTTP-contract tests for error paths,
   validation, deck filters, cache headers and the Admin/Phase 0 admin APIs.
+- New tests cover feature switches (defaults, file, env override, and a "feature
+  off" run proving the pages, API, pack, nav, home card and static build are
+  gone), Pre-alignment hiding and revealing ratings/tags, Admin replacement of
+  Phase 0 packs and lesson exercises, and the play-screen turn bar and Next
+  button wiring. `tests/conftest.py` switches Pre-alignment on for the suite.
 - Shared fixtures in `tests/conftest.py` isolate the progress database and
   admin state per test, so tests can no longer touch `data/progress.db` or
   `data/admin.json`.
@@ -50,6 +83,9 @@ Notable changes to Chess Tactics Player, newest first.
 
 ### Fixes
 
+- `python -m scripts.build_static` (used by the Pages workflow) built an empty
+  Pre-alignment hub because it read a different pack store than the one it
+  loaded. It now loads and uses the shared store.
 - Excluded `opentelemetry-api` 1.46.0 in `requirements.txt`: that release breaks
   FastAPI request handling (`get_logger()` signature error), which failed every
   `TestClient` test in CI. 1.46.1 fixes it.

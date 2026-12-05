@@ -47,7 +47,10 @@
     data-set="{{ set_no or '' }}"
   >
     <div class="board-column">
-      <div class="turn-banner" id="turn-badge">Loading…</div>
+      <div class="turn-banner turn-bar" id="turn-bar">
+        <span class="turn-label" id="turn-badge">Loading…</span>
+        <button class="btn sm primary turn-next" id="turn-next-btn" type="button" hidden>Next →</button>
+      </div>
       <div class="board-shell" id="board-shell">
         <div id="board"></div>
         <div class="promotion hidden" id="promotion">
