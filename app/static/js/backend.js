@@ -509,15 +509,26 @@ export function clientPhase1CompletedIds(track) {
 
 export function clientPhase1Summary(meta) {
   const data = readStore();
+  const activeExamples = Array.isArray(meta?.active_example_ids)
+    ? new Set(meta.active_example_ids)
+    : null;
+  const activeIds = Array.isArray(meta?.active_ids) ? new Set(meta.active_ids) : null;
+
   const completedByChapter = {};
+  let learnCompleted = 0;
   for (const r of data.tables.phase0_learn_progress) {
+    if (activeExamples && !activeExamples.has(r.example_id)) continue;
     if (!completedByChapter[r.chapter_key]) completedByChapter[r.chapter_key] = new Set();
-    completedByChapter[r.chapter_key].add(r.example_id);
+    if (!completedByChapter[r.chapter_key].has(r.example_id)) {
+      completedByChapter[r.chapter_key].add(r.example_id);
+      learnCompleted += 1;
+    }
   }
-  const learnCompleted = data.tables.phase0_learn_progress.length;
   const perPack = {};
   for (const [pack, total] of Object.entries(meta.phase1_totals || {})) {
-    const rows = data.tables.puzzle_state.filter((s) => s.pack === pack);
+    const rows = data.tables.puzzle_state.filter(
+      (s) => s.pack === pack && (!activeIds || activeIds.has(s.puzzle_id)),
+    );
     perPack[pack] = {
       total,
       attempted: rows.length,
@@ -530,7 +541,11 @@ export function clientPhase1Summary(meta) {
 
 export function clientDashboard(meta) {
   const data = readStore();
-  const states = data.tables.puzzle_state;
+  const allStates = data.tables.puzzle_state;
+  const activeIds = Array.isArray(meta?.active_ids) ? new Set(meta.active_ids) : null;
+  const states = activeIds
+    ? allStates.filter((s) => activeIds.has(s.puzzle_id))
+    : allStates;
   const packTotals = meta.pack_totals || {};
   const perPack = {};
   for (const [key, total] of Object.entries(packTotals)) {
@@ -562,7 +577,7 @@ export function clientDashboard(meta) {
   const attemptsTotal = data.tables.attempts.length;
   const attemptsSolved = data.tables.attempts.filter((a) => a.result === "solved").length;
   const firstTryCount = states.filter((s) => s.first_try).length;
-  const totalTimeMs = states.reduce((acc, s) => acc + (s.total_time_ms || 0), 0);
+  const totalTimeMs = allStates.reduce((acc, s) => acc + (s.total_time_ms || 0), 0);
 
   return {
     rating: getUserRating(data),
@@ -617,13 +632,17 @@ export async function clientPreSets() {
   return clientPackSets("pre");
 }
 
-export function clientMistakeAndSolvedRows() {
+export function clientMistakeAndSolvedRows(meta = null) {
   const data = readStore();
-  const mistakes = data.tables.puzzle_state
+  const activeIds = Array.isArray(meta?.active_ids) ? new Set(meta.active_ids) : null;
+  const states = activeIds
+    ? data.tables.puzzle_state.filter((s) => activeIds.has(s.puzzle_id))
+    : data.tables.puzzle_state;
+  const mistakes = states
     .filter((s) => s.wrong && !s.solved)
     .sort((a, b) => String(b.last_seen_at).localeCompare(String(a.last_seen_at)))
     .slice(0, 200);
-  const solved = data.tables.puzzle_state
+  const solved = states
     .filter((s) => s.solved)
     .sort((a, b) => String(b.last_seen_at).localeCompare(String(a.last_seen_at)))
     .slice(0, 200);

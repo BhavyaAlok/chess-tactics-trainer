@@ -136,12 +136,15 @@ def play(
 
 @router.get("/review", response_class=HTMLResponse)
 def review(request: Request):
+    active_ids = store.effective_ids()
+    mistakes = [r for r in progress.mistakes(400) if r["puzzle_id"] in active_ids]
+    solved_rows = [r for r in progress.solved_list(400) if r["puzzle_id"] in active_ids]
     return render(
         request,
         "review.html",
         d=_dashboard(request),
-        mistakes=views.review_rows(progress.mistakes(400)),
-        solved_rows=views.review_rows(progress.solved_list(400)),
+        mistakes=views.review_rows(mistakes),
+        solved_rows=views.review_rows(solved_rows),
         active="review",
     )
 

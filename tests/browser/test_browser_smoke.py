@@ -6,8 +6,14 @@ without coupling to CSS details or internal JS symbols.
 """
 from __future__ import annotations
 
+import http.server
+import socket
+import threading
+
 import chess
 import pytest
+
+from scripts.build_static import build_static
 
 pytestmark = pytest.mark.browser
 
@@ -115,3 +121,59 @@ def test_hint_button_and_phase0_board_render(browser_page, live_server):
     page.locator("svg.cm-chessboard").first.wait_for(state="visible", timeout=10000)
     assert page.locator("svg.cm-chessboard .pieces use, svg.cm-chessboard [data-piece]").count() >= 2
     assert not errors, errors
+
+
+def test_static_dist_bundle_renders_and_captures_move(browser_page, tmp_path):
+    out_dir = tmp_path / "dist"
+    build_static(out_dir)
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+
+    class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(out_dir), **kwargs)
+
+        def log_message(self, format, *args):  # noqa: A002
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), _QuietHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        page = browser_page
+        errors = _track_errors(page)
+
+        page.goto(f"{base}/")
+        page.locator("[data-home-card='phase3']").wait_for(state="visible", timeout=10000)
+        page.goto(f"{base}/phase3/2/")
+        page.locator("[data-p3-set='1']").wait_for(state="visible", timeout=10000)
+
+        page.goto(f"{base}/play/?pack=p2_1&track=mate_in_1")
+        pieces = page.locator("#board svg.cm-chessboard .pieces use, #board svg.cm-chessboard [data-piece]")
+        pieces.first.wait_for(state="visible", timeout=10000)
+        assert pieces.count() >= 2
+
+        # Retired puzzle IDs in localStorage must not create ghost due/mistake counts.
+        page.evaluate(
+            """() => localStorage.setItem('ctp.progress.v1', JSON.stringify({
+                version: 1,
+                tables: {
+                    puzzle_state: [{
+                        puzzle_id: 'RETIRED_GHOST', pack: 'p3_2', attempts: 1, wrong: 1,
+                        solved: 0, revealed: 1, due_at: '2020-01-01T00:00:00+00:00',
+                        last_seen_at: '2020-01-01T00:00:00+00:00', box: 1, total_time_ms: 0
+                    }],
+                    attempts: [], sessions: [], rating_history: [], meta: [], phase0_learn_progress: []
+                }
+            }))"""
+        )
+        page.goto(f"{base}/review/")
+        assert page.locator("#rev-stat-mistakes").inner_text() == "0"
+        assert page.locator("#rev-stat-due").inner_text() == "0"
+        assert not errors, errors
+    finally:
+        server.shutdown()
+        server.server_close()
