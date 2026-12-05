@@ -17,8 +17,10 @@ from .config import (
     PACK_DIR,
     PACK_FILES,
     PART1_TRACKS,
-    PART1_TRACK_BY_KEY,
-    PHASE0_CHAPTERS_DIR,
+    PHASE1_CHAPTERS_DIR,
+    PHASE1_LEARN_FILE,
+    PHASE1_PACK_FILES,
+    PREALIGNMENT_PACK_FILE,
     Track,
 )
 from .lichess import normalize_fen
@@ -26,26 +28,44 @@ from .lichess import normalize_fen
 PHASE0_SEED = 20261201
 LEARN_TARGETS: tuple[int, ...] = (800, 1200, 1300, 1400, 1900)
 
+# 50 tagged check: cap zugzwang_quiet at 2 (reallocate +1 fork, +1 deflection).
 TAGGED_COUNTS: dict[str, int] = {
-    t.key: (3 if t.key in ("trapped_piece", "zwischenzug") else 4)
+    t.key: (
+        2
+        if t.key == "zugzwang_quiet"
+        else 5
+        if t.key in ("fork", "deflection")
+        else 3
+        if t.key in ("trapped_piece", "zwischenzug")
+        else 4
+    )
     for t in PART1_TRACKS
 }
 assert sum(TAGGED_COUNTS.values()) == 50
 
+# 100 untagged test: cap zugzwang_quiet at 3 (reallocate +1 each to mate_in_2, fork, pin_skewer_xray, deflection).
 MIXED_COUNTS: dict[str, int] = {
     t.key: (
-        7
-        if t.key
-        in ("trapped_piece", "zwischenzug", "clearance_interference", "zugzwang_quiet")
+        3
+        if t.key == "zugzwang_quiet"
+        else 9
+        if t.key in ("mate_in_2", "fork", "pin_skewer_xray", "deflection")
+        else 7
+        if t.key in ("trapped_piece", "zwischenzug", "clearance_interference")
         else 8
     )
     for t in PART1_TRACKS
 }
 assert sum(MIXED_COUNTS.values()) == 100
 
-PHASE0_LEARN_PATH = PACK_DIR / "phase0_learn.json"
-PHASE0_TAGGED_PATH = PACK_DIR / "phase0_tagged.json"
-PHASE0_MIXED_PATH = PACK_DIR / "phase0_mixed.json"
+PHASE1_LEARN_PATH = PHASE1_LEARN_FILE
+PHASE1_TAGGED_PATH = PHASE1_PACK_FILES["p1_tagged"]
+PHASE1_MIXED_PATH = PHASE1_PACK_FILES["p1_mixed"]
+
+TAGGED_ENDGAME_CAP = 16
+MIXED_ENDGAME_CAP = 30
+TAGGED_ZUGZWANG_REALLOC = ("fork", "deflection")
+MIXED_ZUGZWANG_REALLOC = ("mate_in_2", "fork", "pin_skewer_xray", "deflection")
 
 PIECE_VALUES = {
     chess.PAWN: 1,
@@ -161,6 +181,19 @@ def _pick_nearest(
     return chosen
 
 
+def _is_endgame(entry: dict) -> bool:
+    return "endgame" in (entry.get("themes") or ())
+
+
+def _is_checkmate(entry: dict) -> bool:
+    themes = entry.get("themes") or ()
+    return "mate" in themes or any(t.startswith("mateIn") for t in themes)
+
+
+def _has_quiet_or_zug(entry: dict) -> bool:
+    return bool({"zugzwang", "quietMove"} & set(entry.get("themes") or ()))
+
+
 def _pick_band(
     candidates: list[dict],
     *,
@@ -170,25 +203,27 @@ def _pick_band(
     used_ids: set[str],
     used_fens: set[str],
     rng: random.Random,
+    avoid_endgame: bool = True,
+    allow_quiet: bool = False,
 ) -> list[dict]:
-    """Select ``count`` puzzles spaced across [lo, hi] with lenient fallback."""
-    pool = [
-        c
-        for c in candidates
-        if c["id"] not in used_ids
-        and c["norm_fen"] not in used_fens
-        and lo <= c["rating"] <= hi
-    ]
-    if len(pool) < count:
-        pool = [
-            c
-            for c in candidates
-            if c["id"] not in used_ids
-            and c["norm_fen"] not in used_fens
-            and (lo - 100) <= c["rating"] <= (hi + 100)
-        ]
+    """Select ``count`` puzzles spaced across [lo, hi], deprioritising endgames."""
+    def _eligible(c: dict, low: int, high: int, *, allow_eg: bool) -> bool:
+        if c["id"] in used_ids or c["norm_fen"] in used_fens:
+            return False
+        if not (low <= c["rating"] <= high):
+            return False
+        if not allow_quiet and _has_quiet_or_zug(c):
+            return False
+        if not allow_eg and _is_endgame(c) and not _is_checkmate(c):
+            return False
+        return True
 
-    # Prefer strict quality when abundant, otherwise include relaxed pool.
+    pool = [c for c in candidates if _eligible(c, lo, hi, allow_eg=not avoid_endgame)]
+    if len(pool) < count:
+        pool = [c for c in candidates if _eligible(c, lo, hi, allow_eg=True)]
+    if len(pool) < count:
+        pool = [c for c in candidates if _eligible(c, lo - 100, hi + 100, allow_eg=True)]
+
     strict = [
         c for c in pool if c["popularity"] >= 70 and c["plays"] >= 50 and c["rd"] <= 100
     ]
@@ -208,14 +243,55 @@ def _pick_band(
         ]
         if not avail:
             break
-        # Take top-6 nearest to target and pick deterministically with rng for variety.
-        avail.sort(key=lambda c: (abs(c["rating"] - target), -c["popularity"], c["id"]))
+        avail.sort(
+            key=lambda c: (
+                1 if (avoid_endgame and _is_endgame(c) and not _is_checkmate(c)) else 0,
+                abs(c["rating"] - target),
+                -c["popularity"],
+                c["id"],
+            )
+        )
         top = avail[: min(6, len(avail))]
         chosen = rng.choice(top)
         used_ids.add(chosen["id"])
         used_fens.add(chosen["norm_fen"])
         picks.append(chosen)
     return picks
+
+
+def _pick_replacement(
+    candidates: list[dict],
+    *,
+    target: int,
+    lo: int,
+    hi: int,
+    used_ids: set[str],
+    used_fens: set[str],
+    allow_quiet: bool,
+) -> dict:
+    """Pick a strict non-endgame puzzle closest in rating to ``target``."""
+    def _matches(c: dict, low: int, high: int, *, strict: bool, allow_eg: bool) -> bool:
+        if c["id"] in used_ids or c["norm_fen"] in used_fens:
+            return False
+        if not (low <= c["rating"] <= high):
+            return False
+        if not allow_quiet and _has_quiet_or_zug(c):
+            return False
+        if not allow_eg and _is_endgame(c):
+            return False
+        if strict and not (c["popularity"] >= 70 and c["plays"] >= 50 and c["rd"] <= 100):
+            return False
+        return True
+
+    pool = [c for c in candidates if _matches(c, lo, hi, strict=True, allow_eg=False)]
+    if not pool:
+        pool = [c for c in candidates if _matches(c, lo - 100, hi + 100, strict=False, allow_eg=False)]
+    if not pool:
+        pool = [c for c in candidates if _matches(c, lo - 100, hi + 100, strict=False, allow_eg=True)]
+    chosen = min(pool, key=lambda c: (abs(c["rating"] - target), -c["popularity"], -c["plays"], c["id"]))
+    used_ids.add(chosen["id"])
+    used_fens.add(chosen["norm_fen"])
+    return chosen
 
 
 def _pack_entry(
@@ -325,6 +401,7 @@ def build_phase0_packs(db_path: Path = CANDIDATES_DB) -> dict:
             used_ids=used_ids,
             used_fens=used_fens,
             rng=rng,
+            allow_quiet=(track.key == "zugzwang_quiet"),
         )
         for p in picks:
             tagged_raw.append((track.key, p))
@@ -346,6 +423,7 @@ def build_phase0_packs(db_path: Path = CANDIDATES_DB) -> dict:
             used_ids=used_ids,
             used_fens=used_fens,
             rng=rng,
+            allow_quiet=(track.key == "zugzwang_quiet"),
         )
         for p in picks:
             mixed_raw.append((track.key, p))
@@ -358,14 +436,14 @@ def build_phase0_packs(db_path: Path = CANDIDATES_DB) -> dict:
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     learn_payload = {
         "schema_version": 1,
-        "pack": "p0_learn",
+        "pack": "p1_learn",
         "seed": PHASE0_SEED,
         "generated_at": now,
         "chapters": chapters_out,
     }
     tagged_payload = {
         "schema_version": 1,
-        "pack": "p0_tagged",
+        "pack": "p1_tagged",
         "meta": {
             "count": len(tagged_puzzles),
             "target_lo": 1000,
@@ -378,7 +456,7 @@ def build_phase0_packs(db_path: Path = CANDIDATES_DB) -> dict:
     }
     mixed_payload = {
         "schema_version": 1,
-        "pack": "p0_mixed",
+        "pack": "p1_mixed",
         "meta": {
             "count": len(mixed_puzzles),
             "target_lo": 1000,
@@ -391,9 +469,9 @@ def build_phase0_packs(db_path: Path = CANDIDATES_DB) -> dict:
     }
 
     PACK_DIR.mkdir(parents=True, exist_ok=True)
-    PHASE0_LEARN_PATH.write_text(json.dumps(learn_payload, indent=2), encoding="utf-8")
-    PHASE0_TAGGED_PATH.write_text(json.dumps(tagged_payload, indent=2), encoding="utf-8")
-    PHASE0_MIXED_PATH.write_text(json.dumps(mixed_payload, indent=2), encoding="utf-8")
+    PHASE1_LEARN_PATH.write_text(json.dumps(learn_payload, indent=2), encoding="utf-8")
+    PHASE1_TAGGED_PATH.write_text(json.dumps(tagged_payload, indent=2), encoding="utf-8")
+    PHASE1_MIXED_PATH.write_text(json.dumps(mixed_payload, indent=2), encoding="utf-8")
 
     return {
         "learn_chapters": len(chapters_out),
@@ -408,4 +486,175 @@ def build_phase0_packs(db_path: Path = CANDIDATES_DB) -> dict:
             mixed_payload["meta"]["actual_lo"],
             mixed_payload["meta"]["actual_hi"],
         ),
+    }
+
+
+def _refine_pack(
+    puzzles: list[dict],
+    *,
+    by_track: dict[str, list[dict]],
+    lo: int,
+    hi: int,
+    zug_cap: int,
+    zug_realloc: tuple[str, ...],
+    endgame_cap: int,
+    used_ids: set[str],
+    used_fens: set[str],
+) -> tuple[list[dict], int]:
+    """Surgically replace excess zugzwang/quiet and non-mate endgames in ``puzzles``."""
+    out = [dict(p) for p in puzzles]
+    replaced = 0
+
+    zq_indices = [i for i, p in enumerate(out) if p.get("track") == "zugzwang_quiet"]
+    zq_indices.sort(
+        key=lambda i: (
+            0 if (not _is_endgame(out[i]) or _is_checkmate(out[i])) else 1,
+            out[i]["rating"],
+        )
+    )
+    drop_zq = zq_indices[zug_cap:]
+    for idx, new_track in zip(drop_zq, zug_realloc):
+        old = out[idx]
+        raw = _pick_replacement(
+            by_track[new_track],
+            target=old["rating"],
+            lo=lo,
+            hi=hi,
+            used_ids=used_ids,
+            used_fens=used_fens,
+            allow_quiet=False,
+        )
+        out[idx] = _pack_entry(
+            raw,
+            track=new_track,
+            ladder_index=old.get("ladder_index"),
+            deck_index=old.get("deck_index"),
+        )
+        replaced += 1
+
+    for i, p in enumerate(out):
+        if p.get("track") != "zugzwang_quiet" and _has_quiet_or_zug(p):
+            raw = _pick_replacement(
+                by_track[p["track"]],
+                target=p["rating"],
+                lo=lo,
+                hi=hi,
+                used_ids=used_ids,
+                used_fens=used_fens,
+                allow_quiet=False,
+            )
+            out[i] = _pack_entry(
+                raw,
+                track=p["track"],
+                ladder_index=p.get("ladder_index"),
+                deck_index=p.get("deck_index"),
+            )
+            replaced += 1
+
+    eg_non_mate = [
+        i for i, p in enumerate(out) if _is_endgame(p) and not _is_checkmate(p)
+    ]
+    eg_total = sum(1 for p in out if _is_endgame(p))
+    excess = max(0, eg_total - endgame_cap)
+    eg_non_mate.sort(
+        key=lambda i: (
+            1 if out[i].get("track") in ("defensive", "zugzwang_quiet") else 0,
+            -out[i]["rating"],
+        )
+    )
+    for i in eg_non_mate[:excess]:
+        old = out[i]
+        trk = old["track"]
+        raw = _pick_replacement(
+            by_track[trk],
+            target=old["rating"],
+            lo=lo,
+            hi=hi,
+            used_ids=used_ids,
+            used_fens=used_fens,
+            allow_quiet=(trk == "zugzwang_quiet"),
+        )
+        out[i] = _pack_entry(
+            raw,
+            track=trk,
+            ladder_index=old.get("ladder_index"),
+            deck_index=old.get("deck_index"),
+        )
+        replaced += 1
+
+    return out, replaced
+
+
+def refine_learning_sets(db_path: Path = CANDIDATES_DB) -> dict:
+    """Keep clean puzzles in 1.2 (50) and 1.3 (100) and replace excess endgame / zugzwang slots."""
+    by_track = _load_candidates_by_track(db_path)
+    used_ids: set[str] = set()
+    used_fens: set[str] = set()
+
+    def reserve(entry: dict) -> None:
+        used_ids.add(entry["id"])
+        used_fens.add(normalize_fen(entry["start_fen"]))
+
+    for path in (*PACK_FILES.values(), PREALIGNMENT_PACK_FILE, PHASE1_LEARN_PATH, PHASE1_TAGGED_PATH, PHASE1_MIXED_PATH):
+        if not path.exists():
+            continue
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        for entry in payload.get("puzzles", []):
+            reserve(entry)
+        for ch in payload.get("chapters", []):
+            for ex in ch.get("examples", []):
+                reserve(ex)
+
+    tagged_payload = json.loads(PHASE1_TAGGED_PATH.read_text(encoding="utf-8"))
+    mixed_payload = json.loads(PHASE1_MIXED_PATH.read_text(encoding="utf-8"))
+
+    tagged_out, tagged_replaced = _refine_pack(
+        tagged_payload["puzzles"],
+        by_track=by_track,
+        lo=1000,
+        hi=1400,
+        zug_cap=2,
+        zug_realloc=TAGGED_ZUGZWANG_REALLOC,
+        endgame_cap=TAGGED_ENDGAME_CAP,
+        used_ids=used_ids,
+        used_fens=used_fens,
+    )
+    tagged_out.sort(key=lambda p: (p["rating"], p["id"]))
+    for i, entry in enumerate(tagged_out):
+        entry["ladder_index"] = i
+        entry.pop("deck_index", None)
+    tagged_payload["pack"] = "p1_tagged"
+    tagged_payload["meta"]["actual_lo"] = min(p["rating"] for p in tagged_out)
+    tagged_payload["meta"]["actual_hi"] = max(p["rating"] for p in tagged_out)
+    tagged_payload["puzzles"] = tagged_out
+
+    mixed_out, mixed_replaced = _refine_pack(
+        mixed_payload["puzzles"],
+        by_track=by_track,
+        lo=1000,
+        hi=1600,
+        zug_cap=3,
+        zug_realloc=MIXED_ZUGZWANG_REALLOC,
+        endgame_cap=MIXED_ENDGAME_CAP,
+        used_ids=used_ids,
+        used_fens=used_fens,
+    )
+    for i, entry in enumerate(mixed_out):
+        entry["deck_index"] = i
+        entry.pop("ladder_index", None)
+    mixed_payload["pack"] = "p1_mixed"
+    mixed_payload["meta"]["actual_lo"] = min(p["rating"] for p in mixed_out)
+    mixed_payload["meta"]["actual_hi"] = max(p["rating"] for p in mixed_out)
+    mixed_payload["puzzles"] = mixed_out
+
+    PHASE1_TAGGED_PATH.write_text(json.dumps(tagged_payload, indent=2), encoding="utf-8")
+    PHASE1_MIXED_PATH.write_text(json.dumps(mixed_payload, indent=2), encoding="utf-8")
+
+    return {
+        "tagged_replaced": tagged_replaced,
+        "tagged_endgames": sum(1 for p in tagged_out if _is_endgame(p)),
+        "tagged_zug": sum(1 for p in tagged_out if p.get("track") == "zugzwang_quiet"),
+        "mixed_replaced": mixed_replaced,
+        "mixed_endgames": sum(1 for p in mixed_out if _is_endgame(p)),
+        "mixed_zug": sum(1 for p in mixed_out if p.get("track") == "zugzwang_quiet"),
     }

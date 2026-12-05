@@ -4,6 +4,17 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-05
 
+### Refined Phase 1 learning sets (50 & 100 puzzles)
+
+- **Targeted endgame & zugzwang/quiet balance (`tactics/phase0.py`, `scripts/build_phase0.py --refine`).**
+  - Capped `zugzwang_quiet` to `2` in `phase1_tagged.json` (50) and `3` in
+    `phase1_mixed.json` (100), excluding accidental `zugzwang`/`quietMove` tags
+    from other tracks and reallocating freed slots to core tactical motifs.
+  - Deprioritised non-checkmate `endgame` positions down to `16 / 50` (7 checkmate
+    endgames preserved) and `30 / 100` (14 checkmate endgames preserved), replacing
+    only those slots with closest-rating, normalised-FEN-unique middlegame/opening
+    puzzles from `candidates.db` (`8` replaced in the 50-set, `19` in the 100-set).
+
 ### Phase 1–3 structure, Phase 3.1–3.3 sets & footer Pre-alignment
 
 - **Three-phase organisation (`1.1–1.3`, `2.1`, `3.1–3.3`).** Renamed the main
