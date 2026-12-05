@@ -13,4 +13,6 @@ data/candidates.db-*
 data/candidates.meta.json
 data/admin.json
 dist/
+books/*
+!books/_preview/
 *.log
