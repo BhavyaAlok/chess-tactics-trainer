@@ -1,4 +1,4 @@
-﻿import { INPUT_EVENT_TYPE } from "../vendor/cm-chessboard/src/Chessboard.js";
+import { INPUT_EVENT_TYPE } from "../vendor/cm-chessboard/src/Chessboard.js";
 import { Chess } from "../vendor/chess.js";
 import { readSettings } from "./settings.js";
 import { apiJson, clientPhase1CompletedIds, isStaticMode } from "./backend.js";
@@ -55,7 +55,7 @@ function initConcept(concept, idx) {
     else clearAnnotations(board);
     if (label) {
       label.textContent =
-        step === 0 ? "Start" : `${step}/${frames.length - 1} Â· ${frames[step].label}`;
+        step === 0 ? "Start" : `${step}/${frames.length - 1} · ${frames[step].label}`;
     }
   }
 
@@ -139,7 +139,7 @@ function initExample(ex, idx) {
       const v = data.validation;
       if (!v.correct) {
         await board.setPosition(preFen, false);
-        setFb("bad", v.legal ? "Not the winning tactic â€” try again." : "Illegal move.");
+        setFb("bad", v.legal ? "Not the winning tactic — try again." : "Illegal move.");
         locked = false;
         board.enableMoveInput(handleInput, ex.orientation);
         return;
@@ -157,12 +157,12 @@ function initExample(ex, idx) {
       }
 
       if (v.reply) {
-        setFb("info", `${v.san} â€” correct. Opponent repliesâ€¦`);
+        setFb("info", `${v.san} — correct. Opponent replies…`);
         await new Promise((r) => setTimeout(r, 220));
         await board.setPosition(v.reply.fen, settings.animation > 0);
         game = new Chess(v.reply.fen);
         ply = v.next_ply;
-        setFb("info", "Continue the tactic â€” your move.");
+        setFb("info", "Continue the tactic — your move.");
       } else {
         ply = v.next_ply;
       }
@@ -234,7 +234,7 @@ function initExample(ex, idx) {
       setFb("warn", "Pattern hint: look at the highlighted piece and target squares. Click again for move arrow.");
     } else {
       board.addArrow?.(ARROW_TYPE.info, h.from, h.to);
-      setFb("warn", `Move hint: ${h.from} â†’ ${h.to}`);
+      setFb("warn", `Move hint: ${h.from} → ${h.to}`);
     }
   });
 
@@ -293,4 +293,3 @@ function initExample(ex, idx) {
 updateChapterBadge();
 chapter.concepts.forEach(initConcept);
 chapter.examples.forEach(initExample);
-
