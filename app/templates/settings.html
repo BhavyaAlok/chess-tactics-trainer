@@ -86,9 +86,10 @@
       <div>Generated: <b class="mono" style="color:var(--text)">{{ manifest.generated_at[:19] | replace('T', ' ') if manifest.generated_at else '—' }}</b></div>
     </div>
     <div class="small muted" style="line-height:1.9">
-      <div>Thematic Practice: <b style="color:var(--text)">{{ pack_totals.p1 }}</b> puzzles · {{ manifest.report.part1.min_rating if manifest.report else '—' }}–{{ manifest.report.part1.max_rating if manifest.report else '—' }}</div>
-      <div>Part 2: <b style="color:var(--text)">{{ pack_totals.p2 }}</b> puzzles · {{ manifest.report.part2.min_rating if manifest.report else '—' }}–{{ manifest.report.part2.max_rating if manifest.report else '—' }}</div>
-      <div>Part 3: <b style="color:var(--text)">{{ pack_totals.p3 }}</b> puzzles · {{ manifest.report.part3.min_rating if manifest.report else '—' }}–{{ manifest.report.part3.max_rating if manifest.report else '—' }}</div>
+      <div>2.1 · Thematic Practice: <b style="color:var(--text)">{{ pack_totals.get('p2_1', 0) }}</b> puzzles · {{ manifest.report.part1.min_rating if manifest.report else '—' }}–{{ manifest.report.part1.max_rating if manifest.report else '—' }}</div>
+      <div>3.1 · Daily Mixed Sets: <b style="color:var(--text)">{{ pack_totals.get('p3_1', 0) }}</b> puzzles · 1200–2500</div>
+      <div>3.2 · Mixed Ladder: <b style="color:var(--text)">{{ pack_totals.get('p3_2', 0) }}</b> puzzles · {{ manifest.report.part2.min_rating if manifest.report else '—' }}–{{ manifest.report.part2.max_rating if manifest.report else '—' }}</div>
+      <div>3.3 · Final Practice Test: <b style="color:var(--text)">{{ pack_totals.get('p3_3', 0) }}</b> puzzles · {{ manifest.report.part3.min_rating if manifest.report else '—' }}–{{ manifest.report.part3.max_rating if manifest.report else '—' }}</div>
       <div>Sample SHA-256: <span class="mono" style="font-size:10px; color:var(--muted)">{{ (manifest.sample_sha256 or '—')[:16] }}…</span></div>
       <div>Runtime: {% if static_mode %}static browser app · progress saved in localStorage{% else %}local only · no network calls{% endif %}</div>
     </div>

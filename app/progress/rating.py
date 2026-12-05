@@ -7,8 +7,8 @@ START_RATING = 1500
 MIN_RATING = 400
 MAX_RATING = 3000
 K_FACTOR = 24
-# Part 1 is a long, easy curriculum; a tiny K keeps it from swinging the rating.
-K_FACTOR_P1 = 2
+# Phase 2.1 is a long, easy curriculum; a tiny K keeps it from swinging the rating.
+K_FACTOR_P2 = 2
 
 
 def expected_score(user: int, puzzle: int) -> float:
@@ -16,7 +16,7 @@ def expected_score(user: int, puzzle: int) -> float:
 
 
 def k_factor(pack: str) -> int:
-    return K_FACTOR_P1 if pack == packs.P1 else K_FACTOR
+    return K_FACTOR_P2 if pack == packs.P2_1 else K_FACTOR
 
 
 def score_for(*, clean_solve: bool, stored_result: str) -> float | None:

@@ -12,60 +12,52 @@ pip install -r requirements.txt
 python run.py                     # http://127.0.0.1:8000
 ```
 
-Choose **Thematic Learning**, **Pre-alignment**, or **Thematic Practice** from the
-home page. Progress is saved immediately; you can stop at any puzzle and resume
+Choose **1. Learning**, **2. Practice**, or **3. Apply the Concepts** from the
+home page (with optional **Pre-alignment** tucked into the sidebar footer when
+enabled). Progress is saved immediately; you can stop at any puzzle and resume
 later. An optional **Admin** page lets you browse every puzzle, swap in
 similar-rated replacements, flag positions as pending, and open the current
 position on Lichess or Chess.com.
 
-## Three ways to train
+## Three phases of training
 
-The home page offers three entry points built from the same puzzle data:
+The home page offers three main phases (`1.1–1.3`, `2.1`, and `3.1–3.3`):
 
-| Section | Puzzles | Range | Order |
+| Phase / Section | Puzzles | Range | Structure & Visibility |
 | --- | ---: | --- | --- |
-| Thematic Learning *(unrated)* | 215 | ~800–1900 | 13 chapters with 65 worked examples, then 50 tagged + 100 untagged drills |
-| Pre-alignment *(rated, off by default)* | 60 | 949–2671 | 10 timed sets of 6, normal-distribution ratings across 800–3000; ratings and tags hidden until tried |
-| Thematic Practice *(rated)* | 1,000 | 1200–2446 | 13 category ladders (row-wise), plus an interleaved "All Practice" curriculum |
-| Part 2 *(hidden in UI)* | 1,101 | 1500–2400 | Mixed, strictly ascending rating, motifs hidden |
-| Part 3 *(hidden in UI)* | 1,101 | 1700–2700 | Seeded shuffle, ratings and motifs hidden until solved |
+| **1. Learning** *(1.1–1.3, unrated)* | 215 | ~800–1900 | `1.1` 13 chapters (65 examples), `1.2` 50 tagged drills, `1.3` 100 untagged drills |
+| **2. Practice** *(2.1, rated)* | 1,000 | 1200–2446 | 13 category ladders, plus an interleaved "All Thematic Practice" curriculum |
+| **3.1 Daily Mixed Sets** *(rated)* | 1,101 | 1200–2500 | 180 sets (random 5–7 puzzles/set), ascending per set, 13-track+subtag pool, themes hidden |
+| **3.2 Mixed Ladder** *(rated)* | 1,101 | 1500–2400 | 51 sets (`5×10, 10×20, 25×10, 50×10, 101×1`), ascending per set, themes hidden |
+| **3.3 Final Practice Test** *(rated)* | 1,101 | 1700–2700 | 51 sets (`5×10, 10×20, 25×10, 50×10, 101×1`), ascending per set, ratings & themes hidden until solved |
+| Pre-alignment *(footer, off by default)* | 60 | 949–2671 | 10 timed sets of 6 (`pre`), ratings and tags hidden until tried |
 
-All 3,202 puzzles across Parts 1–3, the 215 learning puzzles, and the 60
-Pre-alignment puzzles are unique by Lichess puzzle ID **and** by normalised
-start position; no position appears twice. (Parts 2 and 3 remain in the packs
-and backend routes, hidden from the main UI while focusing on Thematic Learning,
-Pre-alignment, and Thematic Practice.)
+All puzzles across Phases 1–3 and Pre-alignment are unique by Lichess puzzle ID
+**and** by normalised start position; no position appears twice.
 
-### Thematic Learning *(unrated)*
+### Phase 1 · Learning (`1.1–1.3`, *unrated*)
 
-Thematic Learning sits ahead of Thematic Practice as an **unrated** primer. The
-hub (`/phase0`) offers three paths: browse the 13 chapters, or jump straight into
-tagged or untagged practice.
+The Learning hub (`/phase1`) offers three stages before rated practice:
 
 | Stage | Count | Range | Details |
 | --- | ---: | --- | --- |
-| 13 Motif Chapters (`/phase0/chapters` → `/phase0/<track>`) | 65 examples | ~800–1900 | Scrollable basic theory, annotated step-through diagrams (`data/phase0/chapters/<track>/lesson.json`), and 5 playable examples per chapter |
-| Tagged Practice (`/play?pack=p0_tagged`) | 50 | 1000–1400 | 3–4 puzzles per chapter, ascending rating, motif tags shown |
-| Untagged Practice (`/play?pack=p0_mixed`) | 100 | 1000–1600 | Shuffled across all 13 chapters; motif tags hidden |
+| `1.1` Motif Chapters (`/phase1/chapters` → `/phase1/<track>`) | 65 examples | ~800–1900 | Scrollable basic theory, annotated step-through diagrams (`data/phase1/chapters/<track>/lesson.json`), and 5 playable examples per chapter |
+| `1.2` Tagged Practice (`/play?pack=p1_tagged`) | 50 | 1000–1400 | 3–4 puzzles per chapter, ascending rating, motif tags shown |
+| `1.3` Untagged Practice (`/play?pack=p1_mixed`) | 100 | 1000–1600 | Shuffled across all 13 chapters; motif tags hidden |
 
-- **Authoring & Admin review (`/admin/phase0`):** Each chapter lives in its own
-  `data/phase0/chapters/<track>/` folder (`lesson.json`, optional `notes.md`,
-  and pasted screenshots). Use `/admin/phase0` to review diagrams side-by-side,
+- **Authoring & Admin review (`/admin/phase1`):** Each chapter lives in its own
+  `data/phase1/chapters/<track>/` folder (`lesson.json`, optional `notes.md`,
+  and pasted screenshots). Use `/admin/phase1` to review diagrams side-by-side,
   edit FEN/moves/arrows (UCI or SAN validated via `python-chess`), and mark
   concepts `Approved`.
-- **Rebuilding Phase 0 puzzle packs:** `python -m scripts.build_phase0` samples
-  from `data/candidates.db` while excluding all Parts 1–3 puzzles.
 
-### Pre-alignment *(rated, timed, off by default)*
+### Pre-alignment *(rated, timed, footer, off by default)*
 
-Pre-alignment is a quick placement test between learning the motifs and
-committing to the full Thematic Practice curriculum. Open `/prealignment` to see
-ten sets; each set has six puzzles and links to `/play?pack=pre&set=N`.
-
-**It is hidden unless switched on** (see [Feature switches](#feature-switches)):
-`features.toml` ships with `prealignment = false`, so the page, its API, its
-puzzle pack, its sidebar link, its home card and its static-site pages are all
-absent. Enable it locally with `CTART_FEATURES=prealignment python run.py`.
+Pre-alignment sits in the sidebar footer behind a feature switch (see
+[Feature switches](#feature-switches)): `features.toml` ships with
+`prealignment = false`, so the page, its API, its puzzle pack, its footer link
+and its static-site pages are all absent by default. Enable it locally with
+`CTART_FEATURES=prealignment python run.py`.
 
 - **60 puzzles in 10 sets of 6.** Sets are shuffled, not laddered, so each one
   mixes easy and hard positions.
@@ -91,7 +83,7 @@ absent. Enable it locally with `CTART_FEATURES=prealignment python run.py`.
   `data/candidates.db`, excludes every existing pack and lesson puzzle, and
   writes `data/packs/prealignment.json` plus manifest entries.
 
-### Thematic Practice tracks
+### Phase 2 · Thematic Practice tracks (`2.1`, `/phase2`)
 
 | Track | Count | Rating |
 | --- | ---: | --- |
@@ -388,41 +380,41 @@ app/                 FastAPI app, templates, static assets
   features.py        feature switches (features.toml + CTART_FEATURES)
   templating.py      shared Jinja2 templates & content-hashed asset version
   routes/            HTTP layer, one router per area
-    pages.py           home, Pre-alignment hub, Part 1, play, review, stats, analysis, settings
+    pages.py           home, Pre-alignment hub, Phase 2, Phase 3 (3.1–3.3), play, review, stats, analysis, settings
     puzzles.py         /api deck, puzzle, attempt, finish, hint, solution, analysis
     learner.py         /api session, export, import, reset
-    phase0.py          Thematic Learning hub, lessons, example API
+    phase1.py          Phase 1 (1.1–1.3) hub, lessons, example API
     admin.py           Admin puzzle browser, swaps, pending, custom FENs, notes
-    admin_phase0.py    Admin Phase 0 theory & diagram review/editor
+    admin_phase1.py    Admin Phase 1 theory & diagram review/editor
   services/          application logic shared by routes
     deck.py            deck building, filters, titles
-    views.py           page view-models (home cards, Pre-alignment hub, Part 1 overview, review rows)
+    views.py           page view-models (home cards, Pre-alignment, Phase 2 & Phase 3 sets, review rows)
     completion.py      recording solves, skips and reveals
     admin_catalog.py   Admin listing/paging, solution steps, candidate search
     custom_puzzles.py  validation of hand-written FEN puzzles
   domain/            pure rules, no I/O
     game.py            move/hint/solution validation, analysis links
-    packs.py           pack ids, titles, visibility and ordering rules
+    packs.py           pack ids, titles, visibility, legacy migration, and ordering rules
     public.py          the learner-safe view of a puzzle
   progress/          learner progress (SQLite)
-    connection.py      schema, connection, transactions
+    connection.py      schema, connection, transactions, legacy pack migration
     rating.py          Elo maths
     srs.py             Leitner boxes and the per-puzzle state transition
     repository.py      reads/writes: states, attempts, sessions, review queues
-    dashboard.py       aggregated stats and Phase 0 summary
+    dashboard.py       aggregated stats and Phase 1 summary
     portability.py     export / import / reset
   content/           data loaded from disk
-    store.py           pack loading, Phase 0 chapters, deck ordering, swaps
+    store.py           pack loading, Phase 1 chapters, deck/set ordering, swaps
     admin_state.py     persistent swaps, pending flags, custom FENs, audit
     candidates.py      read-only queries against the replacement pool
   static/js/
     backend.js       dual FastAPI / static-browser API + Elo/Leitner adapter
     board_utils.js   shared cm-chessboard creation, arrows/markers, stepping
     play.js          trainer board controller (incl. legal-move hints)
-    phase0_lesson.js Phase 0 scrollable diagram + example boards
+    phase1_lesson.js Phase 1.1 scrollable diagram + example boards
     static_hydrate.js hydrates pre-rendered static HTML pages from localStorage
     admin.js         Admin puzzle viewer & swap controls
-    admin_phase0.js  Admin Phase 0 diagram editor
+    admin_phase1.js  Admin Phase 1 diagram editor
 tactics/             dataset pipeline & chess helpers
   analysis.py        category priority analysis
   build.py           Part 1–3 assembly and curriculum merge
@@ -432,12 +424,13 @@ tactics/             dataset pipeline & chess helpers
   lichess.py         CSV/Parquet row parser, tactic helpers
   models.py          puzzle and selection dataclasses
   packs.py           pack JSON/manifest writers
-  phase0.py          Phase 0 65/50/100 sampler from candidates.db
+  phase0.py          Phase 1 65/50/100 sampler from candidates.db
+  phase3.py          Phase 3.1 (400k 13-tag daily sets) & 3.2/3.3 set arrangement
   prealignment.py    Pre-alignment 10×6 rated set sampler
   sampling.py        quota selection with fallbacks
-scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, build_prealignment, validate_packs, build_candidates, build_static
-data/packs/          committed puzzle packs (Parts 1–3 + Phase 0 + Pre-alignment) + manifest
-data/phase0/chapters/ per-chapter Phase 0 theory (`lesson.json`), `notes.md`, screenshots
+scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, build_phase3, build_prealignment, validate_packs, build_candidates, build_static
+data/packs/          committed puzzle packs (Phase 1.1–1.3, 2.1, 3.1–3.3, Pre-alignment) + manifest
+data/phase1/chapters/ per-chapter Phase 1.1 theory (`lesson.json`), `notes.md`, screenshots
 data/progress.db     created on first run (gitignored)
 data/candidates.db   optional Admin replacement pool (gitignored)
 data/admin.json      local Admin swaps/pending/custom FENs (gitignored)

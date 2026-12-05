@@ -32,14 +32,14 @@
     {% endif %}
   </section>
   <section class="panel-box" id="stats-parts-box">
-    <h2>Parts</h2>
-    {% for key, label in [('p1','Thematic Practice · Categories')] %}
+    <h2>Phases</h2>
+    {% for key, label in [('p2_1','2.1 · Thematic Practice'), ('p3_1','3.1 · Daily Mixed Sets'), ('p3_2','3.2 · Mixed Ladder'), ('p3_3','3.3 · Final Practice Test')] %}
       {% set p = d.per_pack.get(key, {}) %}
       {% set pct = (p.solved / p.total * 100) if p.total else 0 %}
       <div style="margin-bottom: 15px">
-        <div class="progress-row"><span>{{ label }}</span><span class="mono">{{ p.solved }} / {{ p.total }}</span></div>
-        <div class="bar {% if key == 'p2' %}blue{% elif key == 'p3' %}purple{% endif %}"><span style="width: {{ pct }}%"></span></div>
-        <div class="tiny muted" style="margin-top: 4px">{{ p.attempted }} seen · {{ p.mistakes }} to fix · {{ p.revealed }} revealed</div>
+        <div class="progress-row"><span>{{ label }}</span><span class="mono">{{ p.solved or 0 }} / {{ p.total or 0 }}</span></div>
+        <div class="bar {% if key in ('p3_1', 'p3_2') %}blue{% elif key == 'p3_3' %}purple{% endif %}"><span style="width: {{ pct }}%"></span></div>
+        <div class="tiny muted" style="margin-top: 4px">{{ p.attempted or 0 }} seen · {{ p.mistakes or 0 }} to fix · {{ p.revealed or 0 }} revealed</div>
       </div>
     {% endfor %}
     <div class="divider" style="margin: 16px 0"></div>

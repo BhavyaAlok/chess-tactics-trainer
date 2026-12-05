@@ -13,7 +13,7 @@
   </div>
   <div class="btn-row">
     <a class="btn primary" href="/admin/puzzles">Browse all puzzles</a>
-    <a class="btn blue" href="/admin/phase0">Review Phase 0 lessons</a>
+    <a class="btn blue" href="/admin/phase1">Review Phase 1 lessons</a>
     <a class="btn" href="/admin/puzzles?status=pending">Pending list</a>
     <a class="btn" href="/admin/puzzles?status=swapped">Swapped</a>
   </div>
@@ -60,7 +60,7 @@
     <h2>Tracks</h2>
     <div class="theme-list">
       {% for t in tracks %}
-      <a class="theme" href="/admin/puzzles?pack=p1&track={{ t.key }}">{{ t.label }} · {{ t.present }}</a>
+      <a class="theme" href="/admin/puzzles?pack=p2_1&track={{ t.key }}">{{ t.label }} · {{ t.present }}</a>
       {% endfor %}
     </div>
   </section>

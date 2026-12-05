@@ -472,16 +472,17 @@ ATTACKING_THEMES = frozenset(
 )
 
 PACK_FILES = {
-    "p1": PACK_DIR / "part1.json",
-    "p2": PACK_DIR / "part2.json",
-    "p3": PACK_DIR / "part3.json",
+    "p2_1": PACK_DIR / "phase2_1.json",
+    "p3_1": PACK_DIR / "phase3_1.json",
+    "p3_2": PACK_DIR / "phase3_2.json",
+    "p3_3": PACK_DIR / "phase3_3.json",
 }
 
-PHASE0_LEARN_FILE = PACK_DIR / "phase0_learn.json"
-PHASE0_CHAPTERS_DIR = DATA_DIR / "phase0" / "chapters"
-PHASE0_PACK_FILES = {
-    "p0_tagged": PACK_DIR / "phase0_tagged.json",
-    "p0_mixed": PACK_DIR / "phase0_mixed.json",
+PHASE1_LEARN_FILE = PACK_DIR / "phase1_learn.json"
+PHASE1_CHAPTERS_DIR = DATA_DIR / "phase1" / "chapters"
+PHASE1_PACK_FILES = {
+    "p1_tagged": PACK_DIR / "phase1_tagged.json",
+    "p1_mixed": PACK_DIR / "phase1_mixed.json",
 }
 
 # Pre-alignment: 10 rated, timed sets of 6 puzzles. Ratings follow a normal

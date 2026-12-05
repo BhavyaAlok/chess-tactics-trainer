@@ -13,7 +13,7 @@
     </p>
   </div>
   <div class="btn-row">
-    <a class="btn" href="{{ url('/part1') }}">← Thematic Practice</a>
+    <a class="btn" href="{{ url('/phase2') }}">← 2. Practice</a>
     <a class="btn" href="{{ url('/stats') }}">View stats</a>
   </div>
 </div>
@@ -49,7 +49,7 @@
       <tr>
         <td class="mono muted">#{{ r.priority }}</td>
         <td>
-          <a href="{{ url('/play?pack=p1&track=' ~ r.key) }}" style="font-weight:600">{{ r.label }}</a>
+          <a href="{{ url('/play?pack=p2_1&track=' ~ r.key) }}" style="font-weight:600">{{ r.label }}</a>
           <div class="theme-list" style="margin-top:4px">
             {% for t in r.themes %}<span class="theme">{{ t }}</span>{% endfor %}
           </div>

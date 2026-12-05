@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}2.1 · Thematic Practice{% endblock %}
+{% block content %}
+<div class="page-head simple">
+  <div>
+    <p class="eyebrow">Phase 2.1 · Practice</p>
+    <h1>Solve the tactics.</h1>
+  </div>
+  <div class="btn-row">
+    <a class="btn sm ghost" href="{{ url('/analysis') }}">Analysis</a>
+    <a class="btn sm ghost" href="{{ url('/stats') }}">Progress</a>
+  </div>
+</div>
+
+<section class="all-card">
+  <div>
+    <h2>All tracks</h2>
+    <div class="small muted" id="phase2-merged-meta">{{ merged.solved }} solved · {{ merged.mistakes }} to fix</div>
+  </div>
+  <div class="progress">
+    <div class="progress-row"><span id="phase2-merged-count">{{ merged.solved }} / {{ merged.total }}</span><span id="phase2-merged-pct">{{ ((merged.solved / merged.total * 100) if merged.total else 0) | round(0) | int }}%</span></div>
+    <div class="bar"><span id="phase2-merged-bar" style="width: {{ (merged.solved / merged.total * 100) if merged.total else 0 }}%"></span></div>
+    <div class="btn-row" style="margin-top: 12px">
+      <a class="btn primary" id="phase2-merged-cta" href="{{ url('/play?pack=p2_1&track=all') }}">{% if merged.solved %}Continue{% else %}Start{% endif %}</a>
+      <a class="btn" href="{{ url('/play?pack=p2_1&track=all&filter=due') }}">Due only</a>
+    </div>
+  </div>
+</section>
+
+<div class="track-grid">
+  {% for t in tracks %}
+  {% set pct = (t.solved / t.count * 100) if t.count else 0 %}
+  <a class="track" href="{{ url('/play?pack=p2_1&track=' ~ t.key) }}" data-p2-track="{{ t.key }}" data-count="{{ t.count }}">
+    <div class="head">
+      <span class="num">#{{ loop.index }}</span>
+      <span class="name">{{ t.label }}</span>
+    </div>
+    <div class="range" data-track-range>{{ t.solved }} solved{% if t.mistakes %} · <span style="color:var(--red)">{{ t.mistakes }} to fix</span>{% endif %}</div>
+    <div class="bar"><span data-track-bar style="width: {{ pct }}%"></span></div>
+    <span class="qty">{{ t.count }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="page-foot-link">
+  <a class="btn" href="{{ url('/phase3') }}">Go to 3. Apply the Concepts →</a>
+</div>
+{% endblock %}

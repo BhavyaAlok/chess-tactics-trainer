@@ -11,10 +11,10 @@
     </p>
   </div>
   <div class="btn-row">
-    {% if pack == 'p0_learn' %}
-    <a class="btn" href="/admin/phase0/{{ puzzle.track }}">← Chapter</a>
+    {% if pack == 'p1_learn' %}
+    <a class="btn" href="/admin/phase1/{{ puzzle.track }}">← Chapter</a>
     {% if effective %}
-    <a class="btn blue sm" href="/phase0/{{ puzzle.track }}">Open lesson</a>
+    <a class="btn blue sm" href="/phase1/{{ puzzle.track }}">Open lesson</a>
     {% endif %}
     {% else %}
     <a class="btn" href="/admin/puzzles">← Browser</a>
@@ -76,7 +76,7 @@
     <section class="panel-box">
       <h2>Position</h2>
       <div class="meta-row" style="margin-bottom:12px">
-        <span class="badge {% if pack == 'p1' %}green{% elif pack == 'p2' %}blue{% else %}purple{% endif %}">{{ pack | upper }}</span>
+        <span class="badge {% if pack == 'p2_1' %}green{% elif pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% else %}purple{% endif %}">{{ pack_title }}</span>
         {% if puzzle.swapped_from %}<span class="badge blue">swapped from {{ puzzle.swapped_from }}</span>{% endif %}
         {% if pending %}<span class="badge yellow">pending</span>{% endif %}
       </div>

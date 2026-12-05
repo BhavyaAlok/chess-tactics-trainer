@@ -82,8 +82,18 @@ const $ = (id) => document.getElementById(id);
 const root = $("trainer");
 const qs = new URLSearchParams(location.search);
 const hasQsCfg = qs.has("pack") || qs.has("mode");
+const LEGACY_PACK_MAP = {
+  p0_tagged: "p1_tagged",
+  p0_mixed: "p1_mixed",
+  p0_learn: "p1_learn",
+  p1: "p2_1",
+  p2: "p3_2",
+  p3: "p3_3",
+};
+const SET_PACKS = new Set(["pre", "p3_1", "p3_2", "p3_3"]);
+const rawPack = (hasQsCfg ? qs.get("pack") : root.dataset.pack) || "";
 const cfg = {
-  pack: (hasQsCfg ? qs.get("pack") : root.dataset.pack) || "",
+  pack: LEGACY_PACK_MAP[rawPack] || rawPack,
   track: (hasQsCfg ? qs.get("track") : root.dataset.track) || "",
   mode: (hasQsCfg ? qs.get("mode") : root.dataset.mode) || "",
   filter: (hasQsCfg ? qs.get("filter") : root.dataset.filter) || "all",
@@ -288,21 +298,24 @@ function updateSessionStats() {
 
 function deckTitle() {
   if (cfg.mode) return cfg.mode === "due" ? "Due review" : "Mistake review";
-  if (cfg.pack === "p0_tagged") return "Phase 0 · Tagged check";
-  if (cfg.pack === "p0_mixed") return "Phase 0 · Untagged test";
+  if (cfg.pack === "p1_tagged") return "1.2 · Tagged check";
+  if (cfg.pack === "p1_mixed") return "1.3 · Untagged test";
   if (cfg.pack === "pre") {
     return cfg.set ? `Pre-alignment · Set ${cfg.set}` : "Pre-alignment";
   }
-  if (cfg.pack === "p1") {
+  if (cfg.pack === "p2_1") {
     return cfg.track && cfg.track !== "all"
-      ? TRACK_LABELS[cfg.track] || "Part 1"
-      : "All Part 1";
+      ? TRACK_LABELS[cfg.track] || "2.1 · Practice"
+      : "2.1 · All Thematic Practice";
   }
-  return cfg.pack === "p2" ? "Mixed ladder" : "Practice test";
+  if (cfg.pack === "p3_1") return `3.1 · Daily Mixed Sets · Set ${cfg.set || 1}`;
+  if (cfg.pack === "p3_2") return `3.2 · Mixed Ladder · Set ${cfg.set || 1}`;
+  if (cfg.pack === "p3_3") return `3.3 · Final Practice Test · Set ${cfg.set || 1}`;
+  return cfg.pack || "Review";
 }
 
 function primaryTagInfo(p) {
-  if (!p || (p.pack !== "p1" && p.pack !== "p0_tagged" && p.pack !== "pre")) {
+  if (!p || (p.pack !== "p2_1" && p.pack !== "p1_tagged" && p.pack !== "pre")) {
     return { label: "", theme: null };
   }
   const sub = p.subtheme ? SUBTHEME_LABELS[p.subtheme] : null;
@@ -319,20 +332,18 @@ function primaryTagInfo(p) {
 
 function puzzleTitle() {
   if (!puzzle) return "Loading…";
-  if (puzzle.pack === "pre") {
+  if (SET_PACKS.has(puzzle.pack)) {
     const set = puzzle.set_index || cfg.set || 1;
     return `Set ${set} · Puzzle ${puzzle.set_position || idx + 1}`;
   }
-  if (puzzle.pack === "p1" || puzzle.pack === "p0_tagged") return `Puzzle #${idx + 1}`;
-  if (puzzle.pack === "p0_mixed") return `Test puzzle #${idx + 1}`;
-  if (puzzle.pack === "p2") return `Mixed puzzle ${idx + 1}`;
-  if (puzzle.pack === "p3") return `Test puzzle ${idx + 1}`;
+  if (puzzle.pack === "p2_1" || puzzle.pack === "p1_tagged") return `Puzzle #${idx + 1}`;
+  if (puzzle.pack === "p1_mixed") return `Test puzzle #${idx + 1}`;
   return `Review puzzle ${idx + 1}`;
 }
 
 function renderPips() {
   if (!puzzle) return;
-  if (puzzle.pack === "p1" || puzzle.pack === "p0_tagged") {
+  if (puzzle.pack === "p2_1" || puzzle.pack === "p1_tagged") {
     const total = puzzle.solver_moves || 0;
     const done = Math.ceil(ply / 2);
     const bits = [];
@@ -351,12 +362,12 @@ function renderPips() {
 function renderMeta(reveal = null) {
   if (!puzzle) return;
   const chips = [];
-  const isLearnPack = puzzle.pack === "p0_tagged" || puzzle.pack === "p0_mixed";
+  const isLearnPack = puzzle.pack === "p1_tagged" || puzzle.pack === "p1_mixed";
   const rating = reveal?.rating ?? puzzle.rating;
   if (!isLearnPack && rating != null) chips.push(`<span class="badge">◆ ${rating}</span>`);
   if (puzzle.mate_in) chips.push(`<span class="badge yellow">Mate in ${puzzle.mate_in}</span>`);
   const themes = reveal?.themes ?? puzzle.themes;
-  if (themes && (puzzle.pack === "p1" || puzzle.pack === "pre")) {
+  if (themes && (puzzle.pack === "p2_1" || puzzle.pack === "pre")) {
     const primaryTheme = primaryTagInfo(puzzle).theme;
     const extra = themes
       .filter((t) => t !== puzzle.track && t !== primaryTheme)
@@ -438,36 +449,48 @@ function syncPlayHeader(data) {
     const dest =
       cfg.pack === "pre"
         ? "/prealignment"
-        : cfg.pack === "p1"
-          ? "/part1"
-          : cfg.pack === "p0_tagged" || cfg.pack === "p0_mixed"
-            ? "/phase0"
-            : cfg.pack === "p2" || cfg.pack === "p3"
-              ? "/"
-              : "/review";
+        : cfg.pack === "p2_1"
+          ? "/phase2"
+          : cfg.pack === "p1_tagged" || cfg.pack === "p1_mixed"
+            ? "/phase1"
+            : cfg.pack === "p3_1"
+              ? "/phase3/1"
+              : cfg.pack === "p3_2"
+                ? "/phase3/2"
+                : cfg.pack === "p3_3"
+                  ? "/phase3/3"
+                  : "/review";
     backLink.href = appUrl(dest);
   }
   if (el.badge) {
     const tone =
-      cfg.pack === "p3" || cfg.pack === "p0_mixed"
+      cfg.pack === "p3_3" || cfg.pack === "p1_mixed"
         ? "purple"
         : cfg.pack === "pre"
           ? "yellow"
-          : cfg.pack === "p2" || cfg.pack === "p0_tagged"
+          : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p1_tagged"
             ? "blue"
             : "green";
     el.badge.className = `badge ${tone}`;
     el.badge.textContent = cfg.mode
       ? cfg.mode
-      : cfg.pack === "p0_tagged"
-        ? "PHASE 0 CHECK"
-        : cfg.pack === "p0_mixed"
-          ? "PHASE 0 TEST"
-          : cfg.pack === "pre"
-            ? `PRE · SET ${cfg.set || 1}`
-            : cfg.pack
-              ? cfg.pack.toUpperCase()
-              : "review";
+      : cfg.pack === "p1_tagged"
+        ? "1.2 CHECK"
+        : cfg.pack === "p1_mixed"
+          ? "1.3 TEST"
+          : cfg.pack === "p2_1"
+            ? "2.1"
+            : cfg.pack === "p3_1"
+              ? `3.1 · SET ${cfg.set || 1}`
+              : cfg.pack === "p3_2"
+                ? `3.2 · SET ${cfg.set || 1}`
+                : cfg.pack === "p3_3"
+                  ? `3.3 · SET ${cfg.set || 1}`
+                  : cfg.pack === "pre"
+                    ? `PRE · SET ${cfg.set || 1}`
+                    : cfg.pack
+                      ? cfg.pack.toUpperCase()
+                      : "review";
   }
   const fBadge = $("filter-badge");
   const fSelect = $("filter-select");
@@ -497,32 +520,34 @@ function syncPlayHeader(data) {
       sub.textContent = "Spaced-review positions scheduled for today.";
     } else if (cfg.mode === "solved") {
       sub.textContent = "Previously solved puzzles for replay.";
-    } else if (cfg.pack === "p1" && cfg.track === "all") {
-      sub.textContent = "All Part 1 tracks interleaved by ascending rating.";
-    } else if (cfg.pack === "p1") {
+    } else if (cfg.pack === "p2_1" && cfg.track === "all") {
+      sub.textContent = "All 2.1 tracks interleaved by ascending rating.";
+    } else if (cfg.pack === "p2_1") {
       sub.textContent = "Sorted by ascending rating with a gradual ramp toward the top.";
-    } else if (cfg.pack === "p0_tagged") {
+    } else if (cfg.pack === "p1_tagged") {
       sub.textContent = "Unrated 50-puzzle motif check with tags visible.";
-    } else if (cfg.pack === "p0_mixed") {
+    } else if (cfg.pack === "p1_mixed") {
       sub.textContent = "Unrated 100-puzzle shuffled test across all 13 motifs.";
     } else if (cfg.pack === "pre") {
       sub.textContent = `Rated set ${cfg.set || 1} of 10 · 6 puzzles · 10:00 per puzzle.`;
-    } else if (cfg.pack === "p2") {
-      sub.textContent = "Un-categorised ladder climbing from 1500 to 2400.";
-    } else if (cfg.pack === "p3") {
-      sub.textContent = "Timed challenge block — tags and ratings stay hidden until finished.";
+    } else if (cfg.pack === "p3_1") {
+      sub.textContent = `Daily Mixed Set ${cfg.set || 1} · ascending 1200–2500 · themes hidden.`;
+    } else if (cfg.pack === "p3_2") {
+      sub.textContent = `Mixed Ladder Set ${cfg.set || 1} · ascending ~1500–2400 · themes hidden.`;
+    } else if (cfg.pack === "p3_3") {
+      sub.textContent = `Final Practice Test Set ${cfg.set || 1} · ratings and themes hidden until solved.`;
     }
   }
 }
 
 async function loadDeck() {
-  if (cfg.pack === "pre" && !cfg.set) cfg.set = "1";
+  if (SET_PACKS.has(cfg.pack) && !cfg.set) cfg.set = "1";
   const params = new URLSearchParams();
   if (cfg.mode) params.set("mode", cfg.mode);
   else {
     params.set("pack", cfg.pack);
     if (cfg.track) params.set("track", cfg.track);
-    if (cfg.pack === "pre") params.set("set", cfg.set || "1");
+    if (SET_PACKS.has(cfg.pack)) params.set("set", cfg.set || "1");
   }
   params.set("filter", cfg.filter);
 
@@ -614,17 +639,13 @@ async function loadPuzzle() {
   board.enableMoveInput(handleInput, puzzle.orientation);
 
   el.badge.textContent =
-    puzzle.pack === "pre"
+    SET_PACKS.has(puzzle.pack)
       ? `SET ${puzzle.set_index || cfg.set || 1}`
-      : puzzle.pack === "p1" || puzzle.pack === "p0_tagged"
+      : puzzle.pack === "p2_1" || puzzle.pack === "p1_tagged"
         ? primaryTagInfo(puzzle).label.toUpperCase()
-        : puzzle.pack === "p0_mixed"
-          ? "PHASE 0 TEST"
-          : puzzle.pack === "p2"
-            ? "MIXED"
-            : puzzle.pack === "p3"
-              ? "TEST"
-              : "REVIEW";
+        : puzzle.pack === "p1_mixed"
+          ? "1.3 TEST"
+          : "REVIEW";
   el.title.textContent = puzzleTitle();
   const sideName = puzzle.orientation === "w" ? "White" : "Black";
   el.prompt.textContent =
@@ -653,7 +674,7 @@ async function loadPuzzle() {
   el.turnNext.hidden = true;
   el.timer.textContent = timeLimit ? fmtTime(timeLimit) : "0:00";
   el.timer.classList.remove("low");
-  setFeedback("info", puzzle.pack === "p3" ? "First attempt is scored. Your move." : "Your move.");
+  setFeedback("info", puzzle.pack === "p3_3" ? "First attempt is scored. Your move." : "Your move.");
 
   startedAt = performance.now();
   startTimer();
@@ -829,7 +850,7 @@ async function handleSolved(data) {
           : "wrong move";
     missed.push({
       label:
-        puzzle.pack === "p1" || puzzle.pack === "pre"
+        puzzle.pack === "p2_1" || puzzle.pack === "pre"
           ? puzzleTitle()
           : puzzle.pack.toUpperCase(),
       rating: data.rating ?? puzzle.rating,
@@ -947,7 +968,7 @@ async function revealSolution(force = false) {
     renderMeta({ themes: fdata.themes, rating: fdata.rating });
     missed.push({
       label:
-        puzzle.pack === "p1" || puzzle.pack === "pre"
+        puzzle.pack === "p2_1" || puzzle.pack === "pre"
           ? puzzleTitle()
           : puzzle.pack.toUpperCase(),
       rating: fdata.rating ?? puzzle.rating,
@@ -1049,7 +1070,7 @@ async function showSummary() {
       body: JSON.stringify({
         pack: cfg.pack || null,
         track: cfg.track || null,
-        mode: cfg.mode || (cfg.pack === "p3" || cfg.pack === "pre" ? "test" : "train"),
+        mode: cfg.mode || (cfg.pack === "p3_3" || cfg.pack === "pre" ? "test" : "train"),
         started_at: session.startedAt,
         total: totalSeen,
         solved: session.solved,
@@ -1064,7 +1085,7 @@ async function showSummary() {
   localStorage.removeItem(resumeKey());
 
   const pct = totalSeen ? Math.round((session.solved / totalSeen) * 100) : 0;
-  const isLearnPack = cfg.pack === "p0_tagged" || cfg.pack === "p0_mixed";
+  const isLearnPack = cfg.pack === "p1_tagged" || cfg.pack === "p1_mixed";
   $("sum-solved").textContent = `${session.solved}/${totalSeen}`;
   $("sum-missed").textContent = `${session.missed}`;
   $("sum-accuracy").textContent = `${pct}%`;
@@ -1104,15 +1125,19 @@ async function showSummary() {
   if (cfg.mode) {
     nextHref = "/review";
     nextLabel = "Back to review";
-  } else if (cfg.pack === "pre") {
-    const setCount = Number(deckMeta.sets || 10);
+  } else if (SET_PACKS.has(cfg.pack)) {
+    const setCount = Number(deckMeta.sets || (cfg.pack === "pre" ? 10 : 51));
     const nextSet = Number(cfg.set || 1) + 1;
     if (nextSet <= setCount) {
-      nextHref = `/play?pack=pre&set=${nextSet}`;
+      nextHref = `/play?pack=${cfg.pack}&set=${nextSet}`;
       nextLabel = `Start set ${nextSet}`;
-    } else {
+    } else if (cfg.pack === "pre") {
       nextHref = "/prealignment";
       nextLabel = "Back to Pre-alignment";
+    } else {
+      const sub = cfg.pack.split("_")[1] || "1";
+      nextHref = `/phase3/${sub}`;
+      nextLabel = "Back to sets";
     }
   } else {
     nextHref = `/play?pack=${cfg.pack}${cfg.track ? `&track=${cfg.track}` : ""}&filter=unsolved`;

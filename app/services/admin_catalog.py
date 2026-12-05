@@ -20,7 +20,7 @@ GENERIC_THEMES = frozenset(
         "middlegame", "oneMove", "opening", "puzzle", "short", "veryLong",
     }
 )  # fmt: skip
-ADMIN_PACKS = (*packs.CURRICULUM_PACKS, *packs.PHASE0_PACKS)
+ADMIN_PACKS = (*packs.CURRICULUM_PACKS, *packs.PHASE1_PACKS)
 DEFAULT_PER_PAGE = 50
 
 
@@ -47,8 +47,10 @@ def theme_filter(puzzle: dict, raw: str) -> list[str]:
 
 
 def _sort_key(pack: str, entry: dict, track: str | None) -> tuple:
-    if pack == packs.P1 and track:
+    if pack == packs.P2_1 and track:
         return (entry.get("track_index", 0),)
+    if pack in packs.SET_PACKS:
+        return (entry.get("set_index", 0), entry.get("set_position", 0))
     return (entry.get(packs.ORDER_FIELD[pack], 0),)
 
 
@@ -93,7 +95,7 @@ def list_puzzles(
     per_page: int,
 ) -> dict:
     """Filtered, sorted and paged catalogue rows plus pagination context."""
-    if track and pack != packs.P1:
+    if track and pack != packs.P2_1:
         track = None
     states = progress.all_states()
     pending_ids = admin_state.pending_ids()

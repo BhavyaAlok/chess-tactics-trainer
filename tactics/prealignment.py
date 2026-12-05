@@ -24,8 +24,8 @@ from .config import (
     MANIFEST_PATH,
     PACK_FILES,
     PART1_TRACKS,
-    PHASE0_LEARN_FILE,
-    PHASE0_PACK_FILES,
+    PHASE1_LEARN_FILE,
+    PHASE1_PACK_FILES,
     PREALIGNMENT_COUNT,
     PREALIGNMENT_MAX_SOLVER_MOVES,
     PREALIGNMENT_MEAN,
@@ -110,14 +110,14 @@ def _reserved_from_existing() -> tuple[set[str], set[str]]:
         ids.add(entry["id"])
         fens.add(normalize_fen(entry["start_fen"]))
 
-    for path in (*PACK_FILES.values(), *PHASE0_PACK_FILES.values()):
+    for path in (*PACK_FILES.values(), *PHASE1_PACK_FILES.values()):
         if not path.exists():
             continue
         payload = json.loads(path.read_text(encoding="utf-8"))
         for entry in payload.get("puzzles", []):
             take(entry)
-    if PHASE0_LEARN_FILE.exists():
-        payload = json.loads(PHASE0_LEARN_FILE.read_text(encoding="utf-8"))
+    if PHASE1_LEARN_FILE.exists():
+        payload = json.loads(PHASE1_LEARN_FILE.read_text(encoding="utf-8"))
         for chapter in payload.get("chapters", []):
             for example in chapter.get("examples", []):
                 take(example)

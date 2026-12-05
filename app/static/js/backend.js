@@ -8,16 +8,32 @@ import { Chess } from "../vendor/chess.js";
 const STORAGE_KEY = "ctp.progress.v1";
 const BOX_DAYS = { 0: 0, 1: 1, 2: 3, 3: 7, 4: 14, 5: 30, 6: 60 };
 const K_FACTOR = 24;
-const K_FACTOR_P1 = 2;
+const K_FACTOR_P2 = 2;
 const START_RATING = 1500;
-const TITLES = {
-  p0_tagged: "Phase 0 · Tagged check",
-  p0_mixed: "Phase 0 · Untagged test",
-  pre: "Pre-alignment",
-  p1: "Part 1 — Categorised tactics",
-  p2: "Part 2 — Mixed ladder",
-  p3: "Part 3 — Practice test",
+const LEGACY_PACK_MAP = {
+  p0_tagged: "p1_tagged",
+  p0_mixed: "p1_mixed",
+  p0_learn: "p1_learn",
+  p1: "p2_1",
+  p2: "p3_2",
+  p3: "p3_3",
 };
+const TITLES = {
+  p1_tagged: "1.2 · Tagged check",
+  p1_mixed: "1.3 · Untagged test",
+  pre: "Pre-alignment",
+  p2_1: "2.1 · Thematic Practice",
+  p3_1: "3.1 · Daily Mixed Sets",
+  p3_2: "3.2 · Mixed Ladder",
+  p3_3: "3.3 · Final Practice Test",
+};
+const SET_PACKS = new Set(["pre", "p3_1", "p3_2", "p3_3"]);
+const ALL_PACKS = ["pre", "p2_1", "p1_tagged", "p1_mixed", "p3_1", "p3_2", "p3_3"];
+
+function normalizePack(pack) {
+  if (!pack) return pack;
+  return LEGACY_PACK_MAP[pack] || pack;
+}
 const TABLES = [
   "puzzle_state",
   "attempts",
@@ -74,6 +90,11 @@ function readStore() {
     const base = emptyStore();
     for (const t of TABLES) {
       if (Array.isArray(raw.tables[t])) base.tables[t] = raw.tables[t];
+    }
+    for (const t of ["puzzle_state", "attempts", "sessions"]) {
+      for (const row of base.tables[t]) {
+        if (row && row.pack) row.pack = normalizePack(row.pack);
+      }
     }
     return base;
   } catch {
@@ -143,9 +164,9 @@ async function loadStaticPack(pack) {
   return packPromises.get(pack);
 }
 
-async function loadPhase0Chapters() {
+async function loadPhase1Chapters() {
   if (!phase0Promise) {
-    phase0Promise = fetchStaticJson("/data/phase0_chapters.json");
+    phase0Promise = fetchStaticJson("/data/phase1_chapters.json");
   }
   return phase0Promise;
 }
@@ -155,8 +176,8 @@ async function findPuzzle(puzzleId) {
   const store = readStore();
   const state = store.tables.puzzle_state.find((s) => s.puzzle_id === puzzleId);
   const candidates = state?.pack
-    ? [state.pack, "pre", "p1", "p0_tagged", "p0_mixed", "p2", "p3"]
-    : ["pre", "p1", "p0_tagged", "p0_mixed", "p2", "p3"];
+    ? [normalizePack(state.pack), ...ALL_PACKS]
+    : ALL_PACKS;
   const tried = new Set();
   for (const pack of candidates) {
     if (tried.has(pack)) continue;
@@ -175,8 +196,8 @@ async function findPuzzle(puzzleId) {
   return null;
 }
 
-async function findPhase0Example(exampleId) {
-  const chapters = await loadPhase0Chapters();
+async function findPhase1Example(exampleId) {
+  const chapters = await loadPhase1Chapters();
   for (const ch of Object.values(chapters)) {
     const found = (ch.examples || []).find((ex) => ex.id === exampleId);
     if (found) return { ...found, track: ch.track };
@@ -186,12 +207,12 @@ async function findPhase0Example(exampleId) {
 
 // Packs whose rating and tags stay hidden until the puzzle has been tried.
 const REVEAL_WHEN_TRIED = new Set(["pre"]);
-const RATING_HIDDEN = new Set(["p3", "p0_mixed", "pre"]);
+const RATING_HIDDEN = new Set(["p3_3", "p1_mixed", "pre"]);
 
 function publicPuzzle(puzzle, reveal = false) {
-  const pack = puzzle.pack;
+  const pack = normalizePack(puzzle.pack);
   const themes = [...(puzzle.themes || [])].sort();
-  const showThemes = pack === "p1" || pack === "p0_tagged" || reveal;
+  const showThemes = pack === "p2_1" || pack === "p1_tagged" || reveal;
   const showRating = !RATING_HIDDEN.has(pack) || reveal;
   const chess = new Chess(puzzle.start_fen);
   return {
@@ -425,12 +446,12 @@ function recordCompletion({
   const ratingBefore = getUserRating(data);
   let ratingAfter = ratingBefore;
   let delta = 0;
-  if ((!old || old.attempts === 0) && !pack.startsWith("p0_")) {
+  if ((!old || old.attempts === 0) && !pack.startsWith("p1_")) {
     let score = null;
     if (cleanSolve) score = 1.0;
     else if (storedResult !== "skipped") score = 0.0;
     if (score !== null) {
-      const k = pack === "p1" ? K_FACTOR_P1 : K_FACTOR;
+      const k = pack === "p2_1" ? K_FACTOR_P2 : K_FACTOR;
       delta = Math.round(k * (score - expectedScore(ratingBefore, puzzleRating)));
       ratingAfter = Math.max(400, Math.min(3000, ratingBefore + delta));
       setUserRating(data, ratingAfter);
@@ -458,7 +479,7 @@ function recordCompletion({
   };
 }
 
-function markPhase0Example(chapterKey, exampleId) {
+function markPhase1Example(chapterKey, exampleId) {
   const data = readStore();
   const exists = data.tables.phase0_learn_progress.some(
     (r) => r.chapter_key === chapterKey && r.example_id === exampleId,
@@ -477,7 +498,7 @@ export function clientRating() {
   return getUserRating(readStore());
 }
 
-export function clientPhase0CompletedIds(track) {
+export function clientPhase1CompletedIds(track) {
   const data = readStore();
   return new Set(
     data.tables.phase0_learn_progress
@@ -486,7 +507,7 @@ export function clientPhase0CompletedIds(track) {
   );
 }
 
-export function clientPhase0Summary(meta) {
+export function clientPhase1Summary(meta) {
   const data = readStore();
   const completedByChapter = {};
   for (const r of data.tables.phase0_learn_progress) {
@@ -495,7 +516,7 @@ export function clientPhase0Summary(meta) {
   }
   const learnCompleted = data.tables.phase0_learn_progress.length;
   const perPack = {};
-  for (const [pack, total] of Object.entries(meta.phase0_totals || {})) {
+  for (const [pack, total] of Object.entries(meta.phase1_totals || {})) {
     const rows = data.tables.puzzle_state.filter((s) => s.pack === pack);
     perPack[pack] = {
       total,
@@ -525,7 +546,7 @@ export function clientDashboard(meta) {
   }
   const perTrack = {};
   for (const s of states) {
-    if (s.pack !== "p1" || !s.track) continue;
+    if (s.pack !== "p2_1" || !s.track) continue;
     if (!perTrack[s.track]) {
       perTrack[s.track] = { attempted: 0, solved: 0, mistakes: 0 };
     }
@@ -562,8 +583,8 @@ export function clientDashboard(meta) {
   };
 }
 
-export async function clientPreSets() {
-  const packData = await loadStaticPack("pre");
+export async function clientPackSets(pack) {
+  const packData = await loadStaticPack(pack);
   const data = readStore();
   const states = new Map(data.tables.puzzle_state.map((s) => [s.puzzle_id, s]));
   const groups = new Map();
@@ -590,6 +611,10 @@ export async function clientPreSets() {
     }
   }
   return [...groups.values()].sort((a, b) => a.set_index - b.set_index);
+}
+
+export async function clientPreSets() {
+  return clientPackSets("pre");
 }
 
 export function clientMistakeAndSolvedRows() {
@@ -637,7 +662,7 @@ async function handleStaticDeck(params) {
   const store = readStore();
   const states = new Map(store.tables.puzzle_state.map((s) => [s.puzzle_id, s]));
   const now = nowIso();
-  let pack = params.get("pack") || null;
+  let pack = normalizePack(params.get("pack") || null);
   const track = params.get("track") || null;
   const filter = params.get("filter") || "all";
   const mode = params.get("mode") || null;
@@ -673,7 +698,7 @@ async function handleStaticDeck(params) {
     if (!pack) throw new Error("unknown pack");
     const [packData, siteMeta] = await Promise.all([loadStaticPack(pack), loadStaticMeta()]);
     entries = packData.entries || [];
-    if (pack === "pre") {
+    if (SET_PACKS.has(pack)) {
       const setNumber = Number.parseInt(setParam || "1", 10);
       if (!Number.isFinite(setNumber) || setNumber < 1) {
         throw new Error("unknown set");
@@ -686,17 +711,17 @@ async function handleStaticDeck(params) {
         )
         .filter((p) => (p.set_index || 1) === setNumber);
       if (!entries.length) throw new Error("unknown set");
-      title = `Pre-alignment · Set ${setNumber}`;
-    } else if (pack === "p1" && track === "all") {
+      title = `${TITLES[pack] || pack} · Set ${setNumber}`;
+    } else if (pack === "p2_1" && track === "all") {
       entries = [...entries].sort((a, b) => (a.curriculum_index || 0) - (b.curriculum_index || 0));
-      title = "All Part 1";
-    } else if (pack === "p1" && track) {
+      title = "2.1 · All Thematic Practice";
+    } else if (pack === "p2_1" && track) {
       entries = entries
         .filter((p) => p.track === track)
         .sort((a, b) => (a.track_index || 0) - (b.track_index || 0));
       if (!entries.length) throw new Error("unknown track");
       const label = siteMeta.track_labels?.[track] || track;
-      title = `Part 1 · ${label}`;
+      title = `2.1 · ${label}`;
     } else {
       title = TITLES[pack] || pack;
     }
@@ -729,7 +754,7 @@ async function handleStaticDeck(params) {
     const state = states.get(entry.id) || null;
     if (!keep(state)) continue;
     const reveal = Boolean(state) && REVEAL_WHEN_TRIED.has(visiblePack);
-    const showThemes = ["p1", "p0_tagged", "mixed"].includes(visiblePack) || reveal;
+    const showThemes = ["p2_1", "p1_tagged", "mixed"].includes(visiblePack) || reveal;
     items.push({
       id: entry.id,
       index: items.length,
@@ -860,13 +885,13 @@ async function staticRequest(path, options = {}) {
     writeStore(data);
     return { id: sid };
   }
-  if (pathname === "/api/phase0/attempt" && method === "POST") {
-    const ex = await findPhase0Example(body.example_id);
-    if (!ex) throw new Error("unknown Phase 0 example");
+  if (pathname === "/api/phase1/attempt" && method === "POST") {
+    const ex = await findPhase1Example(body.example_id);
+    if (!ex) throw new Error("unknown Phase 1 example");
     const validation = validateMove(ex, body.uci, body.ply || 0);
     const response = { validation, completed: false };
     if (validation.correct && validation.solved) {
-      markPhase0Example(ex.track, ex.id);
+      markPhase1Example(ex.track, ex.id);
       Object.assign(response, {
         completed: true,
         arrows: ex.arrows || [],
@@ -878,18 +903,18 @@ async function staticRequest(path, options = {}) {
     }
     return response;
   }
-  if (pathname === "/api/phase0/hint" && method === "GET") {
-    const ex = await findPhase0Example(url.searchParams.get("example_id"));
-    if (!ex) throw new Error("unknown Phase 0 example");
+  if (pathname === "/api/phase1/hint" && method === "GET") {
+    const ex = await findPhase1Example(url.searchParams.get("example_id"));
+    if (!ex) throw new Error("unknown Phase 1 example");
     const h = puzzleHint(ex, Number.parseInt(url.searchParams.get("ply") || "0", 10));
     h.markers = ex.markers || [];
     return h;
   }
-  if (pathname === "/api/phase0/solution" && method === "GET") {
-    const ex = await findPhase0Example(url.searchParams.get("example_id"));
-    if (!ex) throw new Error("unknown Phase 0 example");
+  if (pathname === "/api/phase1/solution" && method === "GET") {
+    const ex = await findPhase1Example(url.searchParams.get("example_id"));
+    if (!ex) throw new Error("unknown Phase 1 example");
     const moves = puzzleSolution(ex, Number.parseInt(url.searchParams.get("ply") || "0", 10));
-    markPhase0Example(ex.track, ex.id);
+    markPhase1Example(ex.track, ex.id);
     return {
       moves,
       arrows: ex.arrows || [],

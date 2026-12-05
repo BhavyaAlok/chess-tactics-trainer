@@ -43,11 +43,9 @@
       <a class="brand" href="{{ url('/') }}"><span class="mark">♞</span><span>Tactics</span></a>
       <nav class="nav">
         <a href="{{ url('/') }}" class="{% if active == 'home' %}active{% endif %}"><span class="ico">⌂</span><span class="txt">Home</span></a>
-        <a href="{{ url('/phase0') }}" class="{% if active == 'phase0' %}active{% endif %}"><span class="ico">◎</span><span class="txt">Thematic Learning</span></a>
-        {% if features.prealignment %}
-        <a href="{{ url('/prealignment') }}" class="{% if active == 'pre' %}active{% endif %}"><span class="ico">◆</span><span class="txt">Pre-alignment</span></a>
-        {% endif %}
-        <a href="{{ url('/part1') }}" class="{% if active == 'part1' %}active{% endif %}"><span class="ico">▦</span><span class="txt">Thematic Practice</span></a>
+        <a href="{{ url('/phase1') }}" class="{% if active == 'phase1' %}active{% endif %}"><span class="ico">◎</span><span class="txt">1. Learning</span></a>
+        <a href="{{ url('/phase2') }}" class="{% if active == 'phase2' %}active{% endif %}"><span class="ico">▦</span><span class="txt">2. Practice</span></a>
+        <a href="{{ url('/phase3') }}" class="{% if active == 'phase3' %}active{% endif %}"><span class="ico">▲</span><span class="txt">3. Apply</span></a>
         <div class="sep"></div>
         <a href="{{ url('/review') }}" class="{% if active == 'review' %}active{% endif %}"><span class="ico">↺</span><span class="txt">Review</span></a>
         <a href="{{ url('/stats') }}" class="{% if active == 'stats' %}active{% endif %}"><span class="ico">▤</span><span class="txt">Stats</span></a>
@@ -63,6 +61,9 @@
           <div class="value" id="sidebar-rating-value">{{ rating }}</div>
           <div class="sub">Puzzle Elo estimate</div>
         </div>
+        {% if features.prealignment %}
+        <a class="sidebar-note" style="display:block; margin-bottom:8px; text-decoration:none" href="{{ url('/prealignment') }}">◆ Pre-alignment</a>
+        {% endif %}
         <div class="sidebar-note">{% if static_mode %}Browser-saved · Lichess CC0 data{% else %}Offline · Lichess CC0 data{% endif %}</div>
       </div>
     </aside>

@@ -109,6 +109,15 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def migrate_legacy_packs(conn: sqlite3.Connection) -> None:
+    """Idempotently rename legacy pack keys (p0_*, p1, p2, p3 -> p1_*, p2_1, p3_*)."""
+    from app.domain.packs import LEGACY_PACK_MAP
+
+    for table in ("puzzle_state", "attempts", "sessions"):
+        for old, new in LEGACY_PACK_MAP.items():
+            conn.execute(f"UPDATE {table} SET pack = ? WHERE pack = ?", (new, old))
+
+
 def connect() -> sqlite3.Connection:
     """Return the shared connection, opening it (and the schema) on first use."""
     global _conn
@@ -121,6 +130,7 @@ def connect() -> sqlite3.Connection:
             conn.execute("PRAGMA synchronous=NORMAL")
             conn.execute("PRAGMA foreign_keys=ON")
             conn.executescript(SCHEMA)
+            migrate_legacy_packs(conn)
             conn.commit()
             _conn = conn
         return _conn

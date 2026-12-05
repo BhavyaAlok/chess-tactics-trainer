@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-{% set learn = (cards | selectattr('key', 'equalto', 'p0') | list | first) %}
-{% set pre = (cards | selectattr('key', 'equalto', 'pre') | list | first) %}
-{% set practice = (cards | selectattr('key', 'equalto', 'p1') | list | first) %}
-{% set learn_total = learn.progress.get('total', learn.meta.count) if learn else 0 %}
-{% set learn_solved = learn.progress.get('solved', 0) if learn else 0 %}
-{% set pre_total = pre.progress.get('total', pre.meta.count) if pre else 0 %}
-{% set pre_solved = pre.progress.get('solved', 0) if pre else 0 %}
-{% set practice_total = practice.progress.get('total', pack_totals.p1) if practice else pack_totals.p1 %}
-{% set practice_solved = practice.progress.get('solved', 0) if practice else 0 %}
+{% set p1 = (cards | selectattr('key', 'equalto', 'phase1') | list | first) %}
+{% set p2 = (cards | selectattr('key', 'equalto', 'phase2') | list | first) %}
+{% set p3 = (cards | selectattr('key', 'equalto', 'phase3') | list | first) %}
+{% set p1_total = p1.progress.get('total', p1.meta.count) if p1 else 0 %}
+{% set p1_solved = p1.progress.get('solved', 0) if p1 else 0 %}
+{% set p2_total = p2.progress.get('total', pack_totals.get('p2_1', 0)) if p2 else 0 %}
+{% set p2_solved = p2.progress.get('solved', 0) if p2 else 0 %}
+{% set p3_total = p3.progress.get('total', p3.meta.count) if p3 else 0 %}
+{% set p3_solved = p3.progress.get('solved', 0) if p3 else 0 %}
 
 <section class="home-hero">
   <p class="eyebrow">Chess tactics</p>
@@ -17,49 +17,46 @@
 </section>
 
 <div class="home-choices">
-  <a class="choice" data-home-card="p0" data-total="{{ learn_total }}" href="{{ url('/phase0') }}">
+  <a class="choice" data-home-card="phase1" data-total="{{ p1_total }}" href="{{ url('/phase1') }}">
     <div class="choice-top">
-      <span class="choice-label">Thematic Learning</span>
+      <span class="choice-label">Phase 1 · Learning</span>
       <span class="choice-arrow">→</span>
     </div>
     <div class="choice-title">Learn the motifs</div>
-    <div class="choice-sub">{{ learn.subtitle if learn else '' }}</div>
+    <div class="choice-sub">{{ p1.subtitle if p1 else '' }}</div>
     <div class="choice-progress">
-      <span data-card-solved>{{ learn_solved }} solved</span>
-      <span data-card-pct>{{ ((learn_solved / learn_total * 100) if learn_total else 0) | round(0) | int }}%</span>
+      <span data-card-solved>{{ p1_solved }} solved</span>
+      <span data-card-pct>{{ ((p1_solved / p1_total * 100) if p1_total else 0) | round(0) | int }}%</span>
     </div>
-    <div class="bar"><span data-card-bar style="width: {{ ((learn_solved / learn_total * 100) if learn_total else 0) }}%"></span></div>
+    <div class="bar"><span data-card-bar style="width: {{ ((p1_solved / p1_total * 100) if p1_total else 0) }}%"></span></div>
   </a>
 
-  {% if pre %}
-  <a class="choice choice-pre" data-home-card="pre" data-total="{{ pre_total }}" href="{{ url('/prealignment') }}">
+  <a class="choice choice-practice" data-home-card="phase2" data-total="{{ p2_total }}" href="{{ url('/phase2') }}">
     <div class="choice-top">
-      <span class="choice-label">Pre-alignment</span>
+      <span class="choice-label">Phase 2 · Practice</span>
       <span class="choice-arrow">→</span>
     </div>
-    <div class="choice-title">Find your level</div>
-    <div class="choice-sub">10 timed sets · 6 puzzles each · rated</div>
+    <div class="choice-title">Thematic Practice</div>
+    <div class="choice-sub">{{ p2_total }} puzzles · {{ p2.subtitle if p2 else '' }}</div>
     <div class="choice-progress">
-      <span data-card-solved>{{ pre_solved }} solved</span>
-      <span data-card-pct>{{ ((pre_solved / pre_total * 100) if pre_total else 0) | round(0) | int }}%</span>
+      <span data-card-solved>{{ p2_solved }} solved</span>
+      <span data-card-pct>{{ ((p2_solved / p2_total * 100) if p2_total else 0) | round(0) | int }}%</span>
     </div>
-    <div class="bar"><span data-card-bar style="width: {{ ((pre_solved / pre_total * 100) if pre_total else 0) }}%"></span></div>
-    <span class="choice-cta" data-card-cta>Open</span>
+    <div class="bar"><span data-card-bar style="width: {{ ((p2_solved / p2_total * 100) if p2_total else 0) }}%"></span></div>
   </a>
-  {% endif %}
 
-  <a class="choice choice-practice" data-home-card="p1" data-total="{{ practice_total }}" href="{{ url('/part1') }}">
+  <a class="choice choice-pre" data-home-card="phase3" data-total="{{ p3_total }}" href="{{ url('/phase3') }}">
     <div class="choice-top">
-      <span class="choice-label">Thematic Practice</span>
+      <span class="choice-label">Phase 3 · Apply the Concepts</span>
       <span class="choice-arrow">→</span>
     </div>
-    <div class="choice-title">Solve the tactics</div>
-    <div class="choice-sub">{{ practice_total }} puzzles</div>
+    <div class="choice-title">Apply the concepts</div>
+    <div class="choice-sub">{{ p3_total }} puzzles · 3.1–3.3</div>
     <div class="choice-progress">
-      <span data-card-solved>{{ practice_solved }} solved</span>
-      <span data-card-pct>{{ ((practice_solved / practice_total * 100) if practice_total else 0) | round(0) | int }}%</span>
+      <span data-card-solved>{{ p3_solved }} solved</span>
+      <span data-card-pct>{{ ((p3_solved / p3_total * 100) if p3_total else 0) | round(0) | int }}%</span>
     </div>
-    <div class="bar"><span data-card-bar style="width: {{ ((practice_solved / practice_total * 100) if practice_total else 0) }}%"></span></div>
+    <div class="bar"><span data-card-bar style="width: {{ ((p3_solved / p3_total * 100) if p3_total else 0) }}%"></span></div>
   </a>
 </div>
 

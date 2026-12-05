@@ -1,7 +1,7 @@
-import { INPUT_EVENT_TYPE } from "../vendor/cm-chessboard/src/Chessboard.js";
+﻿import { INPUT_EVENT_TYPE } from "../vendor/cm-chessboard/src/Chessboard.js";
 import { Chess } from "../vendor/chess.js";
 import { readSettings } from "./settings.js";
-import { apiJson, clientPhase0CompletedIds, isStaticMode } from "./backend.js";
+import { apiJson, clientPhase1CompletedIds, isStaticMode } from "./backend.js";
 import {
   ARROW_TYPE,
   MARKER_TYPE,
@@ -15,14 +15,14 @@ import {
   tryProbeMove,
 } from "./board_utils.js";
 
-const dataEl = document.getElementById("phase0-chapter-data");
+const dataEl = document.getElementById("phase1-chapter-data");
 const chapter = JSON.parse(dataEl.textContent);
 const settings = readSettings();
 const completedSet = new Set(
   chapter.examples.filter((e) => e.completed).map((e) => e.id),
 );
 if (isStaticMode()) {
-  for (const id of clientPhase0CompletedIds(chapter.track)) {
+  for (const id of clientPhase1CompletedIds(chapter.track)) {
     completedSet.add(id);
   }
 }
@@ -55,7 +55,7 @@ function initConcept(concept, idx) {
     else clearAnnotations(board);
     if (label) {
       label.textContent =
-        step === 0 ? "Start" : `${step}/${frames.length - 1} · ${frames[step].label}`;
+        step === 0 ? "Start" : `${step}/${frames.length - 1} Â· ${frames[step].label}`;
     }
   }
 
@@ -131,7 +131,7 @@ function initExample(ex, idx) {
     const preFen = game.fen();
     const uci = `${from}${to}${promotion || ""}`;
     try {
-      const data = await apiJson("/api/phase0/attempt", {
+      const data = await apiJson("/api/phase1/attempt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ example_id: ex.id, uci, ply }),
@@ -139,7 +139,7 @@ function initExample(ex, idx) {
       const v = data.validation;
       if (!v.correct) {
         await board.setPosition(preFen, false);
-        setFb("bad", v.legal ? "Not the winning tactic — try again." : "Illegal move.");
+        setFb("bad", v.legal ? "Not the winning tactic â€” try again." : "Illegal move.");
         locked = false;
         board.enableMoveInput(handleInput, ex.orientation);
         return;
@@ -157,12 +157,12 @@ function initExample(ex, idx) {
       }
 
       if (v.reply) {
-        setFb("info", `${v.san} — correct. Opponent replies…`);
+        setFb("info", `${v.san} â€” correct. Opponent repliesâ€¦`);
         await new Promise((r) => setTimeout(r, 220));
         await board.setPosition(v.reply.fen, settings.animation > 0);
         game = new Chess(v.reply.fen);
         ply = v.next_ply;
-        setFb("info", "Continue the tactic — your move.");
+        setFb("info", "Continue the tactic â€” your move.");
       } else {
         ply = v.next_ply;
       }
@@ -220,7 +220,7 @@ function initExample(ex, idx) {
     let h;
     try {
       h = await apiJson(
-        `/api/phase0/hint?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
+        `/api/phase1/hint?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
       );
     } catch {
       return;
@@ -234,7 +234,7 @@ function initExample(ex, idx) {
       setFb("warn", "Pattern hint: look at the highlighted piece and target squares. Click again for move arrow.");
     } else {
       board.addArrow?.(ARROW_TYPE.info, h.from, h.to);
-      setFb("warn", `Move hint: ${h.from} → ${h.to}`);
+      setFb("warn", `Move hint: ${h.from} â†’ ${h.to}`);
     }
   });
 
@@ -246,7 +246,7 @@ function initExample(ex, idx) {
     let data;
     try {
       data = await apiJson(
-        `/api/phase0/solution?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
+        `/api/phase1/solution?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
       );
     } catch {
       locked = false;
@@ -293,3 +293,4 @@ function initExample(ex, idx) {
 updateChapterBadge();
 chapter.concepts.forEach(initConcept);
 chapter.examples.forEach(initExample);
+
