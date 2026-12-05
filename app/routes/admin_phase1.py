@@ -1,4 +1,4 @@
-"""Admin Mode routes for reviewing and editing Phase 0 chapter lessons."""
+"""Admin Mode routes for reviewing and editing Phase 1 chapter lessons."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import chess
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
 from app.content.store import store
@@ -15,7 +15,7 @@ from app.deps import require_admin
 from app.services import admin_catalog
 from app.templating import render
 from tactics.chess_utils import parse_move_tokens
-from tactics.config import PHASE0_CHAPTERS_DIR
+from tactics.config import PHASE1_CHAPTERS_DIR
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 
@@ -31,18 +31,18 @@ VALID_MARKER_KINDS = {
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 
 
-def _phase0_dir(track: str) -> Path:
-    if store.phase0_chapter(track) is None:
-        raise HTTPException(404, "unknown Phase 0 chapter")
-    return PHASE0_CHAPTERS_DIR / track
+def _phase1_dir(track: str) -> Path:
+    if store.phase1_chapter(track) is None:
+        raise HTTPException(404, "unknown Phase 1 chapter")
+    return PHASE1_CHAPTERS_DIR / track
 
 
 def _load_or_seed_chapter_json(track: str) -> dict:
-    chapter_dir = _phase0_dir(track)
+    chapter_dir = _phase1_dir(track)
     lesson_path = chapter_dir / "lesson.json"
     if lesson_path.exists():
         return json.loads(lesson_path.read_text(encoding="utf-8"))
-    ch = store.phase0_chapter(track)
+    ch = store.phase1_chapter(track)
     return {
         "track": ch["track"],
         "title": ch["title"],
@@ -54,7 +54,7 @@ def _load_or_seed_chapter_json(track: str) -> dict:
 
 
 def _save_chapter_json(track: str, payload: dict) -> None:
-    chapter_dir = _phase0_dir(track)
+    chapter_dir = _phase1_dir(track)
     chapter_dir.mkdir(parents=True, exist_ok=True)
     lesson_path = chapter_dir / "lesson.json"
     lesson_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -89,12 +89,22 @@ def _validate_markers(raw_markers: list[dict]) -> list[dict]:
     return out
 
 
-@router.get("/admin/phase0", response_class=HTMLResponse)
-def admin_phase0_home(request: Request):
+@router.get("/admin/phase0", include_in_schema=False)
+def legacy_admin_phase0_redirect():
+    return RedirectResponse("/admin/phase1", status_code=307)
+
+
+@router.get("/admin/phase0/{track}", include_in_schema=False)
+def legacy_admin_phase0_track_redirect(track: str):
+    return RedirectResponse(f"/admin/phase1/{track}", status_code=307)
+
+
+@router.get("/admin/phase1", response_class=HTMLResponse)
+def admin_phase1_home(request: Request):
     rows = []
-    for ch in store.phase0_chapters():
+    for ch in store.phase1_chapters():
         track = ch["track"]
-        chapter_dir = PHASE0_CHAPTERS_DIR / track
+        chapter_dir = PHASE1_CHAPTERS_DIR / track
         images = (
             sorted(
                 p.name
@@ -115,12 +125,12 @@ def admin_phase0_home(request: Request):
                 "approved_concepts": approved,
                 "image_count": len(images),
                 "has_notes": (chapter_dir / "notes.md").exists(),
-                "folder": f"data/phase0/chapters/{track}/",
+                "folder": f"data/phase1/chapters/{track}/",
             }
         )
     return render(
         request,
-        "admin_phase0.html",
+        "admin_phase1.html",
         active="admin",
         chapters=rows,
         total_approved=sum(r["approved_concepts"] for r in rows),
@@ -128,12 +138,12 @@ def admin_phase0_home(request: Request):
     )
 
 
-@router.get("/admin/phase0/{track}", response_class=HTMLResponse)
-def admin_phase0_chapter(request: Request, track: str):
-    chapter = store.phase0_chapter(track)
+@router.get("/admin/phase1/{track}", response_class=HTMLResponse)
+def admin_phase1_chapter(request: Request, track: str):
+    chapter = store.phase1_chapter(track)
     if not chapter:
-        raise HTTPException(404, "unknown Phase 0 chapter")
-    chapter_dir = PHASE0_CHAPTERS_DIR / track
+        raise HTTPException(404, "unknown Phase 1 chapter")
+    chapter_dir = PHASE1_CHAPTERS_DIR / track
     images = (
         sorted(
             p.name
@@ -145,7 +155,7 @@ def admin_phase0_chapter(request: Request, track: str):
     )
     notes_path = chapter_dir / "notes.md"
     notes_text = notes_path.read_text(encoding="utf-8") if notes_path.exists() else ""
-    chapters = store.phase0_chapters()
+    chapters = store.phase1_chapters()
     idx = next(i for i, c in enumerate(chapters) if c["track"] == track)
     examples = [
         {
@@ -160,7 +170,7 @@ def admin_phase0_chapter(request: Request, track: str):
     ]
     return render(
         request,
-        "admin_phase0_chapter.html",
+        "admin_phase1_chapter.html",
         active="admin",
         chapter=chapter,
         examples=examples,
@@ -171,24 +181,24 @@ def admin_phase0_chapter(request: Request, track: str):
     )
 
 
-@router.get("/admin/phase0/{track}/image/{filename}")
-def admin_phase0_image(track: str, filename: str):
-    chapter_dir = _phase0_dir(track).resolve()
+@router.get("/admin/phase1/{track}/image/{filename}")
+def admin_phase1_image(track: str, filename: str):
+    chapter_dir = _phase1_dir(track).resolve()
     target = (chapter_dir / filename).resolve()
     if target.parent != chapter_dir or not target.is_file() or target.suffix.lower() not in IMAGE_EXTS:
         raise HTTPException(404, "image not found")
     return FileResponse(target)
 
 
-class Phase0TheoryIn(BaseModel):
+class Phase1TheoryIn(BaseModel):
     title: str
     tagline: str
     basic_theory: str
     checklist: list[str] = []
 
 
-@router.post("/api/admin/phase0/{track}/theory")
-def admin_phase0_save_theory(track: str, body: Phase0TheoryIn):
+@router.post("/api/admin/phase1/{track}/theory")
+def admin_phase1_save_theory(track: str, body: Phase1TheoryIn):
     data = _load_or_seed_chapter_json(track)
     data["title"] = body.title.strip() or data.get("title", track)
     data["tagline"] = body.tagline.strip()
@@ -198,7 +208,7 @@ def admin_phase0_save_theory(track: str, body: Phase0TheoryIn):
     return {"ok": True, "track": track}
 
 
-class Phase0ConceptIn(BaseModel):
+class Phase1ConceptIn(BaseModel):
     id: str = ""
     title: str
     status: str = "draft"
@@ -212,8 +222,8 @@ class Phase0ConceptIn(BaseModel):
     markers: list[dict] = []
 
 
-@router.post("/api/admin/phase0/{track}/concept")
-def admin_phase0_save_concept(track: str, body: Phase0ConceptIn):
+@router.post("/api/admin/phase1/{track}/concept")
+def admin_phase1_save_concept(track: str, body: Phase1ConceptIn):
     fen = " ".join((body.fen or "").split())
     try:
         board = chess.Board(fen)
@@ -263,12 +273,12 @@ def admin_phase0_save_concept(track: str, body: Phase0ConceptIn):
     return {"ok": True, "concept": entry}
 
 
-class Phase0ConceptDeleteIn(BaseModel):
+class Phase1ConceptDeleteIn(BaseModel):
     id: str
 
 
-@router.post("/api/admin/phase0/{track}/concept/delete")
-def admin_phase0_delete_concept(track: str, body: Phase0ConceptDeleteIn):
+@router.post("/api/admin/phase1/{track}/concept/delete")
+def admin_phase1_delete_concept(track: str, body: Phase1ConceptDeleteIn):
     data = _load_or_seed_chapter_json(track)
     concepts = [c for c in data.get("concepts", []) if c.get("id") != body.id]
     if len(concepts) == len(data.get("concepts", [])):

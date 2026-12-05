@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Thematic Learning{% endblock %}
+{% block title %}1. Learning{% endblock %}
 {% block content %}
 <div class="page-head simple">
   <div>
-    <p class="eyebrow">Thematic Learning</p>
+    <p class="eyebrow">Phase 1 · Learning</p>
     <h1>Learn the motifs.</h1>
   </div>
 </div>
 
 <div class="choice-grid">
-  <a class="choice" data-p0-stage="learn" data-total="{{ learn_total }}" href="{{ url('/phase0/chapters') }}">
+  <a class="choice" data-p1-stage="learn" data-total="{{ learn_total }}" href="{{ url('/phase1/chapters') }}">
     <div class="choice-top">
-      <span class="choice-label">Learn</span>
+      <span class="choice-label">1.1 · Chapters</span>
       <span class="choice-arrow">→</span>
     </div>
     <div class="choice-title">Browse chapters</div>
@@ -24,9 +24,9 @@
     <span class="choice-cta" data-stage-cta>Browse</span>
   </a>
 
-  <a class="choice" data-p0-stage="p0_tagged" data-total="{{ tagged.total }}" href="{{ url('/play?pack=p0_tagged') }}">
+  <a class="choice" data-p1-stage="p1_tagged" data-total="{{ tagged.total }}" href="{{ url('/play?pack=p1_tagged') }}">
     <div class="choice-top">
-      <span class="choice-label">Tagged Practice</span>
+      <span class="choice-label">1.2 · Tagged Practice</span>
       <span class="choice-arrow">→</span>
     </div>
     <div class="choice-title">{{ tagged.total }} puzzles</div>
@@ -39,9 +39,9 @@
     <span class="choice-cta" data-stage-cta>Start</span>
   </a>
 
-  <a class="choice" data-p0-stage="p0_mixed" data-total="{{ mixed.total }}" href="{{ url('/play?pack=p0_mixed') }}">
+  <a class="choice" data-p1-stage="p1_mixed" data-total="{{ mixed.total }}" href="{{ url('/play?pack=p1_mixed') }}">
     <div class="choice-top">
-      <span class="choice-label">Untagged Practice</span>
+      <span class="choice-label">1.3 · Untagged Practice</span>
       <span class="choice-arrow">→</span>
     </div>
     <div class="choice-title">{{ mixed.total }} puzzles</div>
@@ -56,6 +56,6 @@
 </div>
 
 <div class="page-foot-link">
-  <a class="btn" href="{{ url('/part1') }}">Go to Thematic Practice →</a>
+  <a class="btn" href="{{ url('/phase2') }}">Go to 2. Practice →</a>
 </div>
 {% endblock %}

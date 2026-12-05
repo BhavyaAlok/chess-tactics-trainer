@@ -8,16 +8,16 @@ from fastapi.staticfiles import StaticFiles
 
 from . import progress
 from .content.store import store
-from .routes import admin, admin_phase0, learner, pages, phase0, puzzles
+from .routes import admin, admin_phase1, learner, pages, phase1, puzzles
 from .templating import APP_DIR, ASSET_VERSION, templates
 
 ROUTERS = (
     pages.router,
     puzzles.router,
     learner.router,
-    phase0.router,
+    phase1.router,
     admin.router,
-    admin_phase0.router,
+    admin_phase1.router,
 )
 CACHE_REVALIDATE_PREFIXES = ("/static/js/", "/static/css/")
 
@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
     store.load()
     progress.init()
     app.state.pack_totals = store.pack_totals()
-    app.state.phase0_totals = store.phase0_totals()
+    app.state.phase1_totals = store.phase1_totals()
     app.state.track_meta = store.track_meta()
     yield
     progress.close()

@@ -4,6 +4,27 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-05
 
+### Phase 1–3 structure, Phase 3.1–3.3 sets & footer Pre-alignment
+
+- **Three-phase organisation (`1.1–1.3`, `2.1`, `3.1–3.3`).** Renamed the main
+  curriculum across UI, routes, pack IDs, templates, JS, and docs:
+  - **Phase 1 · Learning** (`/phase1`): `1.1` Motif Chapters (`p1_learn`), `1.2` Tagged Check (`p1_tagged`), `1.3` Untagged Test (`p1_mixed`).
+  - **Phase 2 · Practice** (`/phase2`): `2.1` Thematic Practice (`p2_1`).
+  - **Phase 3 · Apply the Concepts** (`/phase3`): `3.1` Daily Mixed Sets (`p3_1`), `3.2` Mixed Ladder (`p3_2`), `3.3` Final Practice Test (`p3_3`).
+  - Legacy URLs (`/phase0*`, `/part1`) redirect cleanly, and SQLite / JSON imports / static `localStorage` automatically migrate legacy pack IDs (`p0_*`, `p1`, `p2`, `p3`) without losing saved progress.
+- **Pre-alignment moved to sidebar footer.** Still disabled by default via `features.toml` (`prealignment = false`); when enabled locally, its link sits in the sidebar footer so the Home page cleanly showcases Phases 1–3.
+- **Phase 3.1 (`p3_1`) built from the 400k candidate pool (`candidates.db`).**
+  1,101 fresh puzzles filtered strictly to the 13 tracks + subtags (`PART1_TRACKS`),
+  arranged into **180 daily sets** of randomly 5, 6, or 7 puzzles each. Every set
+  climbs across `1200–2500` (`1200–1400`, `1400–1600`, `1600–1900`, `1900–2300`,
+  `2300–2500`, duplicating 1–2 middle bands for 6/7-puzzle sets). Themes stay
+  hidden while ratings are visible.
+- **Phase 3.2 (`p3_2`) & 3.3 (`p3_3`) arranged into 51 mini-ladders.** Preserved
+  the exact existing 1,101 puzzles from `part2.json` and `part3.json` (no
+  rebuild) and arranged each into **51 sets** (`5×10, 10×20, 25×10, 50×10, 101×1`),
+  with each set ascending from lowest to highest rating (`1500–2400` in 3.2,
+  `1700–2700` in 3.3).
+
 ### Test suite cleanup & optional Playwright smoke tests
 
 - **Streamlined core suite (`tests/test_core.py`).** Replaced the 39-file,

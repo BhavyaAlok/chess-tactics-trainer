@@ -1,8 +1,8 @@
 """Server-rendered pages."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app import features, progress
 from app.content.store import store
@@ -14,6 +14,12 @@ from tactics.analysis import build_report as build_category_analysis
 
 router = APIRouter()
 
+PHASE3_PACK_BY_SUB = {
+    1: packs.P3_1,
+    2: packs.P3_2,
+    3: packs.P3_3,
+}
+
 
 def _dashboard(request: Request) -> dict:
     return progress.dashboard(request.app.state.pack_totals)
@@ -21,15 +27,20 @@ def _dashboard(request: Request) -> dict:
 
 def _play_nav(pack: str | None) -> str:
     """Which sidebar entry is highlighted while playing ``pack``."""
-    if packs.is_phase0(pack):
-        return "phase0"
+    pack = packs.normalize_pack(pack)
+    if packs.is_phase1(pack):
+        return "phase1"
+    if pack == packs.P2_1:
+        return "phase2"
+    if packs.is_phase3(pack):
+        return "phase3"
     return pack or "review"
 
 
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
     dash = _dashboard(request)
-    cards = views.home_cards(dash, request.app.state.phase0_totals)
+    cards = views.home_cards(dash, request.app.state.phase1_totals)
     return render(request, "home.html", d=dash, cards=cards, active="home")
 
 
@@ -45,20 +56,53 @@ def prealignment(request: Request):
     )
 
 
-@router.get("/part1", response_class=HTMLResponse)
-def part1(request: Request):
+@router.get("/part1", include_in_schema=False)
+def legacy_part1_redirect():
+    return RedirectResponse("/phase2", status_code=307)
+
+
+@router.get("/phase2", response_class=HTMLResponse)
+def phase2(request: Request):
     dash = _dashboard(request)
-    tracks, merged = views.part1_overview(
-        dash, request.app.state.track_meta, request.app.state.pack_totals[packs.P1]
+    tracks, merged = views.phase2_overview(
+        dash, request.app.state.track_meta, request.app.state.pack_totals[packs.P2_1]
     )
     return render(
         request,
-        "part1.html",
+        "phase2.html",
         d=dash,
         tracks=tracks,
         merged=merged,
-        meta=store.meta(packs.P1),
-        active="part1",
+        meta=store.meta(packs.P2_1),
+        active="phase2",
+    )
+
+
+@router.get("/phase3", response_class=HTMLResponse)
+def phase3(request: Request):
+    dash = _dashboard(request)
+    return render(
+        request,
+        "phase3.html",
+        d=dash,
+        sections=views.phase3_overview(dash),
+        active="phase3",
+    )
+
+
+@router.get("/phase3/{sub}", response_class=HTMLResponse)
+def phase3_sub(request: Request, sub: int):
+    pack = PHASE3_PACK_BY_SUB.get(sub)
+    if not pack or pack not in store.packs:
+        raise HTTPException(404, "unknown Phase 3 section")
+    overview = views.phase3_section_sets(pack, progress.all_states())
+    return render(
+        request,
+        "phase3_sets.html",
+        d=_dashboard(request),
+        sub=sub,
+        active="phase3",
+        **overview,
     )
 
 
@@ -72,20 +116,21 @@ def play(
     start: str | None = None,
     set_no: int | None = Query(None, alias="set"),
 ):
-    title, subtitle, set_no = deck.heading(mode, pack, track, set_no)
+    norm_pack = packs.normalize_pack(pack)
+    title, subtitle, set_no = deck.heading(mode, norm_pack, track, set_no)
     return render(
         request,
         "play.html",
         title=title,
         subtitle=subtitle,
-        pack=pack,
+        pack=norm_pack,
         track=track,
         mode=mode,
         filter=filter,
         start=start or "",
         set_no=set_no or "",
         track_labels=views.track_labels(),
-        active=_play_nav(pack),
+        active=_play_nav(norm_pack),
     )
 
 
@@ -116,9 +161,9 @@ def stats(request: Request):
 
 @router.get("/analysis", response_class=HTMLResponse)
 def category_analysis(request: Request):
-    p1_entries = store.entries(packs.P1)
+    p2_entries = store.entries(packs.P2_1)
     all_entries = [e for key in packs.CURRICULUM_PACKS for e in store.entries(key)]
-    report = build_category_analysis(p1_entries, all_entries)
+    report = build_category_analysis(p2_entries, all_entries)
     return render(request, "analysis.html", report=report, active="stats")
 
 

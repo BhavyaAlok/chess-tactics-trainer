@@ -6,7 +6,8 @@ import {
   appUrl,
   clientDashboard,
   clientMistakeAndSolvedRows,
-  clientPhase0Summary,
+  clientPackSets,
+  clientPhase1Summary,
   clientPreSets,
   clientRating,
   isStaticMode,
@@ -35,19 +36,15 @@ function hydrateSidebarRating() {
 
 function hydrateHome(meta) {
   const d = clientDashboard(meta);
-  const p0 = clientPhase0Summary(meta);
-  const p1 = d.per_pack.p1 || { solved: 0, total: meta.pack_totals?.p1 || 0 };
+  const p1 = clientPhase1Summary(meta);
 
   const setText = (id, text) => {
     const el = document.getElementById(id);
     if (el) el.textContent = text;
   };
   setText("home-rating-value", String(d.rating));
-  setText("home-p1-solved", `${p1.solved} / ${p1.total}`);
-  setText("home-first-try", formatPct(d.first_try_rate));
   setText("home-due-count", String(d.due));
   setText("home-stat-solved", String(d.solved));
-  setText("home-stat-attempts", String(d.attempts));
   setText("home-stat-accuracy", formatPct(d.accuracy));
   setText("home-stat-mistakes", String(d.mistakes));
   setText("home-stat-mastered", String(d.mastered));
@@ -58,65 +55,68 @@ function hydrateHome(meta) {
     dueBtn.classList.toggle("hidden", !d.due);
   }
 
-  const p0Done =
-    p0.learn_completed +
-    (p0.per_pack.p0_tagged?.solved || 0) +
-    (p0.per_pack.p0_mixed?.solved || 0);
+  const phase1Done =
+    p1.learn_completed +
+    (p1.per_pack.p1_tagged?.solved || 0) +
+    (p1.per_pack.p1_mixed?.solved || 0);
+  const phase2Done = d.per_pack.p2_1?.solved || 0;
+  const phase3Done =
+    (d.per_pack.p3_1?.solved || 0) +
+    (d.per_pack.p3_2?.solved || 0) +
+    (d.per_pack.p3_3?.solved || 0);
 
   document.querySelectorAll("[data-home-card]").forEach((card) => {
     const key = card.dataset.homeCard;
     const total = Number(card.dataset.total || 0);
-    const solved = key === "p0" ? p0Done : d.per_pack[key]?.solved || 0;
+    const solved =
+      key === "phase1"
+        ? phase1Done
+        : key === "phase2"
+          ? phase2Done
+          : key === "phase3"
+            ? phase3Done
+            : d.per_pack[key]?.solved || 0;
     const pct = total ? Math.round((solved / total) * 100) : 0;
     const solvedEl = card.querySelector("[data-card-solved]");
     const pctEl = card.querySelector("[data-card-pct]");
     const barEl = card.querySelector("[data-card-bar]");
-    const ctaEl = card.querySelector("[data-card-cta]");
     if (solvedEl) solvedEl.textContent = `${solved} solved`;
     if (pctEl) pctEl.textContent = `${pct}%`;
     if (barEl) barEl.style.width = `${pct}%`;
-    if (ctaEl) ctaEl.textContent = solved ? "Continue" : "Open";
   });
 }
 
-function hydratePhase0(meta) {
-  const p0 = clientPhase0Summary(meta);
+function hydratePhase1(meta) {
+  const p1 = clientPhase1Summary(meta);
 
   const updateStage = (key, solved, total, mistakes, startLabel, contLabel) => {
-    const card = document.querySelector(`[data-p0-stage="${key}"]`);
+    const card = document.querySelector(`[data-p1-stage="${key}"]`);
     if (!card) return;
     const realTotal = total || Number(card.dataset.total || 0);
     const pct = realTotal ? (solved / realTotal) * 100 : 0;
     const countEl = card.querySelector("[data-stage-count]");
     const barEl = card.querySelector("[data-stage-bar]");
     const ctaEl = card.querySelector("[data-stage-cta]");
-    const fixEl = card.querySelector("[data-stage-fix]");
     if (countEl) countEl.textContent = `${solved} / ${realTotal}`;
     if (barEl) barEl.style.width = `${pct}%`;
     if (ctaEl) ctaEl.textContent = solved ? contLabel : startLabel;
-    if (fixEl) {
-      fixEl.textContent = `${mistakes} to fix`;
-      fixEl.classList.toggle("hidden", !mistakes);
-    }
   };
 
-  const learnTotal = (meta.phase0_summary || []).reduce((acc, c) => acc + (c.example_count || 0), 0);
-  updateStage("learn", p0.learn_completed, learnTotal, 0, "Browse", "Continue");
-  const tagged = p0.per_pack.p0_tagged || { solved: 0, total: 50, mistakes: 0 };
-  updateStage("p0_tagged", tagged.solved, tagged.total, tagged.mistakes, "Start", "Continue");
-  const mixed = p0.per_pack.p0_mixed || { solved: 0, total: 100, mistakes: 0 };
-  updateStage("p0_mixed", mixed.solved, mixed.total, mixed.mistakes, "Start", "Continue");
+  const learnTotal = (meta.phase1_summary || []).reduce((acc, c) => acc + (c.example_count || 0), 0);
+  updateStage("learn", p1.learn_completed, learnTotal, 0, "Browse", "Continue");
+  const tagged = p1.per_pack.p1_tagged || { solved: 0, total: 50, mistakes: 0 };
+  updateStage("p1_tagged", tagged.solved, tagged.total, tagged.mistakes, "Start", "Continue");
+  const mixed = p1.per_pack.p1_mixed || { solved: 0, total: 100, mistakes: 0 };
+  updateStage("p1_mixed", mixed.solved, mixed.total, mixed.mistakes, "Start", "Continue");
 
-  document.querySelectorAll("[data-p0-track]").forEach((card) => {
-    const track = card.dataset.p0Track;
+  document.querySelectorAll("[data-p1-learn-track]").forEach((card) => {
+    const track = card.dataset.p1LearnTrack;
     const total = Number(card.dataset.exampleCount || 0);
-    const done = p0.completed_by_chapter[track]?.size || 0;
+    const done = p1.completed_by_chapter[track]?.size || 0;
     const pct = total ? (done / total) * 100 : 0;
-    const rangeEl = card.querySelector("[data-p0-range]");
-    const barEl = card.querySelector("[data-p0-bar]");
-    if (rangeEl) {
-      rangeEl.textContent = `${done} / ${total} examples`;
-    }
+    const rangeEl = card.querySelector("[data-p1-range]");
+    const barEl = card.querySelector("[data-p1-bar]");
+    if (rangeEl) rangeEl.textContent = `${done} / ${total} examples`;
     if (barEl) barEl.style.width = `${pct}%`;
   });
 }
@@ -170,26 +170,26 @@ async function hydratePrealignment() {
   });
 }
 
-function hydratePart1(meta) {
+function hydratePhase2(meta) {
   const d = clientDashboard(meta);
-  const merged = d.per_pack.p1 || { solved: 0, total: meta.pack_totals?.p1 || 0, mistakes: 0 };
+  const merged = d.per_pack.p2_1 || { solved: 0, total: meta.pack_totals?.p2_1 || 0, mistakes: 0 };
   const pct = merged.total ? (merged.solved / merged.total) * 100 : 0;
 
-  const metaEl = document.getElementById("part1-merged-meta");
+  const metaEl = document.getElementById("phase2-merged-meta");
   if (metaEl) {
     metaEl.textContent = `${merged.solved} solved · ${merged.mistakes} to fix`;
   }
-  const countEl = document.getElementById("part1-merged-count");
+  const countEl = document.getElementById("phase2-merged-count");
   if (countEl) countEl.textContent = `${merged.solved} / ${merged.total}`;
-  const pctEl = document.getElementById("part1-merged-pct");
+  const pctEl = document.getElementById("phase2-merged-pct");
   if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
-  const barEl = document.getElementById("part1-merged-bar");
+  const barEl = document.getElementById("phase2-merged-bar");
   if (barEl) barEl.style.width = `${pct}%`;
-  const ctaEl = document.getElementById("part1-merged-cta");
+  const ctaEl = document.getElementById("phase2-merged-cta");
   if (ctaEl) ctaEl.textContent = merged.solved ? "Continue" : "Start";
 
-  document.querySelectorAll("[data-p1-track]").forEach((card) => {
-    const key = card.dataset.p1Track;
+  document.querySelectorAll("[data-p2-track]").forEach((card) => {
+    const key = card.dataset.p2Track;
     const count = Number(card.dataset.count || 0);
     const prog = d.per_track[key] || { solved: 0, mistakes: 0 };
     const trackPct = count ? (prog.solved / count) * 100 : 0;
@@ -205,9 +205,65 @@ function hydratePart1(meta) {
   });
 }
 
+async function hydratePhase3(meta) {
+  const d = clientDashboard(meta);
+  document.querySelectorAll("[data-p3-section]").forEach((card) => {
+    const pack = card.dataset.p3Section;
+    const total = Number(card.dataset.total || 0);
+    const solved = d.per_pack[pack]?.solved || 0;
+    const pct = total ? (solved / total) * 100 : 0;
+    const countEl = card.querySelector("[data-p3-count]");
+    const barEl = card.querySelector("[data-p3-bar]");
+    if (countEl) countEl.textContent = `${solved} / ${total}`;
+    if (barEl) barEl.style.width = `${pct}%`;
+  });
+
+  const firstSetCard = document.querySelector("[data-p3-pack]");
+  if (!firstSetCard) return;
+  const pack = firstSetCard.dataset.p3Pack;
+  const sets = await clientPackSets(pack);
+  const merged = sets.reduce(
+    (acc, s) => {
+      acc.total += s.count;
+      acc.solved += s.solved;
+      return acc;
+    },
+    { total: 0, solved: 0 },
+  );
+  const pct = merged.total ? (merged.solved / merged.total) * 100 : 0;
+  const countEl = document.getElementById("p3-merged-count");
+  if (countEl) countEl.textContent = `${merged.solved} / ${merged.total}`;
+  const pctEl = document.getElementById("p3-merged-pct");
+  if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
+  const barEl = document.getElementById("p3-merged-bar");
+  if (barEl) barEl.style.width = `${pct}%`;
+  const next = sets.find((s) => s.solved < s.count) || sets[0];
+  const cta = document.getElementById("p3-merged-cta");
+  if (cta && next) {
+    cta.href = appUrl(`/play?pack=${pack}&set=${next.number}`);
+    cta.textContent = merged.solved ? `Continue set ${next.number}` : "Start set 1";
+  }
+
+  document.querySelectorAll("[data-p3-set]").forEach((card) => {
+    const number = Number(card.dataset.p3Set || 0);
+    const info = sets.find((s) => s.number === number);
+    if (!info) return;
+    const setPct = info.count ? (info.solved / info.count) * 100 : 0;
+    const rangeEl = card.querySelector("[data-p3-set-range]");
+    const barEl2 = card.querySelector("[data-p3-set-bar]");
+    if (rangeEl) {
+      const fixHtml = info.mistakes
+        ? ` · <span style="color:var(--red)">${info.mistakes} to fix</span>`
+        : "";
+      rangeEl.innerHTML = `${info.solved} / ${info.count} solved${fixHtml}`;
+    }
+    if (barEl2) barEl2.style.width = `${setPct}%`;
+  });
+}
+
 function packBadgeClass(pack) {
-  if (pack === "p1") return "green";
-  if (pack === "p2" || pack === "p0_tagged") return "blue";
+  if (pack === "p2_1") return "green";
+  if (pack === "p3_1" || pack === "p3_2" || pack === "p1_tagged") return "blue";
   return "purple";
 }
 
@@ -249,7 +305,7 @@ async function hydrateReview(meta) {
     const rowsHtml = enrichedMistakes
       .map((m) => {
         const motifHtml =
-          m.pack === "p1"
+          m.pack === "p2_1" || m.pack === "p1_tagged"
             ? `<div class="theme-list">${m.themes
                 .slice(0, 3)
                 .map((t) => `<span class="theme">${escapeHtml(t)}</span>`)
@@ -259,7 +315,7 @@ async function hydrateReview(meta) {
                   : ""
               }`
             : `<span class="tiny muted">hidden until solved</span>`;
-        const ratingText = m.pack === "p3" && !m.solved ? "—" : m.rating;
+        const ratingText = m.pack === "p3_3" && !m.solved ? "—" : m.rating;
         return `<tr>
           <td class="mono">${escapeHtml(m.puzzle_id)}</td>
           <td><span class="badge ${packBadgeClass(m.pack)}">${escapeHtml(String(m.pack).toUpperCase())}</span></td>
@@ -284,8 +340,8 @@ async function hydrateReview(meta) {
     html += `
       <div class="panel-box" style="text-align:center; padding: 36px 20px; margin-bottom: 22px">
         <h2>No mistakes logged.</h2>
-        <p class="muted small" style="margin: 8px 0 18px">Keep it that way. Or pick a Part 1 chapter to drill.</p>
-        <a class="btn primary" href="${escapeHtml(appUrl("/part1"))}">Browse Part 1</a>
+        <p class="muted small" style="margin: 8px 0 18px">Keep it that way. Or pick a 2.1 track to drill.</p>
+        <a class="btn primary" href="${escapeHtml(appUrl("/phase2"))}">Browse 2. Practice</a>
       </div>`;
   }
 
@@ -293,8 +349,8 @@ async function hydrateReview(meta) {
     const solvedHtml = enrichedSolved
       .map((s) => {
         const href =
-          s.pack === "p1" && s.track
-            ? appUrl(`/play?pack=p1&track=${encodeURIComponent(s.track)}&start=${encodeURIComponent(s.puzzle_id)}`)
+          s.pack === "p2_1" && s.track
+            ? appUrl(`/play?pack=p2_1&track=${encodeURIComponent(s.track)}&start=${encodeURIComponent(s.puzzle_id)}`)
             : appUrl(`/play?mode=solved&start=${encodeURIComponent(s.puzzle_id)}`);
         const bestTime = s.best_time_ms ? `${(s.best_time_ms / 1000).toFixed(1)}s` : "—";
         return `<tr>
@@ -362,15 +418,26 @@ function hydrateStats(meta) {
 
   const partsBox = document.getElementById("stats-parts-box");
   if (partsBox) {
-    const p = d.per_pack.p1 || { solved: 0, total: 0, attempted: 0, mistakes: 0, revealed: 0 };
-    const pct = p.total ? (p.solved / p.total) * 100 : 0;
-    partsBox.innerHTML = `
-      <h2>Parts</h2>
+    const phaseRows = [
+      ["p2_1", "2.1 · Thematic Practice", ""],
+      ["p3_1", "3.1 · Daily Mixed Sets", "blue"],
+      ["p3_2", "3.2 · Mixed Ladder", "blue"],
+      ["p3_3", "3.3 · Final Practice Test", "purple"],
+    ]
+      .map(([key, label, cls]) => {
+        const p = d.per_pack[key] || { solved: 0, total: 0, attempted: 0, mistakes: 0, revealed: 0 };
+        const pct = p.total ? (p.solved / p.total) * 100 : 0;
+        return `
       <div style="margin-bottom: 15px">
-        <div class="progress-row"><span>Part 1 · Categories</span><span class="mono">${p.solved} / ${p.total}</span></div>
-        <div class="bar"><span style="width: ${pct}%"></span></div>
+        <div class="progress-row"><span>${label}</span><span class="mono">${p.solved} / ${p.total}</span></div>
+        <div class="bar ${cls}"><span style="width: ${pct}%"></span></div>
         <div class="tiny muted" style="margin-top: 4px">${p.attempted} seen · ${p.mistakes} to fix · ${p.revealed} revealed</div>
-      </div>
+      </div>`;
+      })
+      .join("");
+    partsBox.innerHTML = `
+      <h2>Phases</h2>
+      ${phaseRows}
       <div class="divider" style="margin: 16px 0"></div>
       <div class="small muted">First-try rate <b class="mono" style="color:var(--text)">${formatPct(d.first_try_rate)}</b> · mastered <b class="mono" style="color:var(--text)">${d.mastered}</b> · due <b class="mono" style="color:var(--text)">${d.due}</b></div>`;
   }
@@ -476,9 +543,10 @@ async function bootStaticHydration() {
   }
   const meta = await loadStaticMeta();
   if (page === "home") hydrateHome(meta);
-  else if (page === "phase0") hydratePhase0(meta);
+  else if (page === "phase1") hydratePhase1(meta);
   else if (page === "pre") await hydratePrealignment();
-  else if (page === "part1") hydratePart1(meta);
+  else if (page === "phase2") hydratePhase2(meta);
+  else if (page === "phase3") await hydratePhase3(meta);
   else if (page === "review") await hydrateReview(meta);
   else if (page === "stats") hydrateStats(meta);
 }

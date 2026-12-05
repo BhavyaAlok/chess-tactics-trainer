@@ -21,15 +21,16 @@
       <label for="pack">Pack</label>
       <select id="pack" name="pack">
         <option value="" {% if not pack %}selected{% endif %}>All packs</option>
-        <option value="p1" {% if pack == 'p1' %}selected{% endif %}>Part 1</option>
-        <option value="p2" {% if pack == 'p2' %}selected{% endif %}>Part 2</option>
-        <option value="p3" {% if pack == 'p3' %}selected{% endif %}>Part 3</option>
-        <option value="p0_tagged" {% if pack == 'p0_tagged' %}selected{% endif %}>Phase 0 · tagged check (50)</option>
-        <option value="p0_mixed" {% if pack == 'p0_mixed' %}selected{% endif %}>Phase 0 · untagged test (100)</option>
+        <option value="p2_1" {% if pack == 'p2_1' %}selected{% endif %}>2.1 · Thematic Practice</option>
+        <option value="p3_1" {% if pack == 'p3_1' %}selected{% endif %}>3.1 · Daily Mixed Sets</option>
+        <option value="p3_2" {% if pack == 'p3_2' %}selected{% endif %}>3.2 · Mixed Ladder</option>
+        <option value="p3_3" {% if pack == 'p3_3' %}selected{% endif %}>3.3 · Final Practice Test</option>
+        <option value="p1_tagged" {% if pack == 'p1_tagged' %}selected{% endif %}>1.2 · Tagged check (50)</option>
+        <option value="p1_mixed" {% if pack == 'p1_mixed' %}selected{% endif %}>1.3 · Untagged test (100)</option>
       </select>
     </div>
     <div class="field">
-      <label for="track">Part 1 track</label>
+      <label for="track">2.1 Track</label>
       <select id="track" name="track">
         <option value="">All tracks</option>
         {% for t in tracks %}
@@ -95,7 +96,7 @@
             <a class="mono" href="/admin/puzzle/{{ e.id }}">{{ e.id }}</a>
             {% if row.swapped %}<div class="tiny muted">slot <a class="mono" href="/admin/puzzle/{{ row.slot_id }}">{{ row.slot_id }}</a></div>{% endif %}
           </td>
-          <td><span class="badge {% if row.pack == 'p1' %}green{% elif row.pack == 'p2' %}blue{% else %}purple{% endif %}">{{ row.pack | upper }}</span></td>
+          <td><span class="badge {% if row.pack == 'p2_1' %}green{% elif row.pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% else %}purple{% endif %}">{{ row.pack | upper }}</span></td>
           <td class="small">{{ e.track or '—' }}</td>
           <td class="num">{{ e.rating }}</td>
           <td>

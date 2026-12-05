@@ -19,9 +19,9 @@ from tactics.config import (
     MANIFEST_PATH,
     PACK_FILES,
     PART1_TRACKS,
-    PHASE0_CHAPTERS_DIR,
-    PHASE0_LEARN_FILE,
-    PHASE0_PACK_FILES,
+    PHASE1_CHAPTERS_DIR,
+    PHASE1_LEARN_FILE,
+    PHASE1_PACK_FILES,
     PREALIGNMENT_PACK_FILE,
 )
 
@@ -72,14 +72,14 @@ class PackStore:
                     f"Missing pack {path}. Run: python -m scripts.build_packs"
                 )
             self._read_pack(key, path)
-        for key, path in PHASE0_PACK_FILES.items():
+        for key, path in PHASE1_PACK_FILES.items():
             if path.exists():
                 self._read_pack(key, path)
         if PREALIGNMENT_PACK_FILE.exists() and features.enabled(features.PREALIGNMENT):
             self._read_pack(pack_rules.PRE, PREALIGNMENT_PACK_FILE)
-        if PHASE0_LEARN_FILE.exists():
+        if PHASE1_LEARN_FILE.exists():
             self._read_learn_chapters(
-                json.loads(PHASE0_LEARN_FILE.read_text(encoding="utf-8"))
+                json.loads(PHASE1_LEARN_FILE.read_text(encoding="utf-8"))
             )
         self.manifest = (
             json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -122,7 +122,7 @@ class PackStore:
     @staticmethod
     def _apply_chapter_override(chapter: dict) -> None:
         """Layer the editable ``lesson.json`` of a chapter over the built pack."""
-        path = PHASE0_CHAPTERS_DIR / chapter["track"] / "lesson.json"
+        path = PHASE1_CHAPTERS_DIR / chapter["track"] / "lesson.json"
         if not path.exists():
             return
         override = json.loads(path.read_text(encoding="utf-8"))
@@ -255,14 +255,14 @@ class PackStore:
         self, pack: str, track: str | None = None, set_no: int | None = None
     ) -> list[dict]:
         entries = self.entries(pack)
-        if pack == pack_rules.PRE:
+        if pack in pack_rules.SET_PACKS:
             entries = sorted(
                 entries, key=lambda p: (p.get("set_index", 0), p.get("set_position", 0))
             )
             if set_no is not None:
                 entries = [p for p in entries if p.get("set_index") == set_no]
             return entries
-        if pack == pack_rules.P1 and track and track != "all":
+        if pack == pack_rules.P2_1 and track and track != "all":
             entries = [p for p in entries if p.get("track") == track]
             return sorted(entries, key=lambda p: p.get("track_index", 0))
         field_name = pack_rules.ORDER_FIELD.get(pack)
@@ -270,14 +270,29 @@ class PackStore:
             return entries
         return sorted(entries, key=lambda p: p.get(field_name, 0))
 
+    def pack_sets(self, pack: str) -> list[dict]:
+        """Per-set summaries for set-based packs (omitting ratings when hidden)."""
+        entries = self.ordered(pack) if pack in self.packs else []
+        by_set: dict[int, list[dict]] = {}
+        for entry in entries:
+            by_set.setdefault(entry.get("set_index", 0), []).append(entry)
+        hide_ratings = not pack_rules.shows_rating(pack)
+        out: list[dict] = []
+        for set_index in sorted(by_set):
+            items = by_set[set_index]
+            ratings = [p["rating"] for p in items]
+            out.append(
+                {
+                    "set_index": set_index,
+                    "count": len(items),
+                    "min_rating": None if hide_ratings else min(ratings),
+                    "max_rating": None if hide_ratings else max(ratings),
+                }
+            )
+        return out
+
     def pre_sets(self) -> list[dict]:
-        """Per-set puzzle counts for the Pre-alignment hub (no ratings: they stay hidden)."""
-        entries = self.entries(pack_rules.PRE) if pack_rules.PRE in self.packs else []
-        counts = Counter(p.get("set_index", 0) for p in entries)
-        return [
-            {"set_index": set_index, "count": counts[set_index]}
-            for set_index in sorted(counts)
-        ]
+        return self.pack_sets(pack_rules.PRE)
 
     def pack_totals(self) -> dict[str, int]:
         return {
@@ -286,10 +301,10 @@ class PackStore:
             if key in self.packs
         }
 
-    def phase0_totals(self) -> dict[str, int]:
+    def phase1_totals(self) -> dict[str, int]:
         return {
             key: len(self.entries(key))
-            for key in pack_rules.PHASE0_PACKS
+            for key in pack_rules.PHASE1_PACKS
             if key in self.packs
         }
 
@@ -297,13 +312,13 @@ class PackStore:
         tracks = self.manifest.get("report", {}).get("part1", {}).get("tracks", [])
         return {t["key"]: t for t in tracks}
 
-    def phase0_chapters(self) -> list[dict]:
+    def phase1_chapters(self) -> list[dict]:
         return list(self.learn_chapters)
 
-    def phase0_chapter(self, track: str) -> dict | None:
+    def phase1_chapter(self, track: str) -> dict | None:
         return self.learn_by_track.get(track)
 
-    def phase0_example(self, example_id: str) -> dict | None:
+    def phase1_example(self, example_id: str) -> dict | None:
         return self.learn_examples_by_id.get(example_id)
 
     def live_entries(self):
@@ -350,7 +365,7 @@ class PackStore:
         return None
 
     def track_labels(self) -> list[dict]:
-        counts = Counter(p.get("track") for p in self.entries("p1"))
+        counts = Counter(p.get("track") for p in self.entries(pack_rules.P2_1))
         out = [
             {"key": t.key, "label": t.label, "count": t.count, "present": counts.get(t.key, 0)}
             for t in PART1_TRACKS

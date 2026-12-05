@@ -1,4 +1,4 @@
-"""Aggregated progress numbers for the dashboard, stats and Phase 0 hub."""
+"""Aggregated progress numbers for the dashboard, stats and Phase 1 hub."""
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -7,7 +7,7 @@ from app.domain import packs
 
 from . import srs
 from .connection import fetch_all, now_iso
-from .repository import all_states, phase0_completed_map, user_rating
+from .repository import all_states, phase1_completed_map, user_rating
 
 
 def _is_open_mistake(state: dict) -> bool:
@@ -39,7 +39,7 @@ def summarize_states(
     }
     per_track: dict[str, dict] = {}
     for state in rows:
-        if state["pack"] != packs.P1 or not state["track"]:
+        if state["pack"] != packs.P2_1 or not state["track"]:
             continue
         bucket = per_track.setdefault(
             state["track"], {"attempted": 0, "solved": 0, "revealed": 0, "mistakes": 0}
@@ -82,11 +82,11 @@ def dashboard(pack_totals: dict[str, int]) -> dict:
     }
 
 
-def phase0_summary(phase0_totals: dict[str, int]) -> dict:
-    completed = phase0_completed_map()
+def phase1_summary(phase1_totals: dict[str, int]) -> dict:
+    completed = phase1_completed_map()
     states = all_states().values()
     per_pack = {}
-    for pack, total in phase0_totals.items():
+    for pack, total in phase1_totals.items():
         counts = _counts(s for s in states if s["pack"] == pack)
         per_pack[pack] = {
             "total": total,

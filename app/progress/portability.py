@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from .connection import TABLES, fetch_all, now_iso, transaction
+from .connection import TABLES, fetch_all, migrate_legacy_packs, now_iso, transaction
 
 EXPORT_VERSION = 1
 
@@ -51,6 +51,7 @@ def import_all(data: dict) -> dict[str, int]:
                     f"VALUES ({', '.join('?' for _ in cols)})"
                 )
                 conn.executemany(sql, [tuple(r.get(c) for c in cols) for r in rows])
+            migrate_legacy_packs(conn)
     except sqlite3.Error as exc:
         raise ValueError(f"export file does not fit the schema: {exc}") from exc
     return counts

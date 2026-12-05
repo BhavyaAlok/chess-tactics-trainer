@@ -268,10 +268,10 @@ def solved_list(limit: int = 1000) -> list[dict]:
     return _state_list("solved = 1", "last_seen_at DESC", limit)
 
 
-# ------------------------------------------------------------------ phase 0
+# ------------------------------------------------------------------ phase 1
 
 
-def mark_phase0_example(chapter_key: str, example_id: str) -> None:
+def mark_phase1_example(chapter_key: str, example_id: str) -> None:
     with transaction() as conn:
         conn.execute(
             "INSERT INTO phase0_learn_progress(chapter_key, example_id, completed_at) "
@@ -281,7 +281,7 @@ def mark_phase0_example(chapter_key: str, example_id: str) -> None:
         )
 
 
-def phase0_completed_map() -> dict[str, set[str]]:
+def phase1_completed_map() -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
     for row in fetch_all("SELECT chapter_key, example_id FROM phase0_learn_progress"):
         out.setdefault(row["chapter_key"], set()).add(row["example_id"])

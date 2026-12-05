@@ -19,32 +19,40 @@ from scripts.build_static import build_static
 
 CORE_PAGES = (
     "/",
-    "/part1",
+    "/phase1",
+    "/phase1/chapters",
+    "/phase1/mate_in_1",
+    "/phase2",
+    "/phase3",
+    "/phase3/1",
+    "/phase3/2",
+    "/phase3/3",
     "/prealignment",
-    "/phase0",
-    "/phase0/mate_in_1",
-    "/play?pack=p1&track=mate_in_1",
-    "/play?pack=p2",
+    "/play?pack=p2_1&track=mate_in_1",
+    "/play?pack=p3_1&set=1",
+    "/play?pack=p3_2&set=1",
+    "/play?pack=p3_3&set=1",
     "/review",
     "/stats",
     "/settings",
     "/admin",
-    "/admin/phase0",
+    "/admin/phase1",
 )
 
-CORE_PACKS = ("p1", "p2", "p3", "pre", "p0_tagged", "p0_mixed")
+CORE_PACKS = ("p1_tagged", "p1_mixed", "p2_1", "p3_1", "p3_2", "p3_3", "pre")
 
 
-def _single_move_p2_id(http, *, skip: int = 0) -> str:
-    for item in http.get("/api/deck", params={"pack": "p2"}).json()["items"]:
-        moves = http.get(
-            "/api/solution", params={"puzzle_id": item["id"], "ply": 0}
-        ).json()["moves"]
-        if len(moves) == 1:
-            if skip == 0:
-                return item["id"]
-            skip -= 1
-    raise AssertionError("no one-move puzzle in p2")
+def _single_move_p3_2_id(http, *, skip: int = 0) -> str:
+    for set_no in range(1, 52):
+        for item in http.get("/api/deck", params={"pack": "p3_2", "set": set_no}).json()["items"]:
+            moves = http.get(
+                "/api/solution", params={"puzzle_id": item["id"], "ply": 0}
+            ).json()["moves"]
+            if len(moves) == 1:
+                if skip == 0:
+                    return item["id"]
+                skip -= 1
+    raise AssertionError("no one-move puzzle in p3_2")
 
 
 def _wrong_legal_move(http, puzzle_id: str) -> str:
@@ -92,19 +100,28 @@ def test_core_pages_render_inside_app_shell(http):
 
 
 def test_play_page_has_board_mount(http):
-    html = http.get("/play?pack=p1&track=mate_in_1").text
+    html = http.get("/play?pack=p2_1&track=mate_in_1").text
     assert '<div id="board"></div>' in html
     assert "/static/js/play.js" in html
 
 
 def test_every_core_pack_loads_valid_puzzles(http):
     for pack in CORE_PACKS:
-        deck = http.get("/api/deck", params={"pack": pack}).json()
+        params = {"pack": pack, "set": 1} if pack in packs.SET_PACKS else {"pack": pack}
+        deck = http.get("/api/deck", params=params).json()
         assert deck["count"] == deck["total"] > 0, pack
         puzzle = http.get(f"/api/puzzle/{deck['items'][0]['id']}").json()["puzzle"]
         board = chess.Board(puzzle["start_fen"])
         assert board.is_valid()
         assert puzzle["solver_moves"] >= 1
+
+
+def test_phase3_sets_ascend_within_each_set(http):
+    for pack, sets in (("p3_1", 180), ("p3_2", 51)):
+        deck = http.get("/api/deck", params={"pack": pack, "set": 1}).json()
+        ratings = [i["rating"] for i in deck["items"]]
+        assert ratings == sorted(ratings) and ratings[0] < ratings[-1]
+        assert http.get(f"/api/deck?pack={pack}&set={sets}").status_code == 200
 
 
 def test_disabled_feature_returns_404_everywhere(state_dir, monkeypatch):
@@ -115,7 +132,8 @@ def test_disabled_feature_returns_404_everywhere(state_dir, monkeypatch):
             assert client.get("/prealignment").status_code == 404
             assert client.get("/play?pack=pre").status_code == 404
             assert client.get("/api/deck?pack=pre").status_code == 404
-            assert client.get("/play?pack=p2").status_code == 200
+            assert "Pre-alignment" not in client.get("/").text
+            assert client.get("/play?pack=p3_2&set=1").status_code == 200
     finally:
         monkeypatch.undo()
         store.load()
@@ -141,7 +159,7 @@ def test_rating_and_leitner_srs_basics():
     solved = srs.next_state(
         None,
         puzzle_id="p1",
-        pack=packs.P2,
+        pack=packs.P3_2,
         track=None,
         clean_solve=True,
         stored_result="solved",
@@ -155,7 +173,7 @@ def test_rating_and_leitner_srs_basics():
     later = srs.next_state(
         solved,
         puzzle_id="p1",
-        pack=packs.P2,
+        pack=packs.P3_2,
         track=None,
         clean_solve=True,
         stored_result="solved",
@@ -169,7 +187,7 @@ def test_rating_and_leitner_srs_basics():
     missed = srs.next_state(
         later,
         puzzle_id="p1",
-        pack=packs.P2,
+        pack=packs.P3_2,
         track=None,
         clean_solve=False,
         stored_result="missed",
@@ -180,8 +198,8 @@ def test_rating_and_leitner_srs_basics():
     )
     assert missed["box"] == 1 and missed["wrong"] == 1
 
-    gain, new_r = rating.rating_change(rating=1500, puzzle_rating=1500, pack=packs.P2, score=1.0)
-    loss, low_r = rating.rating_change(rating=1500, puzzle_rating=1500, pack=packs.P2, score=0.0)
+    gain, new_r = rating.rating_change(rating=1500, puzzle_rating=1500, pack=packs.P3_2, score=1.0)
+    loss, low_r = rating.rating_change(rating=1500, puzzle_rating=1500, pack=packs.P3_2, score=0.0)
     assert gain > 0 and new_r > 1500 and loss < 0 and low_r < 1500
 
 
@@ -189,7 +207,7 @@ def test_rating_and_leitner_srs_basics():
 
 
 def test_wrong_move_hint_and_solve_flow(http):
-    puzzle_id = _single_move_p2_id(http)
+    puzzle_id = _single_move_p3_2_id(http)
     wrong = _wrong_legal_move(http, puzzle_id)
 
     bad = http.post("/api/attempt", json={"puzzle_id": puzzle_id, "uci": wrong, "ply": 0}).json()
@@ -205,8 +223,7 @@ def test_wrong_move_hint_and_solve_flow(http):
 
 
 def test_clean_solve_multi_move_and_reveal(http):
-    # Multi-move puzzle plays opponent reply
-    for item in http.get("/api/deck", params={"pack": "p1", "track": "all"}).json()["items"]:
+    for item in http.get("/api/deck", params={"pack": "p2_1", "track": "all"}).json()["items"]:
         moves = http.get("/api/solution", params={"puzzle_id": item["id"], "ply": 0}).json()["moves"]
         if len(moves) >= 3:
             first = http.post(
@@ -218,33 +235,31 @@ def test_clean_solve_multi_move_and_reveal(http):
     else:
         pytest.fail("no multi-move puzzle found")
 
-    # Clean solve updates solved deck & stats
-    clean_id = _single_move_p2_id(http, skip=1)
+    clean_id = _single_move_p3_2_id(http, skip=1)
     res = _play_solution(http, clean_id, elapsed_ms=1800)
     assert res["first_try"] is True and res["recorded"]["state"]["solved"] == 1
     assert clean_id in {i["id"] for i in http.get("/api/deck", params={"mode": "solved"}).json()["items"]}
     assert http.get("/stats").status_code == 200
 
-    # Reveal records a due mistake
-    rev_id = http.get("/api/deck", params={"pack": "p2"}).json()["items"][-1]["id"]
+    rev_id = http.get("/api/deck", params={"pack": "p3_2", "set": 1}).json()["items"][-1]["id"]
     rev = http.post("/api/finish", json={"puzzle_id": rev_id, "result": "revealed"}).json()
     assert rev["recorded"]["state"]["revealed"] == 1 and rev["recorded"]["state"]["solved"] == 0
 
 
-def test_phase0_example_completion(http):
-    html = http.get("/phase0/mate_in_1").text
+def test_phase1_example_completion(http):
+    html = http.get("/phase1/mate_in_1").text
     payload = re.search(
-        r'<script id="phase0-chapter-data" type="application/json">(.*?)</script>',
+        r'<script id="phase1-chapter-data" type="application/json">(.*?)</script>',
         html,
         re.DOTALL,
     )
     assert payload
     example = json.loads(payload.group(1))["examples"][0]
-    moves = http.get("/api/phase0/solution", params={"example_id": example["id"], "ply": 0}).json()["moves"]
+    moves = http.get("/api/phase1/solution", params={"example_id": example["id"], "ply": 0}).json()["moves"]
     done = False
     for ply in range(0, len(moves), 2):
         body = http.post(
-            "/api/phase0/attempt",
+            "/api/phase1/attempt",
             json={"example_id": example["id"], "uci": moves[ply]["uci"], "ply": ply},
         ).json()
         assert body["validation"]["correct"]
@@ -271,9 +286,11 @@ def test_export_reset_import_round_trip(http):
 def test_static_build_excludes_admin_and_respects_disabled_feature(tmp_path, monkeypatch):
     out_on = tmp_path / "dist_on"
     summary = build_static(out_on, base_path="/chess-tactics-player")
-    assert summary["pages"] >= 10
+    assert summary["pages"] >= 14
     assert not (out_on / "admin").exists()
-    assert (out_on / "data/packs/p1.json").exists()
+    assert (out_on / "data/packs/p2_1.json").exists()
+    assert (out_on / "data/packs/p3_1.json").exists()
+    assert (out_on / "phase3/1/index.html").exists()
 
     monkeypatch.setenv(features.ENV_VAR, "prealignment=off")
     out_off = tmp_path / "dist_off"

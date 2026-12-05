@@ -44,7 +44,7 @@ def test_board_renders_pieces_load_and_moves_are_captured(browser_page, live_ser
     errors = _track_errors(page)
 
     with page.expect_response(lambda r: "/api/puzzle/" in r.url and r.status == 200) as p_resp:
-        page.goto(f"{live_server}/play?pack=p1&track=mate_in_1")
+        page.goto(f"{live_server}/play?pack=p2_1&track=mate_in_1")
     puzzle = p_resp.value.json()["puzzle"]
     puzzle_id = puzzle["id"]
 
@@ -106,12 +106,12 @@ def test_hint_button_and_phase0_board_render(browser_page, live_server):
     page = browser_page
     errors = _track_errors(page)
 
-    page.goto(f"{live_server}/play?pack=p2")
+    page.goto(f"{live_server}/play?pack=p3_2&set=1")
     page.locator("#board svg.cm-chessboard").wait_for(state="visible", timeout=10000)
     with page.expect_response(lambda r: "/api/hint" in r.url and r.status == 200):
         page.locator("#hint-btn").click()
 
-    page.goto(f"{live_server}/phase0/mate_in_1")
+    page.goto(f"{live_server}/phase1/mate_in_1")
     page.locator("svg.cm-chessboard").first.wait_for(state="visible", timeout=10000)
     assert page.locator("svg.cm-chessboard .pieces use, svg.cm-chessboard [data-piece]").count() >= 2
     assert not errors, errors

@@ -24,7 +24,7 @@
   <div class="btn-row">
     <a class="btn primary" href="{{ url('/play?mode=mistakes') }}">Practice all mistakes</a>
     <a class="btn blue" href="{{ url('/play?mode=due') }}">Review everything due</a>
-    <a class="btn" href="{{ url('/part1') }}">Browse Thematic Practice</a>
+    <a class="btn" href="{{ url('/phase2') }}">Browse 2. Practice</a>
   </div>
 </div>
 
@@ -50,10 +50,10 @@
       <tr>
         <td class="mono">{{ m.puzzle_id }}</td>
         <td>
-          <span class="badge {% if m.pack == 'p1' %}green{% elif m.pack == 'p2' %}blue{% else %}purple{% endif %}">{{ m.pack | upper }}</span>
+          <span class="badge {% if m.pack == 'p2_1' %}green{% elif m.pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% else %}purple{% endif %}">{{ m.pack | upper }}</span>
         </td>
         <td>
-          {% if m.pack == 'p1' %}
+          {% if m.pack in ('p2_1', 'p1_tagged') %}
             <div class="theme-list">
               {% for t in m.themes[:3] %}<span class="theme">{{ t }}</span>{% endfor %}
             </div>
@@ -62,7 +62,7 @@
             <span class="tiny muted">hidden until solved</span>
           {% endif %}
         </td>
-        <td class="num">{% if m.pack == 'p3' and not m.solved %}—{% else %}{{ m.rating }}{% endif %}</td>
+        <td class="num">{% if m.pack == 'p3_3' and not m.solved %}—{% else %}{{ m.rating }}{% endif %}</td>
         <td class="num">{{ m.wrong_moves }}</td>
         <td class="num">{{ m.box }}</td>
         <td class="tiny muted">{{ m.last_seen_at[:10] }}</td>
@@ -76,7 +76,7 @@
 <div class="panel-box" style="text-align:center; padding: 36px 20px; margin-bottom: 22px">
   <h2>No mistakes logged.</h2>
   <p class="muted small" style="margin: 8px 0 18px">Keep it that way. Or pick a Thematic Practice track to drill.</p>
-  <a class="btn primary" href="{{ url('/part1') }}">Browse Thematic Practice</a>
+  <a class="btn primary" href="{{ url('/phase2') }}">Browse 2. Practice</a>
 </div>
 {% endif %}
 
@@ -101,7 +101,7 @@
       <tr>
         <td class="mono">{{ s.puzzle_id }}</td>
         <td>
-          <span class="badge {% if s.pack == 'p1' %}green{% elif s.pack == 'p2' %}blue{% else %}purple{% endif %}">{{ s.pack | upper }}</span>
+          <span class="badge {% if s.pack == 'p2_1' %}green{% elif s.pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% else %}purple{% endif %}">{{ s.pack | upper }}</span>
         </td>
         <td>
           {% if s.track_label %}<div class="small">{{ s.track_label }}</div>{% endif %}
@@ -114,7 +114,7 @@
         <td class="num">{{ s.box }}</td>
         <td class="tiny muted">{{ s.last_seen_at[:10] }}</td>
         <td>
-          <a class="btn sm" href="{{ url('/play?pack=p1&track=' ~ s.track ~ '&start=' ~ s.puzzle_id) if (s.pack == 'p1' and s.track) else url('/play?mode=solved&start=' ~ s.puzzle_id) }}">Replay</a>
+          <a class="btn sm" href="{{ url('/play?pack=p2_1&track=' ~ s.track ~ '&start=' ~ s.puzzle_id) if (s.pack == 'p2_1' and s.track) else url('/play?mode=solved&start=' ~ s.puzzle_id) }}">Replay</a>
         </td>
       </tr>
       {% endfor %}

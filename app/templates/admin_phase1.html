@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Admin · Phase 0{% endblock %}
+{% block title %}Admin · Phase 1{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <p class="eyebrow">Admin mode · Phase 0</p>
-    <h1>Phase 0 Theory &amp; Diagram Review</h1>
+    <p class="eyebrow">Admin mode · Phase 1</p>
+    <h1>Phase 1 Theory &amp; Diagram Review</h1>
     <p class="muted small">
-      Each chapter reads from <span class="mono">data/phase0/chapters/&lt;track&gt;/lesson.json</span>.
+      Each chapter reads from <span class="mono">data/phase1/chapters/&lt;track&gt;/lesson.json</span>.
       Drop book screenshots and <span class="mono">notes.md</span> inside each chapter folder, then review and approve diagrams here.
     </p>
   </div>
   <div class="btn-row">
     <a class="btn" href="/admin">← Admin home</a>
-    <a class="btn blue" href="/phase0">View Phase 0</a>
+    <a class="btn blue" href="/phase1">View 1. Learning</a>
   </div>
 </div>
 
@@ -54,7 +54,7 @@
             <span class="badge yellow">Draft</span>
             {% endif %}
           </td>
-          <td><a class="btn sm primary" href="/admin/phase0/{{ c.track }}">Review &amp; edit</a></td>
+          <td><a class="btn sm primary" href="/admin/phase1/{{ c.track }}">Review &amp; edit</a></td>
         </tr>
         {% endfor %}
       </tbody>

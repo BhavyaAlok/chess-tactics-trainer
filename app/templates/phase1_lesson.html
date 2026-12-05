@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Thematic Learning · {{ chapter.title }}{% endblock %}
+{% block title %}1.1 · {{ chapter.title }}{% endblock %}
 {% block content %}
 <div class="play-head">
   <div>
     <div class="btn-row" style="margin-bottom: 10px">
-      <a class="btn sm ghost" href="{{ url('/phase0/chapters') }}">← Chapters</a>
+      <a class="btn sm ghost" href="{{ url('/phase1/chapters') }}">← Chapters</a>
       <span class="badge green">Chapter {{ chapter.chapter_index + 1 }}</span>
       <span class="badge" id="chapter-progress-badge" data-total="{{ public_examples | length }}">{{ completed_ids | length }} / {{ public_examples | length }} examples</span>
     </div>
     <h1>{{ chapter.title }}</h1>
     <p class="sub">{{ chapter.tagline }}</p>
   </div>
-  {% if show_admin %}<a class="btn sm ghost" href="{{ url('/admin/phase0/' ~ chapter.track) }}">Edit</a>{% endif %}
+  {% if show_admin %}<a class="btn sm ghost" href="{{ url('/admin/phase1/' ~ chapter.track) }}">Edit</a>{% endif %}
 </div>
 
 <nav class="lesson-tabs" aria-label="Chapter sections">
@@ -136,21 +136,21 @@
 
 <div class="panel-box lesson-footer-nav">
   <div>
-    {% if prev_ch %}<a class="btn" href="{{ url('/phase0/' ~ prev_ch.track) }}">← {{ prev_ch.title }}</a>{% else %}<a class="btn" href="{{ url('/phase0/chapters') }}">← All chapters</a>{% endif %}
+    {% if prev_ch %}<a class="btn" href="{{ url('/phase1/' ~ prev_ch.track) }}">← {{ prev_ch.title }}</a>{% else %}<a class="btn" href="{{ url('/phase1/chapters') }}">← All chapters</a>{% endif %}
   </div>
   <div class="btn-row">
     {% if next_ch %}
-    <a class="btn primary" href="{{ url('/phase0/' ~ next_ch.track) }}">Next: {{ next_ch.title }} →</a>
+    <a class="btn primary" href="{{ url('/phase1/' ~ next_ch.track) }}">Next: {{ next_ch.title }} →</a>
     {% else %}
-    <a class="btn blue" href="{{ url('/play?pack=p0_tagged') }}">Start Tagged Practice →</a>
+    <a class="btn blue" href="{{ url('/play?pack=p1_tagged') }}">Start 1.2 Tagged Practice →</a>
     {% endif %}
   </div>
 </div>
 
-<script id="phase0-chapter-data" type="application/json">{{ {
+<script id="phase1-chapter-data" type="application/json">{{ {
   "track": chapter.track,
   "concepts": chapter.concepts,
   "examples": public_examples
 } | tojson }}</script>
-<script type="module" src="{{ url('/static/js/phase0_lesson.js') }}?v={{ asset_v }}"></script>
+<script type="module" src="{{ url('/static/js/phase1_lesson.js') }}?v={{ asset_v }}"></script>
 {% endblock %}

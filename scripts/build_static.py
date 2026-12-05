@@ -14,10 +14,10 @@ from app.templating import APP_DIR, render_html
 from tactics.analysis import build_report as build_category_analysis
 from tactics.config import PART1_TRACKS, ROOT
 
-EXPORT_PACKS = (*packs.PHASE0_PACKS, packs.PRE, *packs.CURRICULUM_PACKS)
+EXPORT_PACKS = (*packs.PHASE1_PACKS, packs.PRE, *packs.CURRICULUM_PACKS)
 ADMIN_STATIC_FILES = {
     Path("js/admin.js"),
-    Path("js/admin_phase0.js"),
+    Path("js/admin_phase1.js"),
 }
 
 
@@ -117,7 +117,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     _copy_static(out_dir / "static")
 
     pack_totals = store.pack_totals()
-    phase0_totals = store.phase0_totals()
+    phase1_totals = store.phase1_totals()
     track_meta = store.track_meta()
     track_labels = {t.key: t.label for t in PART1_TRACKS}
     track_labels["extra"] = "Extra tactics"
@@ -132,15 +132,15 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             {"pack": pack, "meta": store.meta(pack), "entries": entries},
         )
 
-    chapters = store.phase0_chapters()
-    phase0_chapters_json = {}
-    phase0_summary_meta = []
-    phase0_cards = []
+    chapters = store.phase1_chapters()
+    phase1_chapters_json = {}
+    phase1_summary_meta = []
+    phase1_cards = []
     for ch in chapters:
         ex_ratings = [e["rating"] for e in ch.get("examples", [])]
         concepts = ch.get("concepts", [])
         examples = ch.get("examples", [])
-        phase0_chapters_json[ch["track"]] = {
+        phase1_chapters_json[ch["track"]] = {
             "track": ch["track"],
             "title": ch["title"],
             "examples": examples,
@@ -157,7 +157,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "min_rating": min(ex_ratings) if ex_ratings else 800,
             "max_rating": max(ex_ratings) if ex_ratings else 1900,
         }
-        phase0_summary_meta.append(
+        phase1_summary_meta.append(
             {
                 "track": info["track"],
                 "title": info["title"],
@@ -166,63 +166,57 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
                 "max_rating": info["max_rating"],
             }
         )
-        phase0_cards.append(info)
+        phase1_cards.append(info)
 
-    _write_json(data_dir / "phase0_chapters.json", phase0_chapters_json)
+    _write_json(data_dir / "phase1_chapters.json", phase1_chapters_json)
     _write_json(
         data_dir / "meta.json",
         {
             "pack_totals": pack_totals,
-            "phase0_totals": phase0_totals,
+            "phase1_totals": phase1_totals,
             "pack_meta": {
                 k: store.meta(k) for k in EXPORT_PACKS if k in store.packs
             },
             "track_meta": track_meta,
             "track_labels": track_labels,
-            "phase0_summary": phase0_summary_meta,
+            "phase1_summary": phase1_summary_meta,
         },
     )
 
     d = _empty_dashboard(pack_totals)
     learn_total = sum(len(ch.get("examples", [])) for ch in chapters)
-    p0_tagged_total = phase0_totals.get("p0_tagged", 0)
-    p0_mixed_total = phase0_totals.get("p0_mixed", 0)
-    p0_total = learn_total + p0_tagged_total + p0_mixed_total
+    p1_tagged_total = phase1_totals.get(packs.P1_TAGGED, 0)
+    p1_mixed_total = phase1_totals.get(packs.P1_MIXED, 0)
+    p1_total = learn_total + p1_tagged_total + p1_mixed_total
+    p3_total = sum(pack_totals.get(k, 0) for k in packs.PHASE3_PACKS)
 
     home_cards = [
         {
-            "key": "p0",
-            "title": "Thematic Learning",
-            "subtitle": f"{len(chapters)} chapters",
-            "blurb": "",
-            "href": "/phase0",
-            "progress": {"solved": 0, "total": p0_total},
-            "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p0_total},
+            "key": "phase1",
+            "title": "1. Learning",
+            "subtitle": f"1.1–1.3 · {len(chapters)} chapters + drills",
+            "href": "/phase1",
+            "progress": {"solved": 0, "total": p1_total},
+            "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p1_total},
         },
         {
-            "key": "p1",
-            "title": "Thematic Practice",
-            "subtitle": f"{len(PART1_TRACKS)} tracks",
-            "blurb": "",
-            "href": "/part1",
-            "progress": d["per_pack"].get("p1", {}),
-            "meta": store.meta("p1"),
+            "key": "phase2",
+            "title": "2. Practice",
+            "subtitle": f"2.1 · {len(PART1_TRACKS)} tracks",
+            "href": "/phase2",
+            "progress": d["per_pack"].get(packs.P2_1, {}),
+            "meta": store.meta(packs.P2_1),
+        },
+        {
+            "key": "phase3",
+            "title": "3. Apply the Concepts",
+            "subtitle": "3.1–3.3 · Mixed sets, ladder & test",
+            "href": "/phase3",
+            "progress": {"solved": 0, "total": p3_total},
+            "meta": {"count": p3_total},
         },
     ]
-    pre_enabled = packs.PRE in store.packs  # only loaded when the feature is on
-    if pre_enabled:
-        home_cards.insert(
-            1,
-            {
-                "key": "pre",
-                "title": "Pre-alignment",
-                "subtitle": "10 sets · 60 puzzles",
-                "blurb": "",
-                "href": "/prealignment",
-                "progress": d["per_pack"].get("pre", {}),
-                "meta": store.meta("pre"),
-            },
-        )
+    pre_enabled = packs.PRE in store.packs
 
     def _page(template: str, **ctx) -> str:
         return render_html(
@@ -242,7 +236,6 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
 
     _emit("index.html", _page("home.html", d=d, cards=home_cards, active="home"))
 
-    # No learner progress at build time: the browser hydrates it from localStorage.
     if pre_enabled:
         _emit(
             "prealignment/index.html",
@@ -255,23 +248,23 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         )
 
     _emit(
-        "phase0/index.html",
+        "phase1/index.html",
         _page(
-            "phase0.html",
-            chapters=phase0_cards,
+            "phase1.html",
+            chapters=phase1_cards,
             learn_completed=0,
             learn_total=learn_total,
-            tagged={"total": p0_tagged_total, "solved": 0, "mistakes": 0},
-            mixed={"total": p0_mixed_total, "solved": 0, "mistakes": 0},
-            tagged_meta=store.meta("p0_tagged") if "p0_tagged" in store.packs else {},
-            mixed_meta=store.meta("p0_mixed") if "p0_mixed" in store.packs else {},
-            active="phase0",
+            tagged={"total": p1_tagged_total, "solved": 0, "mistakes": 0},
+            mixed={"total": p1_mixed_total, "solved": 0, "mistakes": 0},
+            tagged_meta=store.meta(packs.P1_TAGGED) if packs.P1_TAGGED in store.packs else {},
+            mixed_meta=store.meta(packs.P1_MIXED) if packs.P1_MIXED in store.packs else {},
+            active="phase1",
         ),
     )
 
     _emit(
-        "phase0/chapters/index.html",
-        _page("phase0_chapters.html", chapters=phase0_cards, active="phase0"),
+        "phase1/chapters/index.html",
+        _page("phase1_chapters.html", chapters=phase1_cards, active="phase1"),
     )
 
     for idx, ch in enumerate(chapters):
@@ -291,20 +284,20 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             for ex in ch.get("examples", [])
         ]
         _emit(
-            f"phase0/{ch['track']}/index.html",
+            f"phase1/{ch['track']}/index.html",
             _page(
-                "phase0_lesson.html",
+                "phase1_lesson.html",
                 chapter=ch,
                 public_examples=public_examples,
                 completed_ids=[],
                 prev_ch=prev_ch,
                 next_ch=next_ch,
-                active="phase0",
+                active="phase1",
             ),
         )
 
     labels_map = {t.key: t for t in PART1_TRACKS}
-    p1_tracks = [
+    p2_tracks = [
         {
             **item,
             "note": getattr(labels_map.get(item["key"]), "note", ""),
@@ -317,29 +310,48 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         for item in store.track_labels()
     ]
     _emit(
-        "part1/index.html",
+        "phase2/index.html",
         _page(
-            "part1.html",
+            "phase2.html",
             d=d,
-            tracks=p1_tracks,
-            merged={"total": pack_totals.get("p1", 0), "solved": 0, "attempted": 0, "mistakes": 0},
-            meta=store.meta("p1"),
-            active="part1",
+            tracks=p2_tracks,
+            merged={"total": pack_totals.get(packs.P2_1, 0), "solved": 0, "attempted": 0, "mistakes": 0},
+            meta=store.meta(packs.P2_1),
+            active="phase2",
         ),
     )
+
+    _emit(
+        "phase3/index.html",
+        _page("phase3.html", d=d, sections=views.phase3_overview(d), active="phase3"),
+    )
+    for sub, p_key in ((1, packs.P3_1), (2, packs.P3_2), (3, packs.P3_3)):
+        if p_key in store.packs:
+            _emit(
+                f"phase3/{sub}/index.html",
+                _page(
+                    "phase3_sets.html",
+                    d=d,
+                    sub=sub,
+                    active="phase3",
+                    **views.phase3_section_sets(p_key, {}),
+                ),
+            )
+
     _emit(
         "play/index.html",
         _page(
             "play.html",
-            title="All Part 1",
-            subtitle="All Part 1 tracks interleaved by ascending rating.",
-            pack="p1",
+            title="2.1 · All Thematic Practice",
+            subtitle="All 2.1 tracks interleaved by ascending rating.",
+            pack=packs.P2_1,
             track="all",
             mode=None,
             filter="all",
             start="",
+            set_no="",
             track_labels=track_labels,
-            active="p1",
+            active="phase2",
         ),
     )
     _emit(
@@ -358,11 +370,11 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         ),
     )
 
-    p1_entries = store.entries("p1")
+    p2_entries = store.entries(packs.P2_1)
     all_entries = [
-        e for key in ("p1", "p2", "p3") if key in store.packs for e in store.entries(key)
+        e for key in packs.CURRICULUM_PACKS if key in store.packs for e in store.entries(key)
     ]
-    report = build_category_analysis(p1_entries, all_entries)
+    report = build_category_analysis(p2_entries, all_entries)
     _emit("analysis/index.html", _page("analysis.html", report=report, active="stats"))
     _emit(
         "settings/index.html",
