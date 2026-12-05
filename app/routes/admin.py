@@ -15,6 +15,7 @@ from app.domain import packs
 from app.services import admin_catalog
 from app.services.custom_puzzles import build_custom_puzzle
 from app.templating import render
+from tactics.bake_admin import bake_admin_to_packs
 from tactics.lichess import normalize_fen
 
 router = APIRouter(dependencies=[Depends(require_admin)])
@@ -41,13 +42,16 @@ def _puzzle_url(puzzle_id: str) -> str:
 
 @router.get("/admin", response_class=HTMLResponse)
 def admin_home(request: Request):
-    swapped = sum(len(m) for m in admin_state.all_swaps().values())
-    audit = list(reversed(admin_state.snapshot()["audit"][-AUDIT_PAGE_SIZE:]))
+    snap = admin_state.snapshot()
+    swapped = sum(len(m) for m in snap["swaps"].values())
+    notes_count = len(snap["notes"])
+    audit = list(reversed(snap["audit"][-AUDIT_PAGE_SIZE:]))
     return _render(
         request,
         "admin.html",
         total=sum(len(store.entries(p)) for p in admin_catalog.ADMIN_PACKS if p in store.packs),
         swapped=swapped,
+        notes_count=notes_count,
         pending_count=len(admin_state.pending_ids()),
         candidate_meta=candidates.meta(),
         candidate_available=candidates.available(),
@@ -162,7 +166,7 @@ def admin_puzzle(
         back_url=_safe_admin_back(back),
         pending=admin_state.is_pending(slot_id),
         can_restore=slot_id in admin_state.swaps_for(pack),
-        note=admin_state.get_note(display["id"]),
+        note=admin_state.note_for(display),
         candidate_available=candidates.available(),
         candidate_meta=candidates.meta(),
     )
@@ -305,6 +309,12 @@ def admin_candidates(
         "items": items,
         "pool": candidates.meta(),
     }
+
+
+@router.post("/api/admin/publish")
+def admin_publish():
+    summary = bake_admin_to_packs()
+    return {"ok": True, **summary}
 
 
 @router.get("/api/admin/state")

@@ -46,7 +46,7 @@ def record_solve(puzzle: dict, stats: CompletionStats) -> dict:
         "rating": puzzle["rating"],
         "first_try": first_try,
         "mate_in": mate_in(themes),
-        "note_after": admin_state.get_note(puzzle["id"])["after"],
+        "note_after": admin_state.note_for(puzzle)["after"],
     }
 
 
@@ -63,5 +63,5 @@ def record_finish(puzzle: dict, result: str, stats: CompletionStats) -> dict:
         "recorded": record,
         "themes": themes,
         "rating": puzzle["rating"],
-        "note_after": admin_state.get_note(puzzle["id"])["after"],
+        "note_after": admin_state.note_for(puzzle)["after"],
     }

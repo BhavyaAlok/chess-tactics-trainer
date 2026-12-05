@@ -17,7 +17,8 @@ from app.domain.game import analysis_links, validate_move
 from app.main import app
 from app.progress import connection, rating, srs
 from scripts.build_static import build_static
-from tactics.config import PART1_TRACKS
+from tactics.bake_admin import bake_admin_to_packs
+from tactics.config import PACK_FILES, PART1_TRACKS
 
 CORE_PAGES = (
     "/",
@@ -530,6 +531,35 @@ def test_admin_phase1_exercise_swap_and_restore(state_dir):
         restored = client.post("/api/admin/restore", json={"puzzle_id": new_id})
         assert restored.status_code == 200
         assert ex_id in client.get("/phase1/mate_in_1").text
+
+
+def test_bake_admin_persists_swap_and_note_into_pack_json(state_dir, tmp_path):
+    temp_pack = tmp_path / "phase3_2.json"
+    temp_pack.write_text(PACK_FILES["p3_2"].read_text(encoding="utf-8"), encoding="utf-8")
+
+    with TestClient(app) as client:
+        target_id = client.get("/api/deck", params={"pack": "p3_2", "set": 1}).json()["items"][0]["id"]
+        board = chess.Board("6k1/5ppp/8/8/Q7/8/8/4R1K1 b - - 0 1")
+        board.push_uci("g8h8")
+
+        swapped = client.post(
+            "/api/admin/custom",
+            json={"puzzle_id": target_id, "fen": board.fen(), "moves": "a4e8", "rating": 1520},
+        )
+        new_id = swapped.json()["redirect"].rsplit("/", 1)[-1]
+        client.post("/api/admin/note", json={"puzzle_id": new_id, "before": "Look for mate", "after": "Back rank"})
+
+        summary = bake_admin_to_packs(pack_paths={"p3_2": temp_pack}, learn_path=tmp_path / "none.json")
+        assert summary["swaps"] == 1 and summary["notes"] == 1
+        assert summary["files"] == ["phase3_2.json"]
+
+        baked = json.loads(temp_pack.read_text(encoding="utf-8"))
+        matched = [p for p in baked["puzzles"] if p["id"] == new_id]
+        assert len(matched) == 1
+        assert matched[0]["note_before"] == "Look for mate"
+        assert matched[0]["note_after"] == "Back rank"
+        assert "slot_id" not in matched[0]
+        assert client.get("/api/admin/state").json()["swaps"] == {}
 
 
 # ------------------------------------------------------------------ static build

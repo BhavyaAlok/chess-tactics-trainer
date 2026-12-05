@@ -264,7 +264,10 @@ separate mode with its own progress: your training history is unchanged.
 
 Edits are stored in `data/admin.json`, not in the committed pack JSON. The packs
 stay canonical and reproducible, and every swap can be reverted. The Admin home
-page shows a recent audit trail.
+page shows a recent audit trail and a **Publish edits to packs** button (or run
+`python -m scripts.bake_admin`) to bake `data/admin.json` swaps, custom FENs,
+and notes directly into `data/packs/*.json` before committing and pushing to
+`main`.
 
 The replacement pool is a separate 400k-row sample of the Lichess database. It is
 never merged into the packs; it only supplies candidates when you ask for a swap.
@@ -417,6 +420,7 @@ app/                 FastAPI app, templates, static assets
     admin_phase1.js  Admin Phase 1 diagram editor
 tactics/             dataset pipeline & chess helpers
   analysis.py        category priority analysis
+  bake_admin.py      bake Admin swaps/custom FENs/notes into committed pack JSONs
   build.py           Part 1–3 assembly and curriculum merge
   candidate_build.py Admin replacement-pool writer
   chess_utils.py     shared UCI/SAN parser and tactical arrow generator
@@ -428,7 +432,7 @@ tactics/             dataset pipeline & chess helpers
   phase3.py          Phase 3.1 (400k 13-tag daily sets) & 3.2/3.3 set arrangement
   prealignment.py    Pre-alignment 10×6 rated set sampler
   sampling.py        quota selection with fallbacks
-scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, build_phase3, build_prealignment, validate_packs, build_candidates, build_static
+scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, build_phase3, build_prealignment, bake_admin, validate_packs, build_candidates, build_static
 data/packs/          committed puzzle packs (Phase 1.1–1.3, 2.1, 3.1–3.3, Pre-alignment) + manifest
 data/phase1/chapters/ per-chapter Phase 1.1 theory (`lesson.json`), `notes.md`, screenshots
 data/progress.db     created on first run (gitignored)
