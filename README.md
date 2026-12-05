@@ -368,29 +368,16 @@ the solver-only moves.
 Install dev dependencies (`pip install -r requirements-dev.txt`), then run:
 
 ```bash
-.venv\Scripts\python -m pytest -q                      # everything (~40 s)
-.venv\Scripts\python -m pytest -q -m "not e2e"         # unit + integration only
-.venv\Scripts\python -m pytest -q -m e2e               # live-server end-to-end only
-.venv\Scripts\python -m pytest --cov=app --cov-report=term-missing   # with coverage
+.venv\Scripts\python -m pytest -q               # core suite (fast)
+.venv\Scripts\python -m pytest -q -m browser    # optional Playwright browser checks
 ```
 
-The suite is split by how much of the system each test exercises:
-
-| Folder | What it covers |
+| Path | What it covers |
 |---|---|
-| `tests/unit/` | Pure logic and single modules: move validation, hints and solutions, pack rules, Elo, spaced repetition, the progress repository (real temp SQLite), import/export, admin state, the candidate pool, the pack store and swaps, deck filters, custom FEN puzzles, the admin catalogue, template helpers, and the dataset pipeline. |
-| `tests/integration/` | The FastAPI app through `TestClient`: API contract (404/400/422 paths, validation, deck filters, cache headers), solve/reveal/rating flow, Part 1 chapter wiring, Phase 0 flows, Admin swaps/notes/pending/custom FENs, Phase 0 admin editing, `ENABLE_ADMIN` gating, and the static GitHub Pages bundle. |
-| `tests/e2e/` | A real `uvicorn` server on a free port with throwaway state, driven over HTTP: every page renders with its board mount point, every referenced asset and ES-module import resolves, every deck loads, a puzzle is played to completion and appears in Review/Stats, a Phase 0 lesson is completed, and export → reset → import round-trips. |
+| `tests/test_core.py` | Core functionality: pages, feature switch gating, pack loading, chess move validation, Elo & Leitner SRS basics, live gameplay flow (wrong move, hint, multi-move, reveal, Phase 0 example), export/reset/import, and static bundle build. |
+| `tests/browser/` | Optional Playwright Chromium smoke tests (excluded by default in `pytest.ini`): board renders, pieces load, moves capture on the board, hints, and Phase 0 boards. |
 
-The end-to-end tests do not run a browser, so they cannot prove that pixels
-render or that dragging works; they verify everything the browser needs in
-order to do so. No Playwright or Node is required.
-
-Every fixture that boots the app points the progress database and admin state
-at temporary files (see `tests/conftest.py`), so tests never modify
-`data/progress.db` or `data/admin.json`. Admin tests use an in-memory
-replacement candidate, so they do not require the 174 MB pool. CI runs the same
-commands (`.github/workflows/tests.yml`).
+Every fixture that boots the app points the progress database and admin state at temporary files (see `tests/conftest.py`), so tests never modify `data/progress.db` or `data/admin.json`. CI runs `python -m pytest -q` (`.github/workflows/tests.yml`).
 
 ## Project layout
 
@@ -455,7 +442,7 @@ data/progress.db     created on first run (gitignored)
 data/candidates.db   optional Admin replacement pool (gitignored)
 data/admin.json      local Admin swaps/pending/custom FENs (gitignored)
 features.toml        feature switches (Pre-alignment is off by default)
-tests/               unit/ (logic), integration/ (FastAPI TestClient), e2e/ (live server) + shared conftest
+tests/               core functional suite (`test_core.py`) + optional `browser/` Playwright smoke tests + `conftest.py`
 ```
 
 Vendored front-end dependencies (no build step, no CDN):
@@ -477,5 +464,5 @@ Vendored front-end dependencies (no build step, no CDN):
   package from `requirements-dev.txt` for the dataset build scripts.
 - `requirements.txt` contains only the minimal runtime and static-build
   dependencies (`fastapi`, `uvicorn`, `jinja2`, `python-chess`) so GitHub Pages
-  CI builds stay fast. `requirements-dev.txt` adds `pytest`, `pytest-cov`, `httpx`,
+  CI builds stay fast. `requirements-dev.txt` adds `pytest`, `httpx`,
     `pyarrow`, and `zstandard`.

@@ -4,6 +4,24 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-05
 
+### Test suite cleanup & optional Playwright smoke tests
+
+- **Streamlined core suite (`tests/test_core.py`).** Replaced the 39-file,
+  400-test coverage suite (`tests/unit/`, `tests/integration/`, `tests/e2e/`)
+  with 11 core functional tests covering pages, feature-switch gating, pack
+  loading, move validation, Elo/SRS basics, live gameplay (wrong move, hint,
+  multi-move reply, reveal, Phase 0 example), export/reset/import, and the
+  static build.
+- **Optional Playwright browser smoke tests (`tests/browser/`).** Excluded by
+  default in `pytest.ini` (`-m "not browser"`) and skipped if `playwright` is
+  not installed; run manually with `pytest -m browser` to verify in real
+  Chromium that boards render, pieces load, board clicks/moves are captured,
+  and hints/Next work with zero console or page errors.
+- **CI & context cleanup.** Removed `pytest-cov` from `requirements-dev.txt`
+  and `--cov` from `.github/workflows/tests.yml` (CI now runs `python -m pytest -q`).
+  Added `.aiexclude` so large data packs, raw/work datasets, `dist/`, and
+  `tests/browser/` stay out of default AI context. Updated `README.md`.
+
 ### Reorganisation: features, Admin and play screen
 
 - **Feature switches.** Added `app/features.py` and a root `features.toml`

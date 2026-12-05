@@ -1,0 +1,10 @@
+# Keep large data files, build output, and optional browser tests out of AI context
+.venv/
+dist/
+data/raw/
+data/work/
+data/packs/
+data/candidates.db*
+data/progress.db*
+data/phase0/**/*.png
+tests/browser/

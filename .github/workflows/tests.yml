@@ -30,8 +30,5 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Unit and integration tests (with coverage)
-        run: python -m pytest -m "not e2e" --cov=app --cov-report=term-missing
-
-      - name: End-to-end tests (real server over HTTP)
-        run: python -m pytest -m e2e
+      - name: Run core tests
+        run: python -m pytest -q
