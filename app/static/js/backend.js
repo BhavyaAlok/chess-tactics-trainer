@@ -19,13 +19,13 @@ const LEGACY_PACK_MAP = {
   p3: "p3_3",
 };
 const TITLES = {
-  p1_tagged: "1.2 · Tagged check",
-  p1_mixed: "1.3 · Untagged test",
+  p1_tagged: "Tagged check",
+  p1_mixed: "Untagged test",
   pre: "Pre-alignment",
-  p2_1: "2.1 · Thematic Practice",
-  p3_1: "3.1 · Daily Mixed Sets",
-  p3_2: "3.2 · Mixed Ladder",
-  p3_3: "3.3 · Final Practice Test",
+  p2_1: "Thematic Practice",
+  p3_1: "Daily Mixed Sets",
+  p3_2: "Mixed Ladder",
+  p3_3: "Final Practice Test",
 };
 const SET_PACKS = new Set(["pre", "p3_1", "p3_2", "p3_3"]);
 const ALL_PACKS = ["pre", "p2_1", "p1_tagged", "p1_mixed", "p3_1", "p3_2", "p3_3"];
@@ -714,14 +714,14 @@ async function handleStaticDeck(params) {
       title = `${TITLES[pack] || pack} · Set ${setNumber}`;
     } else if (pack === "p2_1" && track === "all") {
       entries = [...entries].sort((a, b) => (a.curriculum_index || 0) - (b.curriculum_index || 0));
-      title = "2.1 · All Thematic Practice";
+      title = "All Thematic Practice";
     } else if (pack === "p2_1" && track) {
       entries = entries
         .filter((p) => p.track === track)
         .sort((a, b) => (a.track_index || 0) - (b.track_index || 0));
       if (!entries.length) throw new Error("unknown track");
       const label = siteMeta.track_labels?.[track] || track;
-      title = `2.1 · ${label}`;
+      title = label;
     } else {
       title = TITLES[pack] || pack;
     }

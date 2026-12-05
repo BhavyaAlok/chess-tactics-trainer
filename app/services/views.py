@@ -36,24 +36,24 @@ def home_cards(
     return [
         {
             "key": "phase1",
-            "title": "1. Learning",
-            "subtitle": f"1.1–1.3 · {len(chapters)} chapters + drills",
+            "title": "Thematic Learning",
+            "subtitle": "13 chapters and drills",
             "href": "/phase1",
             "progress": {"solved": p1_done, "total": p1_total},
             "meta": {"actual_lo": low, "actual_hi": high, "count": p1_total},
         },
         {
             "key": "phase2",
-            "title": "2. Practice",
-            "subtitle": f"2.1 · {len(PART1_TRACKS)} tracks",
+            "title": "Thematic Practice",
+            "subtitle": "1000 puzzles · 13 tracks",
             "href": "/phase2",
             "progress": dash["per_pack"].get(packs.P2_1, {}),
             "meta": store.meta(packs.P2_1),
         },
         {
             "key": "phase3",
-            "title": "3. Apply the Concepts",
-            "subtitle": "3.1–3.3 · Mixed sets, ladder & test",
+            "title": "Apply the Concepts",
+            "subtitle": "3000+ puzzles",
             "href": "/phase3",
             "progress": {"solved": p3_solved, "total": p3_total},
             "meta": {"count": p3_total},
@@ -131,48 +131,44 @@ def phase2_overview(
 
 
 def phase3_overview(dash: dict) -> list[dict]:
-    """Summary cards for Phase 3.1, 3.2, and 3.3."""
+    """Summary cards for the Apply the Concepts subsections."""
     specs = [
-        (1, packs.P3_1, "3.1 · Daily Mixed Sets", "180 sets · 5–7 puzzles per set · ascending 1200–2500 · themes hidden", "/phase3/1"),
-        (2, packs.P3_2, "3.2 · Mixed Ladder", "51 sets (5×10, 10×20, 25×10, 50×10, 101×1) · ascending 1500–2400 · themes hidden", "/phase3/2"),
-        (3, packs.P3_3, "3.3 · Final Practice Test", "51 sets (5×10, 10×20, 25×10, 50×10, 101×1) · ascending 1700–2700 · ratings & themes hidden", "/phase3/3"),
+        (packs.P3_1, "Drills", "Daily Mixed Sets", "/phase3/1"),
+        (packs.P3_2, "Ladder", "Mixed Ladder", "/phase3/2"),
+        (packs.P3_3, "Test", "Final Practice Test", "/phase3/3"),
     ]
     out = []
-    for num, pack, title, desc, href in specs:
+    for pack, label, title, href in specs:
         prog = dash["per_pack"].get(pack, {})
         meta = store.meta(pack) if pack in store.packs else {}
         sets = store.pack_sets(pack) if pack in store.packs else []
         out.append(
             {
-                "num": f"3.{num}",
+                "label": label,
                 "pack": pack,
                 "title": title,
-                "desc": desc,
                 "href": href,
                 "sets_count": len(sets),
                 "total": prog.get("total", meta.get("count", 0)),
                 "solved": prog.get("solved", 0),
                 "attempted": prog.get("attempted", 0),
                 "mistakes": prog.get("mistakes", 0),
-                "shows_rating": packs.shows_rating(pack),
             }
         )
     return out
 
 
 def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
-    """Per-set progress and grouping for a Phase 3 subsection (3.1, 3.2, or 3.3)."""
+    """Per-set progress for an Apply the Concepts subsection."""
     entries = store.ordered(pack)
     by_set: dict[int, list[dict]] = {}
     for entry in entries:
         by_set.setdefault(entry.get("set_index", 0), []).append(entry)
 
-    show_rating = packs.shows_rating(pack)
     sets = []
     for set_index in sorted(by_set):
         items = by_set[set_index]
         set_states = [states.get(e["id"]) for e in items]
-        ratings = [e["rating"] for e in items]
         sets.append(
             {
                 "number": set_index,
@@ -180,8 +176,6 @@ def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
                 "solved": sum(1 for s in set_states if s and s["solved"]),
                 "attempted": sum(1 for s in set_states if s),
                 "mistakes": sum(1 for s in set_states if s and s["wrong"] and not s["solved"]),
-                "min_rating": min(ratings) if show_rating else None,
-                "max_rating": max(ratings) if show_rating else None,
             }
         )
 
@@ -189,13 +183,20 @@ def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
         group_map: dict[int, list[dict]] = {}
         for s in sets:
             group_map.setdefault(s["count"], []).append(s)
+        labels = {
+            5: "Set of 5s",
+            10: "Set of 10s",
+            25: "Set of 25s",
+            50: "Set of 50s",
+            101: "Set of 101",
+        }
         groups = [
-            {"label": f"{size}-puzzle sets ({len(group_map[size])})", "sets": group_map[size]}
+            {"label": labels.get(size, f"Set of {size}"), "sets": group_map[size]}
             for size in (5, 10, 25, 50, 101)
             if size in group_map
         ]
     else:
-        groups = [{"label": f"Daily Mixed Sets ({len(sets)} sets · 5–7 puzzles each)", "sets": sets}]
+        groups = [{"label": "", "sets": sets}]
 
     merged = {
         "total": sum(s["count"] for s in sets),
@@ -210,8 +211,6 @@ def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
     return {
         "pack": pack,
         "title": packs.PACK_TITLES[pack],
-        "subtitle": packs.PACK_SUBTITLES[pack],
-        "shows_rating": show_rating,
         "sets": sets,
         "groups": groups,
         "merged": merged,
@@ -220,23 +219,31 @@ def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
 
 
 def review_rows(rows: list[dict]) -> list[dict]:
+    labels = track_labels()
     out = []
     for row in rows:
         puzzle = store.get(row["puzzle_id"])
         if not puzzle:
             continue
+        track = puzzle.get("track")
         out.append(
             {
                 "id": row["puzzle_id"],
+                "puzzle_id": row["puzzle_id"],
                 "pack": row["pack"],
-                "track": puzzle.get("track"),
+                "track": track,
+                "track_label": labels.get(track) if track else None,
+                "themes": sorted(puzzle.get("themes") or []),
                 "rating": puzzle["rating"],
                 "solved": bool(row["solved"]),
                 "wrong": bool(row["wrong"]),
                 "revealed": bool(row["revealed"]),
+                "wrong_moves": row.get("wrong_moves", 0),
+                "best_time_ms": row.get("best_time_ms"),
                 "attempts": row["attempts"],
                 "box": row["box"],
                 "last_seen": (row["last_seen_at"] or "")[:10],
+                "last_seen_at": row["last_seen_at"] or "",
             }
         )
     return out

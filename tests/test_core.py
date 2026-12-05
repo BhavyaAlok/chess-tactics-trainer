@@ -1,21 +1,23 @@
-"""Minimal core functional tests: chess rules, progress math, live API, static build."""
+"""Core functional tests covering real user-facing systems and invariants."""
 from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+import sqlite3
+from datetime import datetime, timedelta, timezone
 
 import chess
 import pytest
 from fastapi.testclient import TestClient
 
-from app import features
+from app import features, progress
 from app.content.store import store
 from app.domain import packs
-from app.domain.game import validate_move
+from app.domain.game import analysis_links, validate_move
 from app.main import app
-from app.progress import rating, srs
+from app.progress import connection, rating, srs
 from scripts.build_static import build_static
+from tactics.config import PART1_TRACKS
 
 CORE_PAGES = (
     "/",
@@ -34,6 +36,7 @@ CORE_PAGES = (
     "/play?pack=p3_3&set=1",
     "/review",
     "/stats",
+    "/analysis",
     "/settings",
     "/admin",
     "/admin/phase1",
@@ -89,7 +92,7 @@ def _play_solution(http, puzzle_id: str, **stats) -> dict:
     return final
 
 
-# ------------------------------------------------------------------ pages & packs
+# ------------------------------------------------------------------ pages & navigation
 
 
 def test_core_pages_render_inside_app_shell(http):
@@ -99,10 +102,29 @@ def test_core_pages_render_inside_app_shell(http):
         assert 'class="sidebar"' in resp.text and "Traceback" not in resp.text
 
 
-def test_play_page_has_board_mount(http):
+def test_legacy_urls_redirect_and_legacy_packs_resolve(http):
+    for old, target in (
+        ("/phase0", "/phase1"),
+        ("/phase0/chapters", "/phase1/chapters"),
+        ("/phase0/mate_in_1", "/phase1/mate_in_1"),
+        ("/part1", "/phase2"),
+        ("/admin/phase0", "/admin/phase1"),
+    ):
+        resp = http.get(old, follow_redirects=False)
+        assert resp.status_code in (302, 307)
+        assert resp.headers["location"].endswith(target)
+    assert http.get("/play?pack=p1&track=mate_in_1").status_code == 200
+    assert http.get("/api/deck", params={"pack": "p2", "set": 1}).json()["pack"] == "p3_2"
+
+
+def test_play_page_mounts_board_and_controls(http):
     html = http.get("/play?pack=p2_1&track=mate_in_1").text
-    assert '<div id="board"></div>' in html
+    for marker in ('id="board"', 'id="turn-bar"', 'id="turn-next-btn"', 'id="hint-btn"', 'id="solution-btn"'):
+        assert marker in html
     assert "/static/js/play.js" in html
+
+
+# ------------------------------------------------------------------ packs & phase rules
 
 
 def test_every_core_pack_loads_valid_puzzles(http):
@@ -111,20 +133,49 @@ def test_every_core_pack_loads_valid_puzzles(http):
         deck = http.get("/api/deck", params=params).json()
         assert deck["count"] == deck["total"] > 0, pack
         puzzle = http.get(f"/api/puzzle/{deck['items'][0]['id']}").json()["puzzle"]
-        board = chess.Board(puzzle["start_fen"])
-        assert board.is_valid()
+        assert chess.Board(puzzle["start_fen"]).is_valid()
         assert puzzle["solver_moves"] >= 1
 
 
-def test_phase3_sets_ascend_within_each_set(http):
-    for pack, sets in (("p3_1", 180), ("p3_2", 51)):
-        deck = http.get("/api/deck", params={"pack": pack, "set": 1}).json()
+def test_every_phase2_track_has_playable_deck(http):
+    for track in PART1_TRACKS:
+        deck = http.get("/api/deck", params={"pack": "p2_1", "track": track.key}).json()
+        assert deck["count"] == track.count, track.key
+        assert deck["items"][0]["themes"] is not None
+
+
+def test_phase3_1_has_180_ascending_daily_sets_with_hidden_themes(http):
+    for set_no in (1, 90, 180):
+        deck = http.get("/api/deck", params={"pack": "p3_1", "set": set_no}).json()
+        assert 5 <= deck["count"] <= 7
         ratings = [i["rating"] for i in deck["items"]]
-        assert ratings == sorted(ratings) and ratings[0] < ratings[-1]
-        assert http.get(f"/api/deck?pack={pack}&set={sets}").status_code == 200
+        assert all(r is not None and 1200 <= r <= 2500 for r in ratings)
+        assert ratings == sorted(ratings)
+        assert all(i["themes"] is None for i in deck["items"])
+    assert http.get("/api/deck", params={"pack": "p3_1", "set": 181}).status_code == 404
 
 
-def test_disabled_feature_returns_404_everywhere(state_dir, monkeypatch):
+def test_phase3_2_and_3_3_have_51_ascending_sets_and_visibility_rules(http):
+    expected_counts = (
+        [5] * 10 + [10] * 20 + [25] * 10 + [50] * 10 + [101]
+    )
+    for pack, show_rating in (("p3_2", True), ("p3_3", False)):
+        seen_ids: set[str] = set()
+        for set_no in (1, 11, 31, 41, 51):
+            deck = http.get("/api/deck", params={"pack": pack, "set": set_no}).json()
+            assert deck["count"] == expected_counts[set_no - 1]
+            assert all(i["themes"] is None for i in deck["items"])
+            if show_rating:
+                ratings = [i["rating"] for i in deck["items"]]
+                assert ratings == sorted(ratings) and ratings[0] < ratings[-1]
+            else:
+                assert all(i["rating"] is None for i in deck["items"])
+            seen_ids.update(i["id"] for i in deck["items"])
+        assert len(seen_ids) == sum(expected_counts[s - 1] for s in (1, 11, 31, 41, 51))
+    assert http.get("/api/deck", params={"pack": "p3_2", "set": 52}).status_code == 404
+
+
+def test_disabled_feature_hides_prealignment_everywhere(state_dir, monkeypatch):
     monkeypatch.setenv(features.ENV_VAR, "prealignment=off")
     try:
         with TestClient(app) as client:
@@ -139,7 +190,20 @@ def test_disabled_feature_returns_404_everywhere(state_dir, monkeypatch):
         store.load()
 
 
-# ------------------------------------------------------------------ core chess & SRS
+def test_prealignment_hides_rating_and_tags_until_tried(http):
+    deck = http.get("/api/deck", params={"pack": "pre", "set": 2}).json()
+    assert deck["count"] == 6
+    first_id = deck["items"][0]["id"]
+    before = http.get(f"/api/puzzle/{first_id}").json()["puzzle"]
+    assert before["rating"] is None and before["themes"] is None and before["track"] is None
+
+    _play_solution(http, first_id)
+
+    after = http.get(f"/api/puzzle/{first_id}").json()["puzzle"]
+    assert after["rating"] is not None and after["themes"]
+
+
+# ------------------------------------------------------------------ chess rules & analysis
 
 
 def test_move_validation_handles_special_and_multi_move_lines(loaded_store):
@@ -148,65 +212,91 @@ def test_move_validation_handles_special_and_multi_move_lines(loaded_store):
     res = validate_move(castle, "e1c1", 0)
     assert res["correct"] and not res["solved"] and res["san"] == "O-O-O"
 
+    en_passant = store.get("DS34B")
+    assert en_passant is not None
+    assert validate_move(en_passant, "g4h3", 0)["san"] == "gxh3"
+
     promo = store.get("1U4ev")
     assert promo is not None
-    res = validate_move(promo, "e2e1n", 0)
-    assert res["correct"] and res["san"] == "e1=N+"
+    promo_res = validate_move(promo, "e2e1n", 0)
+    assert promo_res["correct"] and promo_res["san"] == "e1=N+"
 
 
-def test_rating_and_leitner_srs_basics():
+def test_alternative_checkmate_is_accepted_as_solve():
+    board = chess.Board("6k1/5ppp/8/8/Q7/8/8/4R1K1 b - - 0 1")
+    board.push_uci("g8h8")
+    synthetic = {
+        "id": "altmate",
+        "start_fen": board.fen(),
+        "moves": ["g8h8", "e1e8"],
+        "solver_moves": ["e1e8"],
+    }
+    res = validate_move(synthetic, "a4e8", 0)
+    assert res["correct"] and res["solved"] and res["mate"]
+
+
+def test_analysis_links_include_only_played_moves(loaded_store):
+    puzzle = store.get("HEfrI")
+    assert puzzle is not None
+    at_start = analysis_links(puzzle, 0)
+    assert "Rxf2" not in at_start["pgn"] and "Rxh2" not in at_start["pgn"]
+    assert "lichess.org/analysis/" in at_start["lichess_position"]
+    after_two = analysis_links(puzzle, 2)
+    assert "Rfxf2+" in after_two["pgn"]
+    assert "Rxh2" not in after_two["pgn"]
+
+
+# ------------------------------------------------------------------ Elo, SRS & migration
+
+
+def test_rating_and_leitner_srs_progression():
     now = datetime(2026, 1, 10, 12, 0, tzinfo=timezone.utc)
-    solved = srs.next_state(
-        None,
-        puzzle_id="p1",
-        pack=packs.P3_2,
-        track=None,
-        clean_solve=True,
-        stored_result="solved",
-        elapsed_ms=2000,
-        hints=0,
-        wrong_moves=0,
-        now=now,
+    s1 = srs.next_state(
+        None, puzzle_id="x", pack=packs.P3_2, track=None,
+        clean_solve=True, stored_result="solved", elapsed_ms=2000, hints=0, wrong_moves=0, now=now,
     )
-    assert solved["box"] == 1 and solved["solved"] == 1
+    assert s1["box"] == 1 and s1["due_at"] == (now + timedelta(days=1)).isoformat(timespec="seconds")
 
-    later = srs.next_state(
-        solved,
-        puzzle_id="p1",
-        pack=packs.P3_2,
-        track=None,
-        clean_solve=True,
-        stored_result="solved",
-        elapsed_ms=1500,
-        hints=0,
-        wrong_moves=0,
-        now=now,
+    s2 = srs.next_state(
+        s1, puzzle_id="x", pack=packs.P3_2, track=None,
+        clean_solve=True, stored_result="solved", elapsed_ms=1500, hints=0, wrong_moves=0, now=now,
     )
-    assert later["box"] == 2 and later["best_time_ms"] == 1500
+    assert s2["box"] == 2 and s2["best_time_ms"] == 1500
 
     missed = srs.next_state(
-        later,
-        puzzle_id="p1",
-        pack=packs.P3_2,
-        track=None,
-        clean_solve=False,
-        stored_result="missed",
-        elapsed_ms=1000,
-        hints=0,
-        wrong_moves=1,
-        now=now,
+        s2, puzzle_id="x", pack=packs.P3_2, track=None,
+        clean_solve=False, stored_result="missed", elapsed_ms=1000, hints=0, wrong_moves=1, now=now,
     )
     assert missed["box"] == 1 and missed["wrong"] == 1
 
-    gain, new_r = rating.rating_change(rating=1500, puzzle_rating=1500, pack=packs.P3_2, score=1.0)
-    loss, low_r = rating.rating_change(rating=1500, puzzle_rating=1500, pack=packs.P3_2, score=0.0)
-    assert gain > 0 and new_r > 1500 and loss < 0 and low_r < 1500
+    assert rating.k_factor(packs.P2_1) == 2
+    assert rating.k_factor(packs.P3_1) == rating.k_factor(packs.P3_2) == rating.k_factor(packs.P3_3) == 24
+    assert packs.is_rated(packs.P1_TAGGED) is False
+    assert packs.is_rated(packs.P3_1) is True
 
 
-# ------------------------------------------------------------------ live gameplay & progress
+def test_legacy_pack_migration_is_idempotent(state_dir):
+    db_path = state_dir / "progress.db"
+    progress.init()
+    progress.close()
+    con = sqlite3.connect(db_path)
+    con.execute(
+        "INSERT INTO puzzle_state(puzzle_id, pack, last_seen_at) VALUES ('a', 'p0_tagged', '2026-01-01'), ('b', 'p1', '2026-01-01'), ('c', 'p2', '2026-01-01'), ('d', 'p3', '2026-01-01')"
+    )
+    con.commit()
+    con.close()
+
+    states = progress.all_states()
+    assert {k: v["pack"] for k, v in states.items()} == {
+        "a": "p1_tagged", "b": "p2_1", "c": "p3_2", "d": "p3_3",
+    }
+    assert progress.all_states()["b"]["pack"] == "p2_1"
 
 
-def test_wrong_move_hint_and_solve_flow(http):
+# ------------------------------------------------------------------ live gameplay, review & stats
+
+
+def test_wrong_move_hint_solve_and_review_rendering(http):
     puzzle_id = _single_move_p3_2_id(http)
     wrong = _wrong_legal_move(http, puzzle_id)
 
@@ -220,9 +310,11 @@ def test_wrong_move_hint_and_solve_flow(http):
     good = _play_solution(http, puzzle_id, wrong_moves=1)
     assert good["recorded"]["state"]["solved"] == 0
     assert puzzle_id in {i["id"] for i in http.get("/api/deck", params={"mode": "mistakes"}).json()["items"]}
+    rev_page = http.get("/review")
+    assert rev_page.status_code == 200 and puzzle_id in rev_page.text
 
 
-def test_clean_solve_multi_move_and_reveal(http):
+def test_clean_solve_multi_move_reveal_and_deck_filters(http):
     for item in http.get("/api/deck", params={"pack": "p2_1", "track": "all"}).json()["items"]:
         moves = http.get("/api/solution", params={"puzzle_id": item["id"], "ply": 0}).json()["moves"]
         if len(moves) >= 3:
@@ -239,11 +331,14 @@ def test_clean_solve_multi_move_and_reveal(http):
     res = _play_solution(http, clean_id, elapsed_ms=1800)
     assert res["first_try"] is True and res["recorded"]["state"]["solved"] == 1
     assert clean_id in {i["id"] for i in http.get("/api/deck", params={"mode": "solved"}).json()["items"]}
+    assert clean_id in http.get("/review").text
     assert http.get("/stats").status_code == 200
 
     rev_id = http.get("/api/deck", params={"pack": "p3_2", "set": 1}).json()["items"][-1]["id"]
     rev = http.post("/api/finish", json={"puzzle_id": rev_id, "result": "revealed"}).json()
     assert rev["recorded"]["state"]["revealed"] == 1 and rev["recorded"]["state"]["solved"] == 0
+    revealed_deck = http.get("/api/deck", params={"pack": "p3_2", "set": 1, "filter": "revealed"}).json()
+    assert rev_id in {i["id"] for i in revealed_deck["items"]}
 
 
 def test_phase1_example_completion(http):
@@ -267,7 +362,7 @@ def test_phase1_example_completion(http):
     assert done
 
 
-def test_export_reset_import_round_trip(http):
+def test_export_reset_import_round_trip_and_invalid_import(http):
     snapshot = http.get("/api/export").json()
     assert snapshot["tables"]["puzzle_state"]
 
@@ -279,6 +374,59 @@ def test_export_reset_import_round_trip(http):
     assert restored.status_code == 200
     assert http.get("/api/export").json()["tables"]["puzzle_state"] == snapshot["tables"]["puzzle_state"]
 
+    # Malformed import fails with 400 and preserves existing progress.
+    assert http.post("/api/import", json={"tables": []}).status_code == 400
+    assert http.get("/api/export").json()["tables"]["puzzle_state"] == snapshot["tables"]["puzzle_state"]
+
+
+# ------------------------------------------------------------------ Admin curation
+
+
+def test_admin_filters_and_enable_admin_gate(http, state_dir, monkeypatch):
+    assert http.get("/admin/puzzles?pack=&track=&status=all&q=&rating_min=&rating_max=").status_code == 200
+    filtered = http.get("/admin/puzzles?pack=p2_1&track=mate_in_1&status=all&q=&rating_min=1400&rating_max=1800")
+    assert filtered.status_code == 200
+    assert http.get("/admin/puzzles?rating_min=abc").status_code == 400
+    pid = http.get("/api/deck", params={"pack": "p2_1", "track": "mate_in_1"}).json()["items"][0]["id"]
+    detail = http.get(f"/admin/puzzle/{pid}", params={"back": "/admin/puzzles?pack=p2_1&page=2"})
+    assert detail.status_code == 200 and "/admin/puzzles?pack=p2_1&amp;page=2" in detail.text
+
+    monkeypatch.setenv("ENABLE_ADMIN", "false")
+    with TestClient(app) as client:
+        assert client.get("/admin").status_code == 404
+        assert client.get("/admin/puzzles").status_code == 404
+        assert client.get("/admin/phase1").status_code == 404
+        assert 'href="/admin"' not in client.get("/").text
+
+
+def test_admin_custom_swap_note_and_restore(state_dir):
+    with TestClient(app) as client:
+        target_id = client.get("/api/deck", params={"pack": "p3_2", "set": 1}).json()["items"][0]["id"]
+        board = chess.Board("6k1/5ppp/8/8/8/8/5Q2/4R1K1 b - - 0 1")
+        board.push_uci("g8h8")
+
+        swapped = client.post(
+            "/api/admin/custom",
+            json={"puzzle_id": target_id, "fen": board.fen(), "moves": "e1e8", "rating": 1550},
+        )
+        assert swapped.status_code == 200
+        new_id = swapped.json()["redirect"].rsplit("/", 1)[-1]
+        assert new_id in {i["id"] for i in client.get("/api/deck", params={"pack": "p3_2", "set": 1}).json()["items"]}
+
+        note = client.post("/api/admin/note", json={"puzzle_id": new_id, "before": "Look at back rank", "after": "Mate"})
+        assert note.status_code == 200
+        assert client.get(f"/api/puzzle/{new_id}").json()["puzzle"]["note_before"] == "Look at back rank"
+
+        restored = client.post("/api/admin/restore", json={"puzzle_id": new_id})
+        assert restored.status_code == 200
+        assert target_id in {i["id"] for i in client.get("/api/deck", params={"pack": "p3_2", "set": 1}).json()["items"]}
+
+
+def test_admin_phase1_lists_exercises(http):
+    resp = http.get("/admin/phase1/mate_in_1")
+    assert resp.status_code == 200
+    assert "Exercises (5)" in resp.text and "Review / replace" in resp.text
+
 
 # ------------------------------------------------------------------ static build
 
@@ -288,9 +436,10 @@ def test_static_build_excludes_admin_and_respects_disabled_feature(tmp_path, mon
     summary = build_static(out_on, base_path="/chess-tactics-player")
     assert summary["pages"] >= 14
     assert not (out_on / "admin").exists()
-    assert (out_on / "data/packs/p2_1.json").exists()
-    assert (out_on / "data/packs/p3_1.json").exists()
-    assert (out_on / "phase3/1/index.html").exists()
+    for pack in ("p1_tagged", "p1_mixed", "p2_1", "p3_1", "p3_2", "p3_3"):
+        assert (out_on / f"data/packs/{pack}.json").exists(), pack
+    for sub in (1, 2, 3):
+        assert (out_on / f"phase3/{sub}/index.html").exists()
 
     monkeypatch.setenv(features.ENV_VAR, "prealignment=off")
     out_off = tmp_path / "dist_off"

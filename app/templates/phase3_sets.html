@@ -4,10 +4,9 @@
 {% set pct = (merged.solved / merged.total * 100) if merged.total else 0 %}
 <div class="page-head simple">
   <div>
-    <a class="btn sm ghost" href="{{ url('/phase3') }}">← 3. Apply the Concepts</a>
-    <p class="eyebrow" style="margin-top: 14px">Phase 3.{{ sub }}</p>
+    <a class="btn sm ghost" href="{{ url('/phase3') }}">← Apply the Concepts</a>
+    <p class="eyebrow" style="margin-top: 14px">Apply the Concepts</p>
     <h1>{{ title }}</h1>
-    <p class="muted small">{{ subtitle }}</p>
   </div>
   <div class="btn-row">
     <a class="btn sm ghost" href="{{ url('/stats') }}">Progress</a>
@@ -19,7 +18,7 @@
   <div>
     <h2>All sets</h2>
     <div class="small muted">
-      {{ merged.solved }} solved · {{ merged.mistakes }} to fix · {{ sets | length }} sets total.
+      {{ merged.solved }} solved · {{ merged.mistakes }} to fix · {{ sets | length }} sets
     </div>
   </div>
   <div class="progress">
@@ -32,14 +31,16 @@
 </section>
 
 {% for grp in groups %}
+{% if grp.label %}
 <h2 style="font-size: 16px; margin: 20px 0 10px">{{ grp.label }}</h2>
+{% endif %}
 <div class="track-grid">
   {% for s in grp.sets %}
   {% set spct = (s.solved / s.count * 100) if s.count else 0 %}
   <a class="track" href="{{ url('/play?pack=' ~ pack ~ '&set=' ~ s.number) }}" data-p3-pack="{{ pack }}" data-p3-set="{{ s.number }}" data-count="{{ s.count }}">
     <div class="head">
-      <span class="num">Set {{ s.number }}</span>
-      <span class="name">{% if shows_rating and s.min_rating %}{{ s.min_rating }}–{{ s.max_rating }}{% else %}Hidden rating{% endif %}</span>
+      <span class="name">Set {{ s.number }}</span>
+      <span class="num">of {{ sets | length }}</span>
     </div>
     <div class="range" data-p3-set-range>
       {{ s.solved }} / {{ s.count }} solved{% if s.mistakes %} · <span style="color:var(--red)">{{ s.mistakes }} to fix</span>{% endif %}

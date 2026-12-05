@@ -19,11 +19,11 @@
 <div class="home-choices">
   <a class="choice" data-home-card="phase1" data-total="{{ p1_total }}" href="{{ url('/phase1') }}">
     <div class="choice-top">
-      <span class="choice-label">Phase 1 · Learning</span>
+      <span class="choice-label">Thematic Learning</span>
       <span class="choice-arrow">→</span>
     </div>
     <div class="choice-title">Learn the motifs</div>
-    <div class="choice-sub">{{ p1.subtitle if p1 else '' }}</div>
+    <div class="choice-sub">13 chapters and drills</div>
     <div class="choice-progress">
       <span data-card-solved>{{ p1_solved }} solved</span>
       <span data-card-pct>{{ ((p1_solved / p1_total * 100) if p1_total else 0) | round(0) | int }}%</span>
@@ -33,11 +33,11 @@
 
   <a class="choice choice-practice" data-home-card="phase2" data-total="{{ p2_total }}" href="{{ url('/phase2') }}">
     <div class="choice-top">
-      <span class="choice-label">Phase 2 · Practice</span>
+      <span class="choice-label">Thematic Practice</span>
       <span class="choice-arrow">→</span>
     </div>
-    <div class="choice-title">Thematic Practice</div>
-    <div class="choice-sub">{{ p2_total }} puzzles · {{ p2.subtitle if p2 else '' }}</div>
+    <div class="choice-title">Solve the tactics</div>
+    <div class="choice-sub">1000 puzzles · 13 tracks</div>
     <div class="choice-progress">
       <span data-card-solved>{{ p2_solved }} solved</span>
       <span data-card-pct>{{ ((p2_solved / p2_total * 100) if p2_total else 0) | round(0) | int }}%</span>
@@ -47,11 +47,11 @@
 
   <a class="choice choice-pre" data-home-card="phase3" data-total="{{ p3_total }}" href="{{ url('/phase3') }}">
     <div class="choice-top">
-      <span class="choice-label">Phase 3 · Apply the Concepts</span>
+      <span class="choice-label">Apply the Concepts</span>
       <span class="choice-arrow">→</span>
     </div>
     <div class="choice-title">Apply the concepts</div>
-    <div class="choice-sub">{{ p3_total }} puzzles · 3.1–3.3</div>
+    <div class="choice-sub">3000+ puzzles</div>
     <div class="choice-progress">
       <span data-card-solved>{{ p3_solved }} solved</span>
       <span data-card-pct>{{ ((p3_solved / p3_total * 100) if p3_total else 0) | round(0) | int }}%</span>

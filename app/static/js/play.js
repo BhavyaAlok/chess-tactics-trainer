@@ -298,19 +298,19 @@ function updateSessionStats() {
 
 function deckTitle() {
   if (cfg.mode) return cfg.mode === "due" ? "Due review" : "Mistake review";
-  if (cfg.pack === "p1_tagged") return "1.2 · Tagged check";
-  if (cfg.pack === "p1_mixed") return "1.3 · Untagged test";
+  if (cfg.pack === "p1_tagged") return "Tagged check";
+  if (cfg.pack === "p1_mixed") return "Untagged test";
   if (cfg.pack === "pre") {
     return cfg.set ? `Pre-alignment · Set ${cfg.set}` : "Pre-alignment";
   }
   if (cfg.pack === "p2_1") {
     return cfg.track && cfg.track !== "all"
-      ? TRACK_LABELS[cfg.track] || "2.1 · Practice"
-      : "2.1 · All Thematic Practice";
+      ? TRACK_LABELS[cfg.track] || "Thematic Practice"
+      : "All Thematic Practice";
   }
-  if (cfg.pack === "p3_1") return `3.1 · Daily Mixed Sets · Set ${cfg.set || 1}`;
-  if (cfg.pack === "p3_2") return `3.2 · Mixed Ladder · Set ${cfg.set || 1}`;
-  if (cfg.pack === "p3_3") return `3.3 · Final Practice Test · Set ${cfg.set || 1}`;
+  if (cfg.pack === "p3_1") return `Daily Mixed Sets · Set ${cfg.set || 1}`;
+  if (cfg.pack === "p3_2") return `Mixed Ladder · Set ${cfg.set || 1}`;
+  if (cfg.pack === "p3_3") return `Final Practice Test · Set ${cfg.set || 1}`;
   return cfg.pack || "Review";
 }
 
@@ -475,22 +475,18 @@ function syncPlayHeader(data) {
     el.badge.textContent = cfg.mode
       ? cfg.mode
       : cfg.pack === "p1_tagged"
-        ? "1.2 CHECK"
+        ? "TAGGED CHECK"
         : cfg.pack === "p1_mixed"
-          ? "1.3 TEST"
+          ? "UNTAGGED TEST"
           : cfg.pack === "p2_1"
-            ? "2.1"
-            : cfg.pack === "p3_1"
-              ? `3.1 · SET ${cfg.set || 1}`
-              : cfg.pack === "p3_2"
-                ? `3.2 · SET ${cfg.set || 1}`
-                : cfg.pack === "p3_3"
-                  ? `3.3 · SET ${cfg.set || 1}`
-                  : cfg.pack === "pre"
-                    ? `PRE · SET ${cfg.set || 1}`
-                    : cfg.pack
-                      ? cfg.pack.toUpperCase()
-                      : "review";
+            ? "PRACTICE"
+            : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p3_3"
+              ? `SET ${cfg.set || 1}`
+              : cfg.pack === "pre"
+                ? `PRE · SET ${cfg.set || 1}`
+                : cfg.pack
+                  ? cfg.pack.toUpperCase()
+                  : "review";
   }
   const fBadge = $("filter-badge");
   const fSelect = $("filter-select");
@@ -521,21 +517,18 @@ function syncPlayHeader(data) {
     } else if (cfg.mode === "solved") {
       sub.textContent = "Previously solved puzzles for replay.";
     } else if (cfg.pack === "p2_1" && cfg.track === "all") {
-      sub.textContent = "All 2.1 tracks interleaved by ascending rating.";
+      sub.textContent = "All tracks interleaved by ascending rating.";
     } else if (cfg.pack === "p2_1") {
       sub.textContent = "Sorted by ascending rating with a gradual ramp toward the top.";
     } else if (cfg.pack === "p1_tagged") {
-      sub.textContent = "Unrated 50-puzzle motif check with tags visible.";
+      sub.textContent = "Unrated 50-puzzle motif check.";
     } else if (cfg.pack === "p1_mixed") {
-      sub.textContent = "Unrated 100-puzzle shuffled test across all 13 motifs.";
+      sub.textContent = "Unrated 100-puzzle shuffled test.";
     } else if (cfg.pack === "pre") {
       sub.textContent = `Rated set ${cfg.set || 1} of 10 · 6 puzzles · 10:00 per puzzle.`;
-    } else if (cfg.pack === "p3_1") {
-      sub.textContent = `Daily Mixed Set ${cfg.set || 1} · ascending 1200–2500 · themes hidden.`;
-    } else if (cfg.pack === "p3_2") {
-      sub.textContent = `Mixed Ladder Set ${cfg.set || 1} · ascending ~1500–2400 · themes hidden.`;
-    } else if (cfg.pack === "p3_3") {
-      sub.textContent = `Final Practice Test Set ${cfg.set || 1} · ratings and themes hidden until solved.`;
+    } else if (cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p3_3") {
+      const totalSets = deckMeta.sets || (cfg.pack === "p3_1" ? 180 : 51);
+      sub.textContent = `Set ${cfg.set || 1} of ${totalSets} · ${deck.length} puzzles`;
     }
   }
 }
@@ -644,7 +637,7 @@ async function loadPuzzle() {
       : puzzle.pack === "p2_1" || puzzle.pack === "p1_tagged"
         ? primaryTagInfo(puzzle).label.toUpperCase()
         : puzzle.pack === "p1_mixed"
-          ? "1.3 TEST"
+          ? "TEST"
           : "REVIEW";
   el.title.textContent = puzzleTitle();
   const sideName = puzzle.orientation === "w" ? "White" : "Black";

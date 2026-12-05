@@ -82,6 +82,16 @@ async function copyText(text, label) {
 $("copy-fen").addEventListener("click", () => copyText(stepData[current].fen, "FEN"));
 $("copy-pgn").addEventListener("click", () => copyText(stepData[current].pgn, "PGN"));
 
+function redirectWithBack(target) {
+  const back = new URLSearchParams(location.search).get("back");
+  if (!back) {
+    location.href = target;
+    return;
+  }
+  const sep = target.includes("?") ? "&" : "?";
+  location.href = `${target}${sep}back=${encodeURIComponent(back)}`;
+}
+
 document.querySelectorAll(".swap-btn").forEach((btn) => {
   btn.addEventListener("click", async () => {
     const newId = btn.dataset.newId;
@@ -98,7 +108,7 @@ document.querySelectorAll(".swap-btn").forEach((btn) => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Swap failed");
-      location.href = data.redirect;
+      redirectWithBack(data.redirect);
     } catch (err) {
       btn.disabled = false;
       btn.textContent = "Swap in";
@@ -144,7 +154,7 @@ if (restoreBtn) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Restore failed");
-      location.href = data.redirect;
+      redirectWithBack(data.redirect);
     } catch (err) {
       restoreBtn.disabled = false;
       window.toast(err.message || "Restore failed", true);
@@ -179,7 +189,7 @@ if (customForm) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Custom puzzle rejected");
-      location.href = data.redirect;
+      redirectWithBack(data.redirect);
     } catch (err) {
       window.toast(err.message || "Custom puzzle rejected", true);
       button.disabled = false;

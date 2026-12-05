@@ -34,9 +34,9 @@ def deck_title(pack: str, track: str | None, set_no: int | None = None) -> str:
     if pack in packs.SET_PACKS:
         return f"{packs.PACK_TITLES[pack]} · Set {set_no}"
     if pack == packs.P2_1 and track == "all":
-        return "2.1 · All Thematic Practice"
+        return "All Thematic Practice"
     if pack == packs.P2_1 and track:
-        return f"2.1 · {track_label(track)}"
+        return track_label(track)
     return packs.PACK_TITLES[pack]
 
 
@@ -59,16 +59,8 @@ def heading(
                 f"Rated set {set_no} of {len(sets)} · {info['count']} puzzles · "
                 f"{limit // 60}:00 per puzzle."
             )
-        elif packs.shows_rating(pack) and info.get("min_rating") is not None:
-            subtitle = (
-                f"Set {set_no} of {len(sets)} · {info['count']} puzzles · "
-                f"ascending {info['min_rating']}–{info['max_rating']} (themes hidden)."
-            )
         else:
-            subtitle = (
-                f"Set {set_no} of {len(sets)} · {info['count']} puzzles · "
-                "ratings and themes hidden until solved."
-            )
+            subtitle = f"Set {set_no} of {len(sets)} · {info['count']} puzzles"
         return deck_title(pack, track, set_no), subtitle, set_no
     return deck_title(pack, track), packs.PACK_SUBTITLES[pack], None
 
