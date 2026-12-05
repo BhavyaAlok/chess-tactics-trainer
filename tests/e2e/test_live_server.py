@@ -218,6 +218,31 @@ def test_test_decks_hide_answers_metadata(http):
     assert puzzle["rating"] is None and puzzle["themes"] is None
 
 
+def test_prealignment_reveals_rating_and_tags_only_after_a_try(http):
+    hidden = ("rating", "themes", "track", "subtheme")
+    deck = _deck(http, pack="pre", set=9)
+    assert all(item[k] is None for item in deck["items"] for k in hidden)
+    first = deck["items"][0]["id"]
+    assert all(http.get(f"/api/puzzle/{first}").json()["puzzle"][k] is None for k in hidden)
+
+    _play_solution(http, first)
+
+    item = next(i for i in _deck(http, pack="pre", set=9)["items"] if i["id"] == first)
+    assert item["rating"] is not None and item["themes"]
+    assert http.get(f"/api/puzzle/{first}").json()["puzzle"]["rating"] is not None
+
+
+def test_play_page_ships_the_turn_bar_with_a_next_button(http):
+    html = http.get("/play?pack=p2").text
+    assert 'id="turn-bar"' in html and 'id="turn-next-btn"' in html
+
+
+def test_prealignment_hub_lists_ten_sets_without_ratings(http):
+    html = http.get("/prealignment").text
+    assert html.count("data-pre-set=") == 10
+    assert not re.search(r"Rated \d", html)
+
+
 # ------------------------------------------------------------- playability
 
 

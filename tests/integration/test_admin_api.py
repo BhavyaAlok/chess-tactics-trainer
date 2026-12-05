@@ -101,10 +101,20 @@ def test_swapping_a_slot_does_not_disturb_learner_progress(admin_client):
     assert slot["id"] in {i["id"] for i in mistakes["items"]}, "history still resolves"
 
 
-@pytest.mark.parametrize("path", ["/admin/puzzles?pack=p9", "/admin/puzzles?pack=p0_tagged"])
-def test_admin_listing_rejects_non_curriculum_packs(admin_client, path):
+@pytest.mark.parametrize(
+    "path", ["/admin/puzzles?pack=p9", "/admin/puzzles?pack=pre", "/admin/puzzles?pack=p0_learn"]
+)
+def test_admin_listing_rejects_unknown_packs(admin_client, path):
     client, _ = admin_client
     assert client.get(path).status_code == 404
+
+
+@pytest.mark.parametrize("pack", [packs.P0_TAGGED, packs.P0_MIXED])
+def test_admin_listing_includes_phase0_packs(admin_client, pack):
+    client, _ = admin_client
+    page = client.get(f"/admin/puzzles?pack={pack}")
+    assert page.status_code == 200
+    assert store.entries(pack)[0]["id"] in page.text
 
 
 def test_admin_listing_survives_odd_paging_inputs(admin_client):

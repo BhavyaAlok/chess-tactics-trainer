@@ -46,7 +46,7 @@ def admin_home(request: Request):
     return _render(
         request,
         "admin.html",
-        total=sum(len(store.entries(p)) for p in packs.CURRICULUM_PACKS if p in store.packs),
+        total=sum(len(store.entries(p)) for p in admin_catalog.ADMIN_PACKS if p in store.packs),
         swapped=swapped,
         pending_count=len(admin_state.pending_ids()),
         candidate_meta=candidates.meta(),
@@ -120,6 +120,7 @@ def admin_puzzle(
         request,
         "admin_puzzle.html",
         pack=pack,
+        pack_title=packs.PACK_TITLES.get(pack, pack),
         puzzle=display,
         effective=effective,
         original=original,
@@ -195,12 +196,11 @@ def admin_custom(body: CustomIn):
         raise HTTPException(400, str(exc)) from exc
 
     normalised = normalize_fen(puzzle["start_fen"])
-    for key in store.packs:
-        for entry in store.entries(key):
-            if entry.get("slot_id", entry["id"]) == slot_id:
-                continue
-            if normalize_fen(entry["start_fen"]) == normalised:
-                raise HTTPException(409, "that position is already in the packs")
+    for entry in store.live_entries():
+        if entry.get("slot_id", entry["id"]) == slot_id:
+            continue
+        if normalize_fen(entry["start_fen"]) == normalised:
+            raise HTTPException(409, "that position is already in the packs")
 
     admin_state.put_custom(puzzle)
     admin_state.apply_swap(

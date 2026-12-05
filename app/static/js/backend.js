@@ -184,11 +184,15 @@ async function findPhase0Example(exampleId) {
   return null;
 }
 
+// Packs whose rating and tags stay hidden until the puzzle has been tried.
+const REVEAL_WHEN_TRIED = new Set(["pre"]);
+const RATING_HIDDEN = new Set(["p3", "p0_mixed", "pre"]);
+
 function publicPuzzle(puzzle, reveal = false) {
   const pack = puzzle.pack;
   const themes = [...(puzzle.themes || [])].sort();
-  const showThemes = pack === "p1" || pack === "p0_tagged" || pack === "pre" || reveal;
-  const showRating = (pack !== "p3" && pack !== "p0_mixed") || reveal;
+  const showThemes = pack === "p1" || pack === "p0_tagged" || reveal;
+  const showRating = !RATING_HIDDEN.has(pack) || reveal;
   const chess = new Chess(puzzle.start_fen);
   return {
     id: puzzle.id,
@@ -197,8 +201,8 @@ function publicPuzzle(puzzle, reveal = false) {
     orientation: chess.turn(),
     rating: showRating ? puzzle.rating : null,
     themes: showThemes ? themes : null,
-    track: puzzle.track ?? null,
-    subtheme: puzzle.subtheme ?? null,
+    track: showThemes ? puzzle.track ?? null : null,
+    subtheme: showThemes ? puzzle.subtheme ?? null : null,
     track_index: puzzle.track_index ?? null,
     curriculum_index: puzzle.curriculum_index ?? null,
     ladder_index: puzzle.ladder_index ?? null,
@@ -571,8 +575,6 @@ export async function clientPreSets() {
         set_index: setIndex,
         number: setIndex,
         count: 0,
-        min_rating: entry.rating,
-        max_rating: entry.rating,
         solved: 0,
         attempted: 0,
         mistakes: 0,
@@ -580,8 +582,6 @@ export async function clientPreSets() {
       groups.set(setIndex, group);
     }
     group.count += 1;
-    group.min_rating = Math.min(group.min_rating, entry.rating);
-    group.max_rating = Math.max(group.max_rating, entry.rating);
     const state = states.get(entry.id);
     if (state) {
       group.attempted += 1;
@@ -728,19 +728,15 @@ async function handleStaticDeck(params) {
   for (const entry of entries) {
     const state = states.get(entry.id) || null;
     if (!keep(state)) continue;
+    const reveal = Boolean(state) && REVEAL_WHEN_TRIED.has(visiblePack);
+    const showThemes = ["p1", "p0_tagged", "mixed"].includes(visiblePack) || reveal;
     items.push({
       id: entry.id,
       index: items.length,
-      rating: visiblePack !== "p3" && visiblePack !== "p0_mixed" ? entry.rating : null,
-      track: ["p1", "p0_tagged", "pre", "mixed"].includes(visiblePack)
-        ? entry.track || null
-        : null,
-      subtheme: ["p1", "p0_tagged", "pre", "mixed"].includes(visiblePack)
-        ? entry.subtheme || null
-        : null,
-      themes: ["p1", "p0_tagged", "pre", "mixed"].includes(visiblePack)
-        ? [...(entry.themes || [])].sort()
-        : null,
+      rating: !RATING_HIDDEN.has(visiblePack) || reveal ? entry.rating : null,
+      track: showThemes ? entry.track || null : null,
+      subtheme: showThemes ? entry.subtheme || null : null,
+      themes: showThemes ? [...(entry.themes || [])].sort() : null,
       set_index: entry.set_index ?? null,
       set_position: entry.set_position ?? null,
       state: statusOf(state),
@@ -765,7 +761,10 @@ async function staticRequest(path, options = {}) {
     if (!puzzle) throw new Error("unknown puzzle");
     const store = readStore();
     const state = store.tables.puzzle_state.find((s) => s.puzzle_id === puzzleId) || null;
-    return { puzzle: publicPuzzle(puzzle), state };
+    return {
+      puzzle: publicPuzzle(puzzle, Boolean(state) && REVEAL_WHEN_TRIED.has(puzzle.pack)),
+      state,
+    };
   }
   if (pathname === "/api/attempt" && method === "POST") {
     const puzzle = await findPuzzle(body.puzzle_id);

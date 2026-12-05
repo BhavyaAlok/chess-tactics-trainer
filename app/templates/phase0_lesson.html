@@ -82,7 +82,7 @@
   {% for ex in public_examples %}
   <article class="panel-box example-card{% if ex.completed %} is-done{% endif %}" id="example-{{ loop.index }}" data-ex-idx="{{ loop.index0 }}" data-ex-id="{{ ex.id }}">
     <div class="example-board-col">
-      <div class="turn-banner" id="ex-turn-{{ loop.index0 }}">
+      <div class="turn-banner turn-{{ ex.orientation }}" id="ex-turn-{{ loop.index0 }}">
         {% if ex.orientation == 'w' %}
         <span class="turn-shape white-sq" aria-hidden="true"></span><span>White to move</span>
         {% else %}

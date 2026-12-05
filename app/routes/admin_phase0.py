@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from app.content.store import store
 from app.deps import require_admin
+from app.services import admin_catalog
 from app.templating import render
 from tactics.chess_utils import parse_move_tokens
 from tactics.config import PHASE0_CHAPTERS_DIR
@@ -146,11 +147,23 @@ def admin_phase0_chapter(request: Request, track: str):
     notes_text = notes_path.read_text(encoding="utf-8") if notes_path.exists() else ""
     chapters = store.phase0_chapters()
     idx = next(i for i, c in enumerate(chapters) if c["track"] == track)
+    examples = [
+        {
+            "id": ex["id"],
+            "number": ex["example_index"] + 1,
+            "rating": ex["rating"],
+            "themes": ex.get("themes", []),
+            "swapped": bool(ex.get("swapped_from")),
+            "svg": admin_catalog.board_svg(ex["start_fen"], 170, False),
+        }
+        for ex in chapter.get("examples", [])
+    ]
     return render(
         request,
         "admin_phase0_chapter.html",
         active="admin",
         chapter=chapter,
+        examples=examples,
         images=images,
         notes_text=notes_text,
         prev_ch=chapters[idx - 1] if idx > 0 else None,

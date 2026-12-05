@@ -11,7 +11,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app import features
 from app.domain import packs as pack_rules
+from app.domain.game import orientation
+from tactics.chess_utils import compute_tactical_annotations
 from tactics.config import (
     MANIFEST_PATH,
     PACK_FILES,
@@ -47,6 +50,10 @@ class PackStore:
     manifest: dict = field(default_factory=dict)
     learn_chapters: list[dict] = field(default_factory=list)
     learn_by_track: dict[str, dict] = field(default_factory=dict)
+    # Lesson examples as built (per chapter) and by id; the live ones, after
+    # Admin swaps, are in learn_examples_by_id and chapter["examples"].
+    learn_originals: dict[str, list[dict]] = field(default_factory=dict)
+    learn_slots: dict[str, dict] = field(default_factory=dict)
     learn_examples_by_id: dict[str, dict] = field(default_factory=dict)
 
     def load(self) -> "PackStore":
@@ -56,6 +63,8 @@ class PackStore:
         self.effective_by_id.clear()
         self.learn_chapters.clear()
         self.learn_by_track.clear()
+        self.learn_originals.clear()
+        self.learn_slots.clear()
         self.learn_examples_by_id.clear()
         for key, path in PACK_FILES.items():
             if not path.exists():
@@ -66,7 +75,7 @@ class PackStore:
         for key, path in PHASE0_PACK_FILES.items():
             if path.exists():
                 self._read_pack(key, path)
-        if PREALIGNMENT_PACK_FILE.exists():
+        if PREALIGNMENT_PACK_FILE.exists() and features.enabled(features.PREALIGNMENT):
             self._read_pack(pack_rules.PRE, PREALIGNMENT_PACK_FILE)
         if PHASE0_LEARN_FILE.exists():
             self._read_learn_chapters(
@@ -103,9 +112,12 @@ class PackStore:
                 concept.setdefault("status", "draft")
             self.learn_chapters.append(chapter)
             self.learn_by_track[track] = chapter
-            for example in chapter.get("examples", []):
-                example["pack"] = "p0_learn"
-                self.learn_examples_by_id[example["id"]] = example
+            examples = chapter.get("examples", [])
+            for example in examples:
+                example["pack"] = pack_rules.LEARN
+                example["slot_id"] = example["id"]
+                self.learn_slots[example["id"]] = example
+            self.learn_originals[track] = list(examples)
 
     @staticmethod
     def _apply_chapter_override(chapter: dict) -> None:
@@ -152,6 +164,59 @@ class PackStore:
             self.packs[key]["puzzles"] = effective
             for entry in effective:
                 self.effective_by_id[entry["id"]] = entry
+        self._apply_learn_swaps(swaps.get(pack_rules.LEARN, {}), reserved)
+
+    def _apply_learn_swaps(self, swaps: dict[str, str], reserved: set[str]) -> None:
+        """Rebuild each chapter's examples with Admin replacements applied."""
+        taken = reserved | set(self.learn_slots)
+        for chapter in self.learn_chapters:
+            effective: list[dict] = []
+            for slot in self.learn_originals.get(chapter["track"], []):
+                new_id = swaps.get(slot["id"])
+                replacement = (
+                    admin_state.get_custom(new_id) or candidates.get(new_id)
+                    if new_id
+                    else None
+                )
+                if (
+                    replacement is not None
+                    and replacement["id"] not in taken
+                    and replacement["id"] not in self.learn_examples_by_id
+                ):
+                    slot = self._learn_replacement(slot, replacement)
+                effective.append(slot)
+                self.learn_examples_by_id[slot["id"]] = slot
+            chapter["examples"] = effective
+
+    @staticmethod
+    def _learn_replacement(slot: dict, replacement: dict) -> dict:
+        """A lesson example built from ``replacement``, keeping the slot's position."""
+        try:
+            notes = compute_tactical_annotations(
+                replacement["start_fen"], replacement["moves"]
+            )
+        except (ValueError, IndexError):  # e.g. a hand-written line the helper cannot annotate
+            notes = {"arrows": [], "markers": [], "explanation": ""}
+        return {
+            "id": replacement["id"],
+            "track": slot["track"],
+            "example_index": slot["example_index"],
+            "target_rating": slot.get("target_rating"),
+            "rating": replacement["rating"],
+            "fen": replacement["fen"],
+            "start_fen": replacement["start_fen"],
+            "orientation": orientation(replacement["start_fen"]),
+            "moves": list(replacement["moves"]),
+            "solver_moves": list(replacement["solver_moves"]),
+            "themes": sorted(replacement.get("themes") or []),
+            "game_url": replacement.get("game_url") or "",
+            "arrows": notes["arrows"],
+            "markers": notes["markers"],
+            "explanation": notes["explanation"],
+            "pack": pack_rules.LEARN,
+            "slot_id": slot["id"],
+            "swapped_from": slot["id"],
+        }
 
     @staticmethod
     def _replacement_entry(pack: str, slot: dict, replacement: dict) -> dict:
@@ -206,20 +271,13 @@ class PackStore:
         return sorted(entries, key=lambda p: p.get(field_name, 0))
 
     def pre_sets(self) -> list[dict]:
-        """Per-set metadata for the Pre-alignment hub."""
+        """Per-set puzzle counts for the Pre-alignment hub (no ratings: they stay hidden)."""
         entries = self.entries(pack_rules.PRE) if pack_rules.PRE in self.packs else []
-        out: list[dict] = []
-        for set_index in sorted({p.get("set_index", 0) for p in entries}):
-            ratings = [p["rating"] for p in entries if p.get("set_index") == set_index]
-            out.append(
-                {
-                    "set_index": set_index,
-                    "count": len(ratings),
-                    "min_rating": min(ratings),
-                    "max_rating": max(ratings),
-                }
-            )
-        return out
+        counts = Counter(p.get("set_index", 0) for p in entries)
+        return [
+            {"set_index": set_index, "count": counts[set_index]}
+            for set_index in sorted(counts)
+        ]
 
     def pack_totals(self) -> dict[str, int]:
         return {
@@ -248,8 +306,14 @@ class PackStore:
     def phase0_example(self, example_id: str) -> dict | None:
         return self.learn_examples_by_id.get(example_id)
 
+    def live_entries(self):
+        """Every puzzle a learner can currently meet: all packs plus lesson examples."""
+        for pack in self.packs:
+            yield from self.entries(pack)
+        yield from self.learn_examples_by_id.values()
+
     def all_ids(self) -> set[str]:
-        return set(self.by_id)
+        return set(self.by_id) | set(self.learn_slots) | set(self.learn_examples_by_id)
 
     def effective_ids(self) -> set[str]:
         return set(self.effective_by_id)
@@ -258,7 +322,8 @@ class PackStore:
         """Return ``(pack, effective, original_slot)`` for an id.
 
         ``effective`` is None when the puzzle has been swapped out but is still
-        reachable through its original id (for review history).
+        reachable through its original id (for review history). Lesson examples
+        resolve with the pack id ``p0_learn``.
         """
         effective = self.effective_by_id.get(puzzle_id)
         if effective is not None:
@@ -269,6 +334,13 @@ class PackStore:
         original = self.by_id.get(puzzle_id)
         if original is not None:
             return (original["pack"], None, original)
+        live = self.learn_examples_by_id.get(puzzle_id)
+        if live is not None:
+            slot = self.learn_slots.get(live["slot_id"], live)
+            return (pack_rules.LEARN, live, slot)
+        slot = self.learn_slots.get(puzzle_id)
+        if slot is not None:
+            return (pack_rules.LEARN, None, slot)
         return None
 
     def slot_entry(self, pack: str, slot_id: str) -> dict | None:

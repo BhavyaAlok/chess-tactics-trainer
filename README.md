@@ -25,7 +25,7 @@ The home page offers three entry points built from the same puzzle data:
 | Section | Puzzles | Range | Order |
 | --- | ---: | --- | --- |
 | Thematic Learning *(unrated)* | 215 | ~800–1900 | 13 chapters with 65 worked examples, then 50 tagged + 100 untagged drills |
-| Pre-alignment *(rated)* | 60 | 949–2671 | 10 timed sets of 6, normal-distribution ratings across 800–3000 |
+| Pre-alignment *(rated, off by default)* | 60 | 949–2671 | 10 timed sets of 6, normal-distribution ratings across 800–3000; ratings and tags hidden until tried |
 | Thematic Practice *(rated)* | 1,000 | 1200–2446 | 13 category ladders (row-wise), plus an interleaved "All Practice" curriculum |
 | Part 2 *(hidden in UI)* | 1,101 | 1500–2400 | Mixed, strictly ascending rating, motifs hidden |
 | Part 3 *(hidden in UI)* | 1,101 | 1700–2700 | Seeded shuffle, ratings and motifs hidden until solved |
@@ -56,14 +56,23 @@ tagged or untagged practice.
 - **Rebuilding Phase 0 puzzle packs:** `python -m scripts.build_phase0` samples
   from `data/candidates.db` while excluding all Parts 1–3 puzzles.
 
-### Pre-alignment *(rated, timed)*
+### Pre-alignment *(rated, timed, off by default)*
 
 Pre-alignment is a quick placement test between learning the motifs and
 committing to the full Thematic Practice curriculum. Open `/prealignment` to see
 ten sets; each set has six puzzles and links to `/play?pack=pre&set=N`.
 
+**It is hidden unless switched on** (see [Feature switches](#feature-switches)):
+`features.toml` ships with `prealignment = false`, so the page, its API, its
+puzzle pack, its sidebar link, its home card and its static-site pages are all
+absent. Enable it locally with `CTART_FEATURES=prealignment python run.py`.
+
 - **60 puzzles in 10 sets of 6.** Sets are shuffled, not laddered, so each one
   mixes easy and hard positions.
+- **Ratings and tags stay hidden until you try a puzzle.** The hub shows no
+  rating ranges, and the board shows no rating, themes or mate-in hint. Once a
+  puzzle has been solved, missed or revealed, its rating and tags appear (and
+  stay visible when you revisit it).
 - **Ratings 800–3000.** Target ratings are drawn from a normal distribution
   (mean 1900, standard deviation 420) and matched to the closest available
   Lichess puzzle; the pool caps actual ratings at 2800, so the built pack spans
@@ -213,13 +222,41 @@ Build and inspect the static bundle locally anytime:
 python -m scripts.build_static --out dist
 ```
 
+## Feature switches
+
+Whole areas of the app can be hidden without deleting them, so unfinished work
+can be pushed without being exposed. A disabled feature is gone everywhere: its
+pages and API return 404, its puzzle pack is not loaded, it is left out of the
+sidebar and home page, and the GitHub Pages build does not include it.
+
+Resolution order (later wins): built-in default, `features.toml` in the
+repository root, then the `CTART_FEATURES` environment variable.
+
+```bash
+CTART_FEATURES=prealignment python run.py          # force on (PowerShell: $env:CTART_FEATURES="prealignment")
+CTART_FEATURES=prealignment=off python run.py      # force off
+```
+
+| Feature | Default | Controls |
+| --- | --- | --- |
+| `prealignment` | off | `/prealignment`, `/play?pack=pre`, the `pre` puzzle pack, its nav link and home card, and its static pages |
+
+To add one, give it a default in `app/features.py`, gate its routes with
+`Depends(require_feature(...))`, and check `features.<name>` in templates.
+
 ## Admin mode
 
 Open **Admin** in the sidebar (or `/admin`). This is a local curation tool, not a
 separate mode with its own progress: your training history is unchanged.
 
-- **Browse** all 3,202 puzzles with pack, track, rating, text, and status filters
+- **Browse** every puzzle in Parts 1–3 and the Phase 0 tagged check (50) and
+  untagged test (100) with pack, track, rating, text, and status filters
   (`pending`, `swapped`, `solved`, `unsolved`, `mistakes`).
+- **Lesson exercises:** open `/admin/phase0/<chapter>` to see the 5 exercises of
+  a Thematic Learning chapter as board thumbnails. **Review / replace** opens the
+  same viewer, swap finder and custom-FEN form used for packs, and the
+  replacement keeps the exercise's position in the lesson (arrows and the
+  explanation are rebuilt for the new position).
 - **Viewer** replays the full line with board controls, the move list, source
   game, FEN, and external analysis links.
 - **Swap** finds replacement candidates around the same rating, optionally
@@ -360,7 +397,8 @@ commands (`.github/workflows/tests.yml`).
 ```
 app/                 FastAPI app, templates, static assets
   main.py            app factory, lifespan, router wiring
-  deps.py            shared dependencies: admin gate, puzzle_or_404, rule_errors
+  deps.py            shared dependencies: admin gate, feature gate, puzzle_or_404, rule_errors
+  features.py        feature switches (features.toml + CTART_FEATURES)
   templating.py      shared Jinja2 templates & content-hashed asset version
   routes/            HTTP layer, one router per area
     pages.py           home, Pre-alignment hub, Part 1, play, review, stats, analysis, settings
@@ -416,6 +454,7 @@ data/phase0/chapters/ per-chapter Phase 0 theory (`lesson.json`), `notes.md`, sc
 data/progress.db     created on first run (gitignored)
 data/candidates.db   optional Admin replacement pool (gitignored)
 data/admin.json      local Admin swaps/pending/custom FENs (gitignored)
+features.toml        feature switches (Pre-alignment is off by default)
 tests/               unit/ (logic), integration/ (FastAPI TestClient), e2e/ (live server) + shared conftest
 ```
 

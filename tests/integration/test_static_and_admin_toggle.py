@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.content.store import store
 from app.main import app
 from scripts.build_static import build_static
 from tactics.config import PART1_TRACKS
@@ -92,3 +93,34 @@ def test_public_js_files_use_relative_imports():
     for name in ("backend.js", "board_utils.js", "phase0_lesson.js", "play.js", "static_hydrate.js"):
         src = (js_dir / name).read_text(encoding="utf-8")
         assert not re.search(r"""from\s+["']/static/""", src), f"Root-relative import in {name}"
+
+
+def test_static_bundle_omits_prealignment_when_the_feature_is_off(tmp_path, monkeypatch):
+    """The GitHub Pages build is where a disabled feature must not leak."""
+    monkeypatch.setenv("CTART_FEATURES", "prealignment=off")
+    out_dir = tmp_path / "dist"
+    try:
+        summary = build_static(out_dir, base_path="/site")
+    finally:
+        monkeypatch.undo()
+        store.load()
+
+    assert summary["pages"] == 9 + len(PART1_TRACKS)
+    assert not (out_dir / "prealignment").exists()
+    assert not (out_dir / "data/packs/pre.json").exists()
+    meta = json.loads((out_dir / "data/meta.json").read_text(encoding="utf-8"))
+    assert "pre" not in meta["pack_totals"] and "pre" not in meta["pack_meta"]
+    for page in ("index.html", "part1/index.html", "phase0/index.html"):
+        html = (out_dir / page).read_text(encoding="utf-8")
+        assert "/prealignment" not in html and "Pre-alignment" not in html, page
+
+
+def test_static_bundle_hides_prealignment_ratings_and_set_summaries(tmp_path):
+    out_dir = tmp_path / "dist"
+    build_static(out_dir)
+    hub = (out_dir / "prealignment/index.html").read_text(encoding="utf-8")
+    assert "data-pre-set=\"10\"" in hub, "all ten sets are listed"
+    assert not re.search(r"Rated \d", hub)
+    backend = (ROOT / "app/static/js/backend.js").read_text(encoding="utf-8")
+    assert 'RATING_HIDDEN = new Set(["p3", "p0_mixed", "pre"])' in backend
+    assert "min_rating" not in backend.split("clientPreSets")[1].split("export function")[0]

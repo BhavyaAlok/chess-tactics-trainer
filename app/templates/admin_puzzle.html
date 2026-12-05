@@ -6,14 +6,21 @@
     <p class="eyebrow">Admin viewer · {{ pack | upper }}</p>
     <h1 class="mono">{{ puzzle.id }}</h1>
     <p class="muted small">
-      {{ puzzle.track or ('Mixed' if pack == 'p2' else 'Practice test') }} ·
+      {{ puzzle.track or pack_title }} ·
       rating {{ puzzle.rating }} · {{ puzzle.solver_moves | length }} solver move{{ '' if (puzzle.solver_moves | length) == 1 else 's' }}
     </p>
   </div>
   <div class="btn-row">
+    {% if pack == 'p0_learn' %}
+    <a class="btn" href="/admin/phase0/{{ puzzle.track }}">← Chapter</a>
+    {% if effective %}
+    <a class="btn blue sm" href="/phase0/{{ puzzle.track }}">Open lesson</a>
+    {% endif %}
+    {% else %}
     <a class="btn" href="/admin/puzzles">← Browser</a>
     {% if effective %}
     <a class="btn blue sm" href="/play?pack={{ pack }}{% if puzzle.track %}&track={{ puzzle.track }}{% endif %}&start={{ puzzle.id }}">Play this puzzle</a>
+    {% endif %}
     {% endif %}
     <button class="btn sm {% if pending %}yellow{% endif %}" type="button" id="pending-btn" data-pending="{{ '1' if pending else '0' }}" data-slot="{{ slot_id }}">
       {% if pending %}✓ Pending{% else %}Mark pending{% endif %}

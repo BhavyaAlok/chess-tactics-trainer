@@ -20,7 +20,7 @@ GENERIC_THEMES = frozenset(
         "middlegame", "oneMove", "opening", "puzzle", "short", "veryLong",
     }
 )  # fmt: skip
-ADMIN_PACKS = packs.CURRICULUM_PACKS
+ADMIN_PACKS = (*packs.CURRICULUM_PACKS, *packs.PHASE0_PACKS)
 DEFAULT_PER_PAGE = 50
 
 

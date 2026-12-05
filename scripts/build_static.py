@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 from app.content import admin_state
-from app.content.store import PackStore
+from app.content.store import store
 from app.domain import packs
 from app.services import views
 from app.templating import APP_DIR, render_html
@@ -107,7 +107,7 @@ def _serialize_puzzle(entry: dict) -> dict:
 def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     """Render static HTML, copy public assets, and export pack/lesson JSON."""
     clean_base = base_path.rstrip("/")
-    store = PackStore().load()
+    store.load()
 
     if out_dir.exists():
         shutil.rmtree(out_dir)
@@ -200,15 +200,6 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p0_total},
         },
         {
-            "key": "pre",
-            "title": "Pre-alignment",
-            "subtitle": "10 sets · 60 puzzles",
-            "blurb": "",
-            "href": "/prealignment",
-            "progress": d["per_pack"].get("pre", {}),
-            "meta": store.meta("pre") if "pre" in store.packs else {},
-        },
-        {
             "key": "p1",
             "title": "Thematic Practice",
             "subtitle": f"{len(PART1_TRACKS)} tracks",
@@ -218,6 +209,20 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "meta": store.meta("p1"),
         },
     ]
+    pre_enabled = packs.PRE in store.packs  # only loaded when the feature is on
+    if pre_enabled:
+        home_cards.insert(
+            1,
+            {
+                "key": "pre",
+                "title": "Pre-alignment",
+                "subtitle": "10 sets · 60 puzzles",
+                "blurb": "",
+                "href": "/prealignment",
+                "progress": d["per_pack"].get("pre", {}),
+                "meta": store.meta("pre"),
+            },
+        )
 
     def _page(template: str, **ctx) -> str:
         return render_html(
@@ -238,15 +243,16 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     _emit("index.html", _page("home.html", d=d, cards=home_cards, active="home"))
 
     # No learner progress at build time: the browser hydrates it from localStorage.
-    _emit(
-        "prealignment/index.html",
-        _page(
-            "prealignment.html",
-            d=d,
-            active="pre",
-            **views.prealignment_overview({}),
-        ),
-    )
+    if pre_enabled:
+        _emit(
+            "prealignment/index.html",
+            _page(
+                "prealignment.html",
+                d=d,
+                active="pre",
+                **views.prealignment_overview({}),
+            ),
+        )
 
     _emit(
         "phase0/index.html",

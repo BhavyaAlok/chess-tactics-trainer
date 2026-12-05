@@ -61,6 +61,28 @@
   </form>
 </section>
 
+<section class="panel-box" style="margin-bottom: 20px" id="exercises">
+  <h2 style="margin-bottom: 4px">Exercises ({{ examples | length }})</h2>
+  <p class="muted small" style="margin-bottom: 12px">
+    Not happy with an exercise? Open it to browse similar-rated replacements or
+    enter your own FEN. Swaps are saved in <span class="mono">data/admin.json</span>
+    and can be restored at any time.
+  </p>
+  <div class="candidate-grid">
+    {% for ex in examples %}
+    <a class="candidate" href="/admin/puzzle/{{ ex.id }}" data-example-id="{{ ex.id }}" style="text-decoration:none; color:inherit">
+      <div class="candidate-board">{{ ex.svg | safe }}</div>
+      <div class="candidate-body">
+        <div class="candidate-rating"><b>Exercise {{ ex.number }}</b></div>
+        <div class="small muted">rating <span class="mono">{{ ex.rating }}</span>{% if ex.swapped %} · <span class="badge yellow">swapped</span>{% endif %}</div>
+        <div class="tiny muted mono" style="margin-top:4px">{{ ex.id }}</div>
+        <span class="tiny" style="margin-top:auto; color:var(--blue)">Review / replace →</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
 <div class="section-head" style="margin-bottom: 12px">
   <h2>Concept Diagrams (<span id="concept-count">{{ chapter.concepts | length }}</span>)</h2>
   <button class="btn primary sm" type="button" id="add-concept-btn">+ Add concept</button>

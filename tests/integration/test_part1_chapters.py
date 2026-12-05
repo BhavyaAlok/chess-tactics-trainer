@@ -137,7 +137,8 @@ def test_board_annotations_and_ui_themes_wired(isolated_client):
     assert "clear-arrows-btn" in play_html
     assert "nav-first" in play_html and "nav-prev" in play_html
     assert "browse-deck-head-btn" in play_html and "deck-jump-input" in play_html
-    assert 'class="turn-banner"' in play_html
+    assert 'id="turn-bar"' in play_html and 'id="turn-next-btn"' in play_html
+    assert 'class="turn-banner turn-bar"' in play_html
     assert "annotator: true" in PLAY_JS.read_text(encoding="utf-8")
     assert "RightClickAnnotator" in BOARD_UTILS_JS.read_text(encoding="utf-8")
 

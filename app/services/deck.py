@@ -91,11 +91,12 @@ def _review_entries(mode: str) -> list[dict]:
 
 
 def _deck_item(entry: dict, index: int, state: dict | None, visible: str) -> dict:
-    show_themes = packs.shows_themes(visible)
+    reveal = state is not None and packs.reveals_when_tried(visible)
+    show_themes = packs.shows_themes(visible, reveal=reveal)
     return {
         "id": entry["id"],
         "index": index,
-        "rating": entry["rating"] if packs.shows_rating(visible) else None,
+        "rating": entry["rating"] if packs.shows_rating(visible, reveal=reveal) else None,
         "track": entry.get("track") if show_themes else None,
         "subtheme": entry.get("subtheme") if show_themes else None,
         "themes": sorted(entry.get("themes") or []) if show_themes else None,

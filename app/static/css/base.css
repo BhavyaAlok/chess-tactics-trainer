@@ -260,17 +260,33 @@ code, .mono { font-family: var(--mono); }
 .turn-banner {
   max-width: 620px;
   margin: 0 auto 10px;
-  padding: 9px 14px;
+  padding: 10px 14px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
+  letter-spacing: 0.01em;
+  text-align: center;
   color: var(--text);
 }
+/* The side to move gets its own colours so it reads at a glance. */
+:root .turn-banner.turn-w { background: #ffffff; color: #161616; border-color: #bdbdbd; }
+:root .turn-banner.turn-b { background: #1d1d1f; color: #f4f4f4; border-color: #000000; }
+.turn-banner.turn-b .turn-shape.black-tri { border-bottom-color: #ffffff; filter: none; }
+/* Play page: label centred, with room on the right for the Next button. */
+.turn-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  min-height: 52px;
+}
+.turn-bar .turn-label { grid-column: 2; display: inline-flex; align-items: center; gap: 10px; }
+.turn-bar .turn-next { grid-column: 3; justify-self: end; min-width: 0; white-space: nowrap; }
+.turn-bar .turn-next[hidden] { display: none; }
 .turn-banner .turn-shape.white-sq {
   width: 15px;
   height: 15px;
@@ -709,6 +725,8 @@ code, .mono { font-family: var(--mono); }
 }
 @media (max-width: 520px) {
   .panel-actions { grid-template-columns: 1fr 1fr; }
+  .turn-banner { font-size: 16px; padding: 8px 10px; }
+  .turn-bar .turn-next { padding: 6px 10px; font-size: 13px; }
   .summary-grid { grid-template-columns: 1fr 1fr; }
   .grid-2 { grid-template-columns: 1fr; }
   .stat-strip { grid-template-columns: 1fr 1fr; }
