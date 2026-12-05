@@ -50,6 +50,9 @@ Notable changes to Chess Tactics Player, newest first.
 
 ### Fixes
 
+- Excluded `opentelemetry-api` 1.46.0 in `requirements.txt`: that release breaks
+  FastAPI request handling (`get_logger()` signature error), which failed every
+  `TestClient` test in CI. 1.46.1 fixes it.
 - Importing a malformed progress file (non-list tables, non-object rows,
   rows that violate the schema) now returns HTTP 400 and leaves existing
   progress untouched instead of failing with a server error.

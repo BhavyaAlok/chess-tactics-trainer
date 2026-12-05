@@ -1,4 +1,6 @@
 fastapi>=0.115
+# opentelemetry-api 1.46.0 breaks FastAPI's request handling (get_logger() signature); fixed in 1.46.1.
+opentelemetry-api!=1.46.0
 uvicorn>=0.32
 jinja2>=3.1
 python-chess>=1.999
