@@ -293,6 +293,7 @@ def exercise_cell(
         f'<div class="num"><span>{exercise.number}</span>{kind_html}</div>'
         f'{board_html(exercise.fen, f"e{exercise.number}-", theme_name=theme_name, pieces=pieces)}'
         f'<div class="stm stm-{side_class(exercise.fen)}">{esc(side_name(exercise.fen))}</div>'
+        '<div class="solution-lines" aria-hidden="true"><div></div><div></div></div>'
         f"</div>"
     )
 
@@ -311,7 +312,7 @@ def sheet_html(
         for ex in exercises
     )
     return (
-        f'<section class="sheet">'
+        '<section class="sheet">'
         f'<p class="kicker">{esc(kicker)}</p>'
         f"<h2>{esc(title)}</h2>"
         f'<p class="detail">{esc(detail)}</p>'
@@ -445,11 +446,14 @@ p {{ margin: 0 0 2.5mm; }}
 .grid {{
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4mm 3.5mm;
+  gap: 4mm 7mm;
 }}
-.cell {{ break-inside: avoid; text-align: center; }}
+.cell {{ break-inside: avoid; text-align: center; width: 54mm; justify-self: center; }}
+.solution-lines {{ margin: 0 1mm; }}
+.solution-lines > div {{ height: 6mm; border-bottom: 0.75pt dotted #555; }}
 .num {{
   display: flex;
+  min-height: 5mm;
   justify-content: space-between;
   align-items: baseline;
   gap: 2mm;

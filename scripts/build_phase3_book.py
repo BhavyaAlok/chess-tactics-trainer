@@ -45,7 +45,7 @@ PHASE3_CSS = """
 .grid-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0 3.5mm;
+  gap: 0 7mm;
   margin-bottom: 4mm;
   break-inside: avoid;
 }

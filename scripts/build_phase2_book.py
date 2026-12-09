@@ -185,9 +185,25 @@ def main() -> None:
     parser.add_argument("--pieces", choices=PIECES_CHOICES, default="cburnett", help="Piece set (default: cburnett).")
     parser.add_argument("--out", type=Path, help="Explicit PDF output path.")
     parser.add_argument("--keep-html", action="store_true", help="Also write the print HTML next to the PDF.")
+    parser.add_argument("--sample", action="store_true", help="Print one 3×3 worksheet with space for handwritten solutions.")
     args = parser.parse_args()
     self_check()
     sections = build_tracks()
+    if args.sample:
+        track = sections[0]
+        exercises = track.exercises[:9]
+        title = "Phase 2 · Thematic Practice"
+        sheet = sheet_html(
+            title, track.label, f"Exercises {span_text(exercises)}", exercises,
+            theme_name=args.theme, pieces=args.pieces,
+        )
+        document = wrap_document(title, title, sheet, theme_name=args.theme)
+        target = args.out or default_themed_path(ROOT / "books" / "_preview" / "phase2-worksheet.pdf", args.theme)
+        out, pages, _ = write_and_print(document, target, args.keep_html, "phase2-worksheet.html")
+        if pages != 1:
+            raise SystemExit(f"Expected a one-page worksheet, got {pages} pages.")
+        print(f"Wrote {out} ({pages} page, {len(exercises)} exercises).")
+        return
     document = render_html(sections, theme_name=args.theme, pieces=args.pieces)
     target = args.out or default_themed_path(ROOT / "books" / "phase2-practice.pdf", args.theme)
     out, pages, kept = write_and_print(document, target, args.keep_html, "phase2-practice.html")

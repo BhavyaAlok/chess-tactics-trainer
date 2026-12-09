@@ -41,13 +41,14 @@ PHASE1_CSS = """
 .look li { margin: 0 0 1mm; }
 .concept {
   display: grid;
-  grid-template-columns: 1fr 68mm;
+  grid-template-columns: minmax(0, 1fr) 68mm;
   column-gap: 6mm;
   margin: 5mm 0 2mm;
   padding-top: 3mm;
   border-top: 0.4pt solid #e4d8c4;
   break-inside: avoid;
 }
+.concept-copy, .concept .caption { overflow-wrap: anywhere; }
 .concept .board { grid-column: 2; grid-row: 1; }
 .concept .caption {
   grid-column: 1 / -1;
