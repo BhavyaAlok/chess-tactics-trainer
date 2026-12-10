@@ -3,9 +3,8 @@
 - 3.1 Daily Mixed Sets: 1,101 puzzles across 180 sets (random 5/6/7 puzzles per
   set) sampled from data/candidates.db using only puzzles matching the 13
   tracks + subtags. Each set climbs across 1200–2500.
-- 3.2 Mixed Ladder & 3.3 Final Practice Test: keeps the exact existing 1,101
-  puzzles from part2.json and part3.json (no rebuild) and arranges them into
-  51 ascending sets: 5x10, 10x20, 25x10, 50x10, 101x1.
+- 3.2 Mixed Ladder & 3.3 Final Practice Test: keep the existing puzzle order
+  and split each pack into a 3-puzzle Starter Set and 122 sets of 9.
 """
 from __future__ import annotations
 
@@ -17,8 +16,6 @@ from pathlib import Path
 
 from .config import (
     CANDIDATES_DB,
-    DATA_DIR,
-    MANIFEST_PATH,
     PACK_DIR,
     PART1_TRACKS,
     PREALIGNMENT_PACK_FILE,
@@ -41,13 +38,9 @@ PHASE3_1_EXTRA_BANDS = (1, 2, 3)  # 1400-1599, 1600-1899, 1900-2299
 PHASE3_1_SIZE_COUNTS: tuple[tuple[int, int], ...] = ((5, 49), (6, 61), (7, 70))
 PHASE3_1_MAX_SOLVER_MOVES = 5
 
-# 5*10 + 10*20 + 25*10 + 50*10 + 101*1 = 1,101 puzzles across 51 sets.
-PHASE3_LADDER_SET_GROUPS: tuple[tuple[int, int], ...] = (
-    (5, 10),
-    (10, 20),
-    (25, 10),
-    (50, 10),
-    (101, 1),
+PHASE3_LADDER_SET_GROUPS: tuple[tuple[int, int], ...] = ((3, 1), (9, 122))
+PHASE3_LADDER_SET_DESCRIPTION = ", ".join(
+    f"{size}x{count}" for size, count in PHASE3_LADDER_SET_GROUPS
 )
 
 
@@ -100,49 +93,28 @@ def _existing_reserved() -> tuple[set[str], set[str]]:
 def arrange_into_ladder_sets(
     puzzles: list[dict], *, groups: tuple[tuple[int, int], ...] = PHASE3_LADDER_SET_GROUPS
 ) -> tuple[list[dict], list[dict]]:
-    """Assign existing puzzles into ascending mini-ladder sets without replacing any puzzle."""
+    """Split the existing puzzle sequence into contiguous sets."""
     expected_total = sum(size * count for size, count in groups)
     if len(puzzles) != expected_total:
         raise ValueError(f"Expected {expected_total} puzzles, got {len(puzzles)}")
 
-    # Build (set_index, set_size, slot_fraction) in exact set order.
-    set_defs: list[tuple[int, int, str]] = []
-    slots: list[tuple[float, int]] = []
-    set_index = 1
-    for size, count in groups:
-        label = f"{size}-puzzle set"
-        for _ in range(count):
-            set_defs.append((set_index, size, label))
-            for j in range(size):
-                frac = j / (size - 1) if size > 1 else 0.5
-                slots.append((frac, set_index))
-            set_index += 1
-
-    # Pair rating-sorted puzzles against quantile-sorted slots so every single
-    # set spans evenly from the lowest rating to the highest rating.
-    ordered_puzzles = sorted(puzzles, key=lambda p: (p["rating"], p["id"]))
-    ordered_slots = sorted(slots, key=lambda s: (s[0], s[1]))
-    by_set: dict[int, list[dict]] = {s_idx: [] for s_idx, _, _ in set_defs}
-    for puzzle, (_, s_idx) in zip(ordered_puzzles, ordered_slots):
-        by_set[s_idx].append(dict(puzzle))
-
     arranged: list[dict] = []
     set_summaries: list[dict] = []
-    for s_idx, size, label in set_defs:
-        items = sorted(by_set[s_idx], key=lambda p: (p["rating"], p["id"]))
-        for pos, item in enumerate(items, start=1):
-            item["set_index"] = s_idx
-            item["set_position"] = pos
-            arranged.append(item)
-        set_summaries.append(
-            {
-                "set_index": s_idx,
-                "count": len(items),
-                "group": label,
-                "min_rating": items[0]["rating"],
-                "max_rating": items[-1]["rating"],
-            }
-        )
+    for size, count in groups:
+        for _ in range(count):
+            set_index = len(set_summaries) + 1
+            offset = len(arranged)
+            items = puzzles[offset:offset + size]
+            for position, item in enumerate(items, start=1):
+                arranged.append({**item, "set_index": set_index, "set_position": position})
+            set_summaries.append(
+                {
+                    "set_index": set_index,
+                    "count": size,
+                    "min_rating": min(item["rating"] for item in items),
+                    "max_rating": max(item["rating"] for item in items),
+                }
+            )
     return arranged, set_summaries
 
 
@@ -282,13 +254,13 @@ def build_phase3_1_pack(
 
 
 def build_all(pack_dir: Path = PACK_DIR) -> dict:
-    """Create phase3_1.json (new) and phase3_2.json / phase3_3.json (rearranged from part2/part3)."""
-    p2_src = pack_dir / "part2.json"
+    """Build Phase 3.1 and regroup the existing Phase 3.2 and 3.3 packs."""
+    p2_src = pack_dir / "phase3_2.json"
     if not p2_src.exists():
-        p2_src = pack_dir / "phase3_2.json"
-    p3_src = pack_dir / "part3.json"
+        p2_src = pack_dir / "part2.json"
+    p3_src = pack_dir / "phase3_3.json"
     if not p3_src.exists():
-        p3_src = pack_dir / "phase3_3.json"
+        p3_src = pack_dir / "part3.json"
 
     p2_payload = json.loads(p2_src.read_text(encoding="utf-8"))
     p3_payload = json.loads(p3_src.read_text(encoding="utf-8"))
@@ -303,7 +275,7 @@ def build_all(pack_dir: Path = PACK_DIR) -> dict:
             **p2_payload.get("meta", {}),
             "count": len(p2_arranged),
             "sets": len(p2_sets),
-            "set_groups": "5x10, 10x20, 25x10, 50x10, 101x1",
+            "set_groups": PHASE3_LADDER_SET_DESCRIPTION,
         },
         "puzzles": p2_arranged,
     }
@@ -318,7 +290,7 @@ def build_all(pack_dir: Path = PACK_DIR) -> dict:
             **p3_payload.get("meta", {}),
             "count": len(p3_arranged),
             "sets": len(p3_sets),
-            "set_groups": "5x10, 10x20, 25x10, 50x10, 101x1",
+            "set_groups": PHASE3_LADDER_SET_DESCRIPTION,
         },
         "puzzles": p3_arranged,
     }

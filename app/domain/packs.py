@@ -36,6 +36,10 @@ CURRICULUM_PACKS = (P2_1, *PHASE3_PACKS)
 TRAINING_PACKS = (PRE, *CURRICULUM_PACKS)
 SET_PACKS = frozenset({PRE, *PHASE3_PACKS})
 
+
+def set_label(pack: str, number: int) -> str:
+    return "Starter Set" if pack in (P3_2, P3_3) and number == 1 else f"Set {number}"
+
 # Review lists mix puzzles from every pack; they are shown after a puzzle was
 # attempted, so they behave like a pack that reveals everything.
 MIXED_VIEW = "mixed"

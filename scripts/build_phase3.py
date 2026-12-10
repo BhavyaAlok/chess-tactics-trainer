@@ -1,4 +1,4 @@
-"""Build Phase 3 packs (3.1 from candidates.db, 3.2/3.3 set-arranged from part2/part3)."""
+"""Build the daily sets and regroup the existing Phase 3.2 and 3.3 packs."""
 from __future__ import annotations
 
 from tactics.phase3 import build_all

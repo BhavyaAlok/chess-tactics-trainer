@@ -10,6 +10,7 @@ import {
   clientRating,
   finishSync,
   isStaticMode,
+  setLabel,
 } from "./backend.js";
 import {
   ARROW_TYPE,
@@ -309,8 +310,8 @@ function deckTitle() {
       : "All Thematic Practice";
   }
   if (cfg.pack === "p3_1") return `Daily Mixed Sets · Set ${cfg.set || 1}`;
-  if (cfg.pack === "p3_2") return `Mixed Ladder · Set ${cfg.set || 1}`;
-  if (cfg.pack === "p3_3") return `Final Practice Test · Set ${cfg.set || 1}`;
+  if (cfg.pack === "p3_2") return `Mixed Ladder · ${setLabel(cfg.pack, cfg.set || 1)}`;
+  if (cfg.pack === "p3_3") return `Final Practice Test · ${setLabel(cfg.pack, cfg.set || 1)}`;
   return cfg.pack || "Review";
 }
 
@@ -334,7 +335,7 @@ function puzzleTitle() {
   if (!puzzle) return "Loading…";
   if (SET_PACKS.has(puzzle.pack)) {
     const set = puzzle.set_index || cfg.set || 1;
-    return `Set ${set} · Puzzle ${puzzle.set_position || idx + 1}`;
+    return `${setLabel(puzzle.pack, set)} · Puzzle ${puzzle.set_position || idx + 1}`;
   }
   if (puzzle.pack === "p2_1" || puzzle.pack === "p1_tagged") return `Puzzle #${idx + 1}`;
   if (puzzle.pack === "p1_mixed") return `Test puzzle #${idx + 1}`;
@@ -527,7 +528,7 @@ function syncPlayHeader(data) {
     } else if (cfg.pack === "pre") {
       sub.textContent = `Rated set ${cfg.set || 1} of 10 · 6 puzzles · 10:00 per puzzle.`;
     } else if (cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p3_3") {
-      const totalSets = deckMeta.sets || (cfg.pack === "p3_1" ? 180 : 51);
+      const totalSets = deckMeta.sets || (cfg.pack === "p3_1" ? 180 : 123);
       sub.textContent = `Set ${cfg.set || 1} of ${totalSets} · ${deck.length} puzzles`;
     }
   }

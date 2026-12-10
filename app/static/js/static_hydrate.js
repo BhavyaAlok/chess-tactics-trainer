@@ -13,6 +13,7 @@ import {
   isStaticMode,
   loadStaticMeta,
   lookupPuzzle,
+  setLabel,
 } from "./backend.js";
 
 function escapeHtml(value) {
@@ -241,7 +242,8 @@ async function hydratePhase3(meta) {
   const cta = document.getElementById("p3-merged-cta");
   if (cta && next) {
     cta.href = appUrl(`/play?pack=${pack}&set=${next.number}`);
-    cta.textContent = merged.solved ? `Continue set ${next.number}` : "Start set 1";
+    const label = setLabel(pack, next.number);
+    cta.textContent = `${merged.solved ? "Continue" : "Start"} ${label === "Starter Set" ? "the Starter Set" : label.toLowerCase()}`;
   }
 
   document.querySelectorAll("[data-p3-set]").forEach((card) => {

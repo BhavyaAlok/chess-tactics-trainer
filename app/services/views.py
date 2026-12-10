@@ -172,31 +172,13 @@ def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
         sets.append(
             {
                 "number": set_index,
+                "label": packs.set_label(pack, set_index),
                 "count": len(items),
                 "solved": sum(1 for s in set_states if s and s["solved"]),
                 "attempted": sum(1 for s in set_states if s),
                 "mistakes": sum(1 for s in set_states if s and s["wrong"] and not s["solved"]),
             }
         )
-
-    if pack in (packs.P3_2, packs.P3_3):
-        group_map: dict[int, list[dict]] = {}
-        for s in sets:
-            group_map.setdefault(s["count"], []).append(s)
-        labels = {
-            5: "Set of 5s",
-            10: "Set of 10s",
-            25: "Set of 25s",
-            50: "Set of 50s",
-            101: "Set of 101",
-        }
-        groups = [
-            {"label": labels.get(size, f"Set of {size}"), "sets": group_map[size]}
-            for size in (5, 10, 25, 50, 101)
-            if size in group_map
-        ]
-    else:
-        groups = [{"label": "", "sets": sets}]
 
     merged = {
         "total": sum(s["count"] for s in sets),
@@ -212,7 +194,7 @@ def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
         "pack": pack,
         "title": packs.PACK_TITLES[pack],
         "sets": sets,
-        "groups": groups,
+        "next_set_label": packs.set_label(pack, next_set),
         "merged": merged,
         "next_set": next_set,
     }
