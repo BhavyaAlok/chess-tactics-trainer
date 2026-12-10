@@ -28,8 +28,8 @@ The home page offers three main phases (`1.1–1.3`, `2.1`, and `3.1–3.3`):
 | **1. Learning** *(1.1–1.3, unrated)* | 215 | ~800–1900 | `1.1` 13 chapters (65 examples), `1.2` 50 tagged drills, `1.3` 100 untagged drills |
 | **2. Practice** *(2.1, rated)* | 1,000 | 1200–2446 | 13 category ladders, plus an interleaved "All Thematic Practice" curriculum |
 | **3.1 Daily Mixed Sets** *(rated)* | 1,101 | 1200–2500 | 180 sets (random 5–7 puzzles/set), ascending per set, 13-track+subtag pool, themes hidden |
-| **3.2 Mixed Ladder** *(rated)* | 1,101 | 1500–2400 | 51 sets (`5×10, 10×20, 25×10, 50×10, 101×1`), ascending per set, themes hidden |
-| **3.3 Final Practice Test** *(rated)* | 1,101 | 1700–2700 | 51 sets (`5×10, 10×20, 25×10, 50×10, 101×1`), ascending per set, ratings & themes hidden until solved |
+| **3.2 Mixed Ladder** *(rated)* | 1,101 | 1500–2400 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, themes hidden |
+| **3.3 Final Practice Test** *(rated)* | 1,101 | 1700–2700 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, ratings & themes hidden until solved |
 | Pre-alignment *(footer, off by default)* | 60 | 949–2671 | 10 timed sets of 6 (`pre`), ratings and tags hidden until tried |
 
 All puzzles across Phases 1–3 and Pre-alignment are unique by Lichess puzzle ID

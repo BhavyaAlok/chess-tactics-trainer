@@ -2,6 +2,12 @@
 
 Notable changes to Chess Tactics Player, newest first.
 
+## 2026-12-10
+
+- **Phase 3.2 and 3.3 set sizes.** Each phase starts with a 3-puzzle Starter
+  Set followed by 122 sets of 9. All 1,101 puzzles in each phase keep their
+  existing order.
+
 ## 2026-12-05
 
 ### Publishing Admin edits to packs (`bake_admin`)

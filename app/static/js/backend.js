@@ -56,6 +56,12 @@ export function isStaticMode() {
   return Boolean(window.CTP?.staticMode);
 }
 
+export function setLabel(pack, number) {
+  return (pack === "p3_2" || pack === "p3_3") && Number(number) === 1
+    ? "Starter Set"
+    : `Set ${number}`;
+}
+
 export function appUrl(path) {
   const clean = path.startsWith("/") ? path : `/${path}`;
   return `${basePath()}${clean}`;
@@ -730,7 +736,7 @@ async function handleStaticDeck(params) {
         )
         .filter((p) => (p.set_index || 1) === setNumber);
       if (!entries.length) throw new Error("unknown set");
-      title = `${TITLES[pack] || pack} · Set ${setNumber}`;
+      title = `${TITLES[pack] || pack} · ${setLabel(pack, setNumber)}`;
     } else if (pack === "p2_1" && track === "all") {
       entries = [...entries].sort((a, b) => (a.curriculum_index || 0) - (b.curriculum_index || 0));
       title = "All Thematic Practice";

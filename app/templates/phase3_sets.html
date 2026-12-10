@@ -25,21 +25,17 @@
     <div class="progress-row"><span id="p3-merged-count">{{ merged.solved }} / {{ merged.total }}</span><span id="p3-merged-pct">{{ pct | round(0) | int }}%</span></div>
     <div class="bar"><span id="p3-merged-bar" style="width: {{ pct }}%"></span></div>
     <div class="btn-row" style="margin-top: 12px">
-      <a class="btn primary" id="p3-merged-cta" href="{{ url('/play?pack=' ~ pack ~ '&set=' ~ next_set) }}">{% if merged.solved %}Continue set {{ next_set }}{% else %}Start set 1{% endif %}</a>
+      <a class="btn primary" id="p3-merged-cta" href="{{ url('/play?pack=' ~ pack ~ '&set=' ~ next_set) }}">{{ "Continue" if merged.solved else "Start" }} {{ "the Starter Set" if next_set_label == "Starter Set" else next_set_label | lower }}</a>
     </div>
   </div>
 </section>
 
-{% for grp in groups %}
-{% if grp.label %}
-<h2 style="font-size: 16px; margin: 20px 0 10px">{{ grp.label }}</h2>
-{% endif %}
 <div class="track-grid">
-  {% for s in grp.sets %}
+  {% for s in sets %}
   {% set spct = (s.solved / s.count * 100) if s.count else 0 %}
   <a class="track" href="{{ url('/play?pack=' ~ pack ~ '&set=' ~ s.number) }}" data-p3-pack="{{ pack }}" data-p3-set="{{ s.number }}" data-count="{{ s.count }}">
     <div class="head">
-      <span class="name">Set {{ s.number }}</span>
+      <span class="name">{{ s.label }}</span>
       <span class="num">of {{ sets | length }}</span>
     </div>
     <div class="range" data-p3-set-range>
@@ -50,5 +46,4 @@
   </a>
   {% endfor %}
 </div>
-{% endfor %}
 {% endblock %}

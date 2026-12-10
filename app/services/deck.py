@@ -32,7 +32,7 @@ def resolve_set(pack: str, set_no: int | None) -> int:
 
 def deck_title(pack: str, track: str | None, set_no: int | None = None) -> str:
     if pack in packs.SET_PACKS:
-        return f"{packs.PACK_TITLES[pack]} · Set {set_no}"
+        return f"{packs.PACK_TITLES[pack]} · {packs.set_label(pack, set_no)}"
     if pack == packs.P2_1 and track == "all":
         return "All Thematic Practice"
     if pack == packs.P2_1 and track:

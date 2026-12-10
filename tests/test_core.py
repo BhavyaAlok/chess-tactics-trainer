@@ -156,24 +156,30 @@ def test_phase3_1_has_180_ascending_daily_sets_with_hidden_themes(http):
     assert http.get("/api/deck", params={"pack": "p3_1", "set": 181}).status_code == 404
 
 
-def test_phase3_2_and_3_3_have_51_ascending_sets_and_visibility_rules(http):
-    expected_counts = (
-        [5] * 10 + [10] * 20 + [25] * 10 + [50] * 10 + [101]
-    )
-    for pack, show_rating in (("p3_2", True), ("p3_3", False)):
-        seen_ids: set[str] = set()
-        for set_no in (1, 11, 31, 41, 51):
-            deck = http.get("/api/deck", params={"pack": pack, "set": set_no}).json()
-            assert deck["count"] == expected_counts[set_no - 1]
-            assert all(i["themes"] is None for i in deck["items"])
-            if show_rating:
-                ratings = [i["rating"] for i in deck["items"]]
-                assert ratings == sorted(ratings) and ratings[0] < ratings[-1]
-            else:
-                assert all(i["rating"] is None for i in deck["items"])
-            seen_ids.update(i["id"] for i in deck["items"])
-        assert len(seen_ids) == sum(expected_counts[s - 1] for s in (1, 11, 31, 41, 51))
-    assert http.get("/api/deck", params={"pack": "p3_2", "set": 52}).status_code == 404
+def test_phase3_2_and_3_3_have_starter_then_nine_puzzle_sets(http):
+    expected_counts = [3] + [9] * 122
+    for section, show_rating in ((2, True), (3, False)):
+        pack = f"p3_{section}"
+        page = http.get(f"/phase3/{section}")
+        assert page.status_code == 200
+        assert ">Starter Set</span>" in page.text
+        assert 'data-p3-set="123" data-count="9"' in page.text
+
+        ids = []
+        for set_no, count in enumerate(expected_counts, start=1):
+            response = http.get("/api/deck", params={"pack": pack, "set": set_no})
+            assert response.status_code == 200
+            deck = response.json()
+            assert deck["count"] == count
+            if set_no == 1:
+                assert deck["title"].endswith("Starter Set")
+            for position, item in enumerate(deck["items"], start=1):
+                assert (item["set_index"], item["set_position"]) == (set_no, position)
+                assert item["themes"] is None
+                assert (item["rating"] is not None) == show_rating
+                ids.append(item["id"])
+        assert len(ids) == len(set(ids)) == 1101
+        assert http.get("/api/deck", params={"pack": pack, "set": 124}).status_code == 404
 
 
 def test_disabled_feature_hides_prealignment_everywhere(state_dir, monkeypatch):
@@ -573,7 +579,11 @@ def test_static_build_excludes_admin_and_respects_disabled_feature(tmp_path, mon
     for pack in ("p1_tagged", "p1_mixed", "p2_1", "p3_1", "p3_2", "p3_3"):
         assert (out_on / f"data/packs/{pack}.json").exists(), pack
     for sub in (1, 2, 3):
-        assert (out_on / f"phase3/{sub}/index.html").exists()
+        page = (out_on / f"phase3/{sub}/index.html").read_text(encoding="utf-8")
+        if sub in (2, 3):
+            assert ">Starter Set</span>" in page
+            assert 'data-p3-set="1" data-count="3"' in page
+            assert 'data-p3-set="123" data-count="9"' in page
     meta = json.loads((out_on / "data/meta.json").read_text(encoding="utf-8"))
     assert len(meta["active_ids"]) == sum(meta["pack_totals"].values()) + sum(meta["phase1_totals"].values())
     assert len(meta["active_example_ids"]) == 65
