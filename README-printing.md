@@ -39,6 +39,7 @@ python -m scripts.build_phase3_book --part all --theme newspaper --keep-html
 - Use `--pieces cburnett` (default) or `--pieces staunty` to choose the pieces. Use `--keep-html` to save the print source alongside each PDF.
 - Supply `--out path/to/book.pdf` to name a single PDF. For Phase 3, use `--part 1`, `2`, or `3` with `--out`, or `--out-dir path/to/books` for the full set.
 - Exercise pages use up to three boards per row and two dotted writing lines under each board. Phase 1 chapter theory uses larger annotated concept diagrams. Answer keys are at the back of each volume.
+- Phase 3.2 and 3.3 give the three-puzzle Starter Set its own page, followed by one nine-puzzle set per A4 page. Set names and puzzle order match the trainer. Phase 3.3 shows ratings in the answer key only.
 - The builders read committed pack and lesson data. Publish any local Admin puzzle swaps or notes into the packs before rebuilding if those edits should appear in print.
 
 ## Generate a one-page sample
