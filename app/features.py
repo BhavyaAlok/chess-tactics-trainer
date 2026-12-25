@@ -19,7 +19,7 @@ from tactics.config import ROOT
 PREALIGNMENT = "prealignment"
 
 # Every known feature and whether it is on when nothing else says so.
-DEFAULTS: dict[str, bool] = {PREALIGNMENT: False}
+DEFAULTS: dict[str, bool] = {PREALIGNMENT: False, "visualize": False}
 
 FEATURES_FILE: Path = ROOT / "features.toml"
 ENV_VAR = "CTART_FEATURES"

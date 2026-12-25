@@ -44,6 +44,13 @@ def home(request: Request):
     return render(request, "home.html", d=dash, cards=cards, active="home")
 
 
+@router.get("/visualize", response_class=HTMLResponse,
+            dependencies=[Depends(require_feature("visualize"))])
+def visualize(request: Request):
+    return render(request, "visualize.html", active="visualize",
+                  d=_dashboard(request), examples=views.visualize_deck())
+
+
 @router.get(
     "/prealignment",
     response_class=HTMLResponse,

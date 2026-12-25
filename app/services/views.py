@@ -1,12 +1,25 @@
 """View-models for the server-rendered pages."""
 from __future__ import annotations
 
+import json
+
 from app import progress
 from app.content.store import store
 from app.domain import packs
-from tactics.config import PART1_TRACKS
+from tactics.config import PART1_TRACKS, ROOT
+from tactics.visualize import exercise
 
 PHASE1_RATING_RANGE = (800, 1900)
+
+
+def visualize_deck() -> list[dict]:
+    data = ROOT / "data"
+    histories = json.loads((data / "visualize.json").read_text(encoding="utf-8"))
+    pack = json.loads((data / "packs/phase1_learn.json").read_text(encoding="utf-8"))
+    return [
+        dict(exercise(e, histories[e["id"]]), chapter=chapter["title"], rating=e["rating"])
+        for chapter in pack["chapters"] for e in chapter["examples"]
+    ]
 
 
 def track_labels() -> dict[str, str]:

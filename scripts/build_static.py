@@ -6,6 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
+from app import features
 from app.content import admin_state
 from app.content.store import store
 from app.domain import packs
@@ -66,13 +67,16 @@ def _empty_dashboard(pack_totals: dict[str, int]) -> dict:
 
 def _copy_static(dest_static: Path) -> None:
     src_static = APP_DIR / "static"
+    skip_visualize = not features.enabled("visualize")
 
     def _ignore(directory: str, names: list[str]) -> list[str]:
         rel_dir = Path(directory).relative_to(src_static)
         ignored = []
         for name in names:
             rel = rel_dir / name if rel_dir != Path(".") else Path(name)
-            if rel in ADMIN_STATIC_FILES:
+            if rel in ADMIN_STATIC_FILES or (
+                skip_visualize and rel in (Path("js/visualize.js"), Path("js/visualize"))
+            ):
                 ignored.append(name)
         return ignored
 
@@ -237,6 +241,10 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         pages_written += 1
 
     _emit("index.html", _page("home.html", d=d, cards=home_cards, active="home"))
+
+    if features.enabled("visualize"):
+        _emit("visualize/index.html", _page("visualize.html", d=d, active="visualize",
+                                            examples=views.visualize_deck()))
 
     if pre_enabled:
         _emit(

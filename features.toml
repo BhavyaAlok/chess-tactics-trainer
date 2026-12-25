@@ -8,3 +8,5 @@
 [features]
 # Pre-alignment: 10 timed, rated sets of 6 puzzles (/prealignment).
 prealignment = false
+# Visualize prototype using the 65 Learning examples.
+visualize = true

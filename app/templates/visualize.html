@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Visualize{% endblock %}
+{% block content %}
+<div class="play-wrap">
+  <div class="play-head">
+    <div>
+      <div class="btn-row" style="margin-bottom:10px">
+        <a class="btn sm ghost" href="{{ url('/phase1') }}">← Learning</a>
+        <span class="badge green">UNRATED</span>
+        <select class="badge filter-select" id="mode" aria-label="Board mode">
+          <option value="frozen">Frozen board</option>
+          <option value="blind">Blindfold</option>
+        </select>
+        <select class="badge filter-select" id="depth" aria-label="Visualization depth">
+          {% for k in range(2,7) %}<option value="{{ k }}" {% if k == 4 %}selected{% endif %}>{{ k }} plies</option>{% endfor %}
+        </select>
+      </div>
+      <h1>Visualize</h1>
+      <p class="sub" id="subtitle"></p>
+    </div>
+    <div class="btn-row">
+      <button class="btn sm" id="restart">Restart</button>
+      <button class="btn sm" id="flip">⇅ Flip board</button>
+    </div>
+  </div>
+  <div class="trainer">
+    <div class="board-column">
+      <div class="turn-banner turn-bar" id="turn-bar">
+        <span class="turn-label"><span id="shape"></span><span id="turn"></span></span>
+        <button class="btn sm primary turn-next" id="advance" hidden>Next →</button>
+      </div>
+      <div class="board-shell">
+        <div id="board"></div>
+        <div class="promotion hidden" id="promotion">
+          <div class="box">
+            {% for piece in ['q','r','b','n'] %}<button data-promo="{{ piece }}"></button>{% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="board-toolbar">
+        <span class="badge" id="position"></span>
+        <div class="move-nav" aria-label="Replay moves">
+          {% for id, title, icon in [('first','Start','⏮'),('back','Previous move','◀'),('forward','Next move','▶'),('last','End','⏭')] %}
+          <button class="btn sm ghost" id="{{ id }}" title="{{ title }}" disabled>{{ icon }}</button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <aside class="trainer-panel">
+      <div class="panel-head">
+        <div>
+          <span class="badge blue" id="badge"></span>
+          <h2 id="heading" style="margin-top:7px"></h2>
+        </div>
+      </div>
+      <div class="puzzle-note before">
+        <span class="note-label">Game history</span>
+        <strong class="mono" style="font-size:16px" id="history"></strong>
+      </div>
+      <div class="puzzle-note after" id="line" hidden>
+        <span class="note-label" id="line-label"></span>
+        <strong class="mono" style="font-size:16px" id="played"></strong>
+      </div>
+      <div class="feedback info" id="feedback" role="status"></div>
+      <div class="panel-actions">
+        <button class="btn primary wide" id="start">Start solving</button>
+        <button class="btn" id="one">Reveal 1 ply</button>
+        <button class="btn" id="reveal">Reveal position</button>
+        <button class="btn wide" id="solution">Solution</button>
+      </div>
+      <div>
+        <div class="deck-line"><span>Learning examples</span><span id="count"></span></div>
+        <div class="bar blue"><span id="deck-bar"></span></div>
+        <div class="deck-nav-row">
+          <button class="btn sm ghost" id="prev">← Prev</button>
+          <select class="badge filter-select" id="jump" aria-label="Jump to example">
+            {% for example in examples %}<option value="{{ loop.index0 }}">Example {{ loop.index }}</option>{% endfor %}
+          </select>
+          <button class="btn sm ghost" id="next">Next →</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+<script id="examples" type="application/json">{{ examples | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{{ url('/static/js/visualize.js') }}?v={{ asset_v }}"></script>
+{% endblock %}

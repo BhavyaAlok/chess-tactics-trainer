@@ -28,13 +28,16 @@
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/arrows/arrows.css') }}">
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/markers/markers.css') }}">
   <script type="importmap">
-    {{ {
-      "imports": {
-        url('/static/js/board_utils.js'): url('/static/js/board_utils.js') ~ '?v=' ~ asset_v,
-        url('/static/js/backend.js'): url('/static/js/backend.js') ~ '?v=' ~ asset_v,
-        url('/static/js/settings.js'): url('/static/js/settings.js') ~ '?v=' ~ asset_v
-      }
-    } | tojson }}
+    {% set modules = ['board_utils', 'backend', 'settings'] %}
+    {% if features.visualize %}
+      {% set modules = modules + ['visualize/session', 'visualize/board'] %}
+    {% endif %}
+    {% set imports = {} %}
+    {% for module in modules %}
+      {% set path = url('/static/js/' ~ module ~ '.js') %}
+      {% set _ = imports.update({path: path ~ '?v=' ~ asset_v}) %}
+    {% endfor %}
+    {{ {"imports": imports} | tojson }}
   </script>
 </head>
 <body data-page="{{ active }}">
@@ -46,6 +49,9 @@
         <a href="{{ url('/phase1') }}" class="{% if active == 'phase1' %}active{% endif %}"><span class="ico">◎</span><span class="txt">Learning</span></a>
         <a href="{{ url('/phase2') }}" class="{% if active == 'phase2' %}active{% endif %}"><span class="ico">▦</span><span class="txt">Practice</span></a>
         <a href="{{ url('/phase3') }}" class="{% if active == 'phase3' %}active{% endif %}"><span class="ico">▲</span><span class="txt">Apply</span></a>
+        {% if features.visualize %}
+        <a href="{{ url('/visualize') }}" title="Visualize" class="{% if active == 'visualize' %}active{% endif %}"><span class="ico">◉</span><span class="txt">Visualize</span></a>
+        {% endif %}
         <div class="sep"></div>
         <a href="{{ url('/review') }}" class="{% if active == 'review' %}active{% endif %}"><span class="ico">↺</span><span class="txt">Review</span></a>
         <a href="{{ url('/stats') }}" class="{% if active == 'stats' %}active{% endif %}"><span class="ico">▤</span><span class="txt">Stats</span></a>

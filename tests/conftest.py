@@ -77,6 +77,7 @@ def live_server(tmp_path_factory):
         "CTART_PROGRESS_DB": str(state_dir / "progress.db"),
         "CTART_ADMIN_STATE": str(state_dir / "admin.json"),
         "ENABLE_ADMIN": "true",
+        "CTART_FEATURES": os.environ["CTART_FEATURES"] + ",visualize",
     }
     log_path = state_dir / "server.log"
     with log_path.open("wb") as log:
