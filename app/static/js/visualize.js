@@ -62,16 +62,39 @@ function feedback(message, kind = "info") {
   $("feedback").textContent = message;
 }
 
-function banner(color, text, afterMoves = "") {
+function banner(color, text, leadText = "", playedText = "") {
   const bar = $("turn-bar");
   const after = $("turn-after");
-  bar.className = "turn-banner turn-bar turn-" + color + (afterMoves ? " has-after" : "");
+  const hasAfter = Boolean(leadText || playedText);
+  bar.className = "turn-banner turn-bar turn-" + color + (hasAfter ? " has-after" : "");
   $("shape").className = "turn-shape " + (color === "w" ? "white-sq" : "black-tri");
   $("turn").textContent = text;
   if (after) {
-    after.textContent = afterMoves;
-    after.hidden = !afterMoves;
+    after.innerHTML = "";
+    if (leadText) {
+      const lead = document.createElement("span");
+      lead.className = "turn-after-lead";
+      lead.textContent = leadText;
+      after.append(lead);
+    }
+    if (playedText) {
+      const pl = document.createElement("span");
+      pl.className = "turn-after-played";
+      pl.textContent = playedText;
+      after.append(pl);
+    }
+    after.hidden = !hasAfter;
   }
+}
+
+function updateTurnBanner() {
+  const { history, offset, remaining, side, played } = session;
+  const color = side === "w" ? "White" : "Black";
+  const leadText = remaining > 0 ? notation(history, offset) : "";
+  const allFrames = history.concat(played.slice(1));
+  const playedText = played.length > 1 ? notation(allFrames, history.length - 1) : "";
+  const hasAfter = Boolean(leadText || playedText);
+  banner(side, hasAfter ? color + " to play AFTER" : color + " to play", leadText, playedText);
 }
 
 function buildVisualizeAnalysisLinks() {
@@ -240,7 +263,7 @@ function updateCopy(redrawBoard = true) {
   const { history, offset, remaining, side, phase } = session;
   if (redrawBoard) board.render();
   const isLive = history.length === 1;
-  $("history-box").hidden = isLive;
+  $("history-box").hidden = true;
   if (!isLive) {
     $("history").textContent = notation(history, offset) || "All moves revealed";
   }
@@ -248,19 +271,18 @@ function updateCopy(redrawBoard = true) {
   $("one").hidden = $("reveal").hidden = isLive;
   $("one").disabled = $("reveal").disabled = !remaining;
   const color = side === "w" ? "White" : "Black";
-  const leadMoves = remaining > 0 ? notation(history, offset) : "";
   if (phase === "study") {
     $("heading").textContent = "Visualize the moves";
     $("position").textContent = offset > 0
       ? `${remaining} ${remaining === 1 ? "ply" : "plies"} left`
       : (session.mode === "blind" ? "Study · Blindfold" : "Study · Frozen board");
-    banner(side, color + " to play AFTER", leadMoves);
+    updateTurnBanner();
     feedback(session.mode === "blind"
       ? "Study the board. Click a square to start (pieces will hide)."
       : "Visualize the moves, then click to play directly.");
   } else {
     $("heading").textContent = "Find the tactic";
-    banner(side, leadMoves ? color + " to play AFTER" : color + " to play", leadMoves);
+    updateTurnBanner();
     if (!remaining) $("position").textContent = isLive ? "Live board" : "Position revealed";
     else if (session.mode === "blind") $("position").textContent = "Blindfold";
     else $("position").textContent = "Frozen board";
@@ -286,7 +308,8 @@ function handleAttempt(result) {
     return feedback("Try again.", "bad");
   }
   if (result.status === "solved") return finish(result);
-  showLine(session.played, "Moves played");
+  updateTurnBanner();
+  $("played").textContent = notation(session.played);
   feedback("Correct. Opponent played " + result.reply + ". Your move.", "ok");
 }
 

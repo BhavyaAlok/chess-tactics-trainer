@@ -180,8 +180,9 @@
 .trainer-side { display:flex; flex-direction:column; gap:12px; min-width:0; }
 .trainer-controls { gap:8px; flex-wrap:wrap; align-items:center; }
 .trainer-controls .analysis-panel { bottom:calc(100% + 6px); top:auto; }
-.turn-banner.turn-bar.has-after { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; padding-block:9px; }
-.turn-banner.turn-bar .turn-after { font-size:15px; font-weight:700; text-align:center; letter-spacing:.01em; opacity:.95; width:100%; }
+.turn-banner.turn-bar.has-after { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:5px; padding-block:9px; }
+.turn-banner.turn-bar .turn-after { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px 10px; font-size:15px; font-weight:700; text-align:center; letter-spacing:.01em; opacity:.95; width:100%; line-height:1.4; }
+.turn-after-played { padding:1px 7px; border-radius:6px; background:color-mix(in srgb,currentColor 14%,transparent); border:1px solid color-mix(in srgb,currentColor 28%,transparent); }
 /* Visualize interactive 2-board 2-ply Mate in 2 tutorial */
 .vdemo { display:flex; flex-direction:column; gap:12px; margin-top:12px; }
 .vdemo-boards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }

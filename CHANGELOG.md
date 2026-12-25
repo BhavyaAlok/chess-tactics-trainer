@@ -4,6 +4,18 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-25
 
+### Visualize live move banner
+
+- **Continuous live-updating turn banner on `/visualize/play`.** The banner
+  above the board now keeps the full sequence in one centered line
+  (`lead-in` moves + highlighted `.turn-after-played` pill for newly played
+  moves and opponent replies) so mobile users never have to scroll below the
+  board during multi-move tactics.
+- **Removed duplicate move boxes during active play.** Hidden the redundant
+  `Game history` and `Moves played` cards in the side panel while studying and
+  solving; they appear only in post-solve review once the banner switches to
+  step replay.
+
 ### Hotfix: Visualize static-mode `puzzle_state` crash
 
 - **Fixed `Cannot read properties of undefined (reading 'find')` on GitHub Pages when recording moves/reveals/solutions in Visualize (`V.0` / `V.1`).** `app/static/js/backend.js` only loaded the `puzzle_state` IndexedDB store when `#trainer` was present, so `visualize.html` (`class="trainer"`, `data-page="visualize"`) left `data.tables.puzzle_state` undefined during `findPuzzle()` and `recordCompletion()`. Added `document.getElementById("visualize-payload")` to the `puzzle_state` store check and added a static + local regression test in `tests/browser/test_visualize.py` (`pv_0` Mate in 2).
