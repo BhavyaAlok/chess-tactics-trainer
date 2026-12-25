@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="{{ url('/static/css/themes/retro90s.css') }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ url('/static/css/themes/pastel.css') }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ url('/static/css/base.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url('/static/css/training.css') }}?v={{ asset_v }}">
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/chessboard.css') }}">
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/arrows/arrows.css') }}">
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/markers/markers.css') }}">
@@ -51,7 +52,7 @@
         <a href="{{ url('/phase3') }}" class="{% if active == 'phase3' %}active{% endif %}"><span class="ico">▲</span><span class="txt">Apply</span></a>
         <div class="sep"></div>
         <a href="{{ url('/review') }}" class="{% if active == 'review' %}active{% endif %}"><span class="ico">↺</span><span class="txt">Notebook</span></a>
-        <a href="{{ url('/stats') }}" class="{% if active == 'stats' %}active{% endif %}"><span class="ico">▤</span><span class="txt">Stats</span></a>
+        <a href="{{ url('/stats') }}" aria-label="Progress" class="{% if active == 'stats' %}active{% endif %}"><span class="ico">▤</span><span class="txt">Progress</span></a>
         <a href="{{ url('/settings') }}" class="{% if active == 'settings' %}active{% endif %}"><span class="ico">⚙</span><span class="txt">Settings</span></a>
         {% if show_admin %}
         <div class="sep"></div>

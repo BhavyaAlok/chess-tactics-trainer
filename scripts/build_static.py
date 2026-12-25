@@ -162,6 +162,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         )
         phase1_cards.append(info)
 
+    _write_json(data_dir / "training.json", deck.training_catalog())
     _write_json(data_dir / "phase1_chapters.json", phase1_chapters_json)
     _write_json(
         data_dir / "meta.json",

@@ -115,9 +115,13 @@ def test_jump_resume_replay_and_restart(site):
     page.locator("#feedback").filter(has_text="Your move").wait_for()
     assert "0/150" in page.locator("#run-state").inner_text()
     page.goto(base+"/review")
-    page.locator("#nb-list tbody tr").first.wait_for()
+    page.locator("#nb-list .tr-group").first.wait_for()
     assert page.locator("#rev-stat-mistakes").inner_text() == "2"
-    page.select_option("#nb-track", "mate_in_2")
+    page.locator("[data-by='1']").click()
+    page.locator("#nb-list a[href*='track=mate_in_2']").click()
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+    assert page.locator("#deck-count").inner_text() == "1 / 2"
+    page.goto(base+"/review?pack=p2_1&track=mate_in_2")
     page.locator("#nb-play").click()
     page.locator("#feedback").filter(has_text="Your move").wait_for()
     assert page.locator("#deck-count").inner_text() == "1 / 2"
@@ -148,9 +152,11 @@ def test_pack_run_chooser_and_replay(site):
     page.goto(base+"/phase3/3")
     page.locator("#pack-run").filter(has_text="1/123").wait_for()
     page.goto(base+"/stats")
-    page.locator("#history-select option[value='p3_3:1']").wait_for(state="attached")
-    page.select_option("#history-select","p3_3:1")
-    assert page.locator("#history tbody tr").count() == 2
+    page.click('[data-tab="1"]')
+    page.click('[data-phase="4"]')
+    page.locator(".tr-band summary").first.click()
+    page.click('[data-history="p3_3:1"]')
+    assert page.locator(".tr-history tbody tr").count() == 2
     assert len(backup(page)["tables"]["rating_history"]) == 3
 
 
@@ -182,7 +188,7 @@ def test_indexeddb_migration_and_exchange(chromium, static_site, http):
                     dict(id=2,puzzle_id=pid,result="solved",elapsed_ms=1000,created_at="2026-12-01")]}}
     page.evaluate("raw => localStorage.setItem('ctp.progress.v1',raw)",json.dumps(old))
     page.goto(static_site+"/review/")
-    page.locator("#nb-list tbody tr").first.wait_for()
+    page.locator("#nb-list .tr-group").first.wait_for()
     before = backup(page)
     assert before["version"] == 2 and "attempts" not in before["tables"]
     state = before["tables"]["puzzle_state"][0]
@@ -323,7 +329,7 @@ def test_mobile_dashboard_and_launches(site):
     page, base = site
     page.set_viewport_size({"width":390, "height":844})
     for path, selector in [("/", "#trial"), ("/phase1", "[data-p1-stage]"),
-                           ("/phase2", "[data-p2-track]"), ("/phase3/1", "[data-p3-set]"),
+                           ("/phase2", "[data-p2-track]"), ("/phase3/1", ".tr-band summary"),
                            ("/review", "#nb-list p"), ("/stats", "#overview .stat")]:
         page.goto(base + path)
         page.locator(selector).first.wait_for()
@@ -417,17 +423,17 @@ def test_manual_overall_run_and_partial_progress(site):
         body:JSON.stringify([row])});
     }""")
     page.reload()
-    page.locator("#start-pack").filter(has_text="Start overall run 2").wait_for()
+    page.locator("#start-pack").filter(has_text="Start overall cycle 2").wait_for()
     with page.expect_navigation():
         page.click("#start-pack")
-    page.locator("#pack-run").filter(has_text="Overall run 2").wait_for()
+    page.locator("#pack-run").filter(has_text="Cycle 2").wait_for()
     open_board(page,base+"/play?pack=p3_2&set=1")
     hint(page)
     page.goto(base+"/phase3/2")
-    page.locator("#pack-run").filter(has_text="0/123 sets finished · 1 in progress").wait_for()
+    page.locator("#pack-run").filter(has_text="0/123 sets finished").filter(has_text="1 in progress").wait_for()
     assert page.locator("#p3-merged-count").inner_text() == "1 / 1101 attempted"
-    assert page.locator("#start-pack").is_hidden()
-    assert "— per correct" in page.locator("#pack-run").inner_text()
+    assert page.locator("#start-pack").count() == 0
+    assert page.locator(".tr-strip b").nth(1).inner_text() == "\u2014"
 
 
 def test_correct_time_and_frozen_sets(chromium, static_site):
@@ -445,3 +451,79 @@ def test_correct_time_and_frozen_sets(chromium, static_site):
     }""")
     assert result == ["5.0s","3.0s",5,3,1,"—"]
     page.close()
+
+
+def test_training_navigation_and_scoped_review(site):
+    page, base = site
+    for query in ("p2_1&track=fork", "p2_1&track=mate_in_2", "p3_2&set=1", "p3_2&set=2"):
+        open_board(page, base + "/play?pack=" + query)
+        hint(page)
+    page.goto(base + "/")
+    page.locator(".tr-recent").wait_for()
+    assert page.locator("#continue a").count() == 2
+    assert page.locator(".tr-recent a").get_attribute("href").endswith("pack=p3_2&set=2")
+    assert page.locator("#continue .primary").count() == 1
+    assert page.locator("#journey + #continue").count() == 1
+    assert page.locator("#trial").get_attribute("open") is None
+    assert page.locator("#home-stat-mistakes").inner_text().startswith("4 to fix")
+    page.click("[data-home-card=phase2]")
+    page.locator("[data-p2-track=fork] .tr-fix").click()
+    page.locator("#nb-play").wait_for()
+    assert "pack=p2_1&track=fork" in page.url
+    assert page.locator("#rev-stat-mistakes").inner_text() == "1"
+    page.click("#nb-play")
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+    assert "random=1" in page.url and "track=fork" in page.url
+    assert page.locator("#deck-count").inner_text() == "1 / 1"
+    page.click("#play-back-link")
+    page.get_by_text("Clear filter").click()
+    page.locator("#rev-stat-mistakes").filter(has_text="4").wait_for()
+
+    # These mixed puzzles have no assigned track. The derived motif must
+    # select exactly the same open puzzles on the board as in the notebook.
+    page.goto(base + "/phase3/2")
+    page.locator(".tr-band").first.wait_for()
+    assert page.locator(".tr-band").count() == 7
+    page.locator(".tr-band summary").last.click()
+    assert page.locator(".tr-band[open] .tr-set").count() == 3
+    page.locator(".tr-fix").click()
+    page.click("[data-by='1']")
+    row = page.locator("#nb-list a").first
+    expected = int(row.locator("span").last.inner_text().split()[0])
+    assert "track=" in row.get_attribute("href")
+    row.click()
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+    assert page.locator("#deck-count").inner_text() == f"1 / {expected}"
+
+
+def test_progress_views_and_theme_layout(site):
+    page, base = site
+    open_board(page, base + "/play?pack=p2_1&track=mate_in_2")
+    hint(page)
+    page.goto(base + "/")
+    page.locator(".tr-shortcuts a").last.click()
+    page.locator("#overview").wait_for()
+    assert page.locator("#overview .stat").count() == 6
+    page.locator("[data-home-card=phase2]").click()
+    page.locator(".analytical").wait_for()
+    assert page.locator("[data-p2-track]").count() == 13
+    page.click("[data-phase='2']")
+    page.locator(".tr-band").first.wait_for()
+    assert page.locator(".tr-band").count() == 9
+    page.click("[data-tab='2']")
+    for sort in [1, 2, 3, 0]:
+        page.click(f"[data-sort='{sort}']")
+        page.locator(f"[data-sort='{sort}'][aria-pressed=true]").wait_for()
+        assert "Mate in 2" in page.locator(".tr-motif").last.inner_text()
+    page.click("[data-tab='3']")
+    page.locator(".tr-rating").first.wait_for()
+    assert page.locator(".tr-rating:not(.tr-head)").count() == 6
+    page.click("[data-tab='0']")
+    page.locator("#overview").wait_for()
+    for theme in ("pastel", "dark", "light", "xp", "retro90s"):
+        page.evaluate("theme => document.documentElement.dataset.uiTheme = theme", theme)
+        for width in [390, 1024]:
+            page.set_viewport_size({"width": width, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), theme
+    page.locator("#overview .tr-fix").click()
+    page.locator("#rev-stat-mistakes").filter(has_text="1").wait_for()

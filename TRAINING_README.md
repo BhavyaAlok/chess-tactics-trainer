@@ -28,6 +28,7 @@ Status values are **Not started**, **In progress** and **Done**. When resuming, 
 | Overall runs | Done | Show partial sets and explicitly start the second and later cycles. |
 | Trial and backups | Done | Sample four difficulty levels across phases, show a 30-day reminder in Settings. |
 | Regression tests and handoff | Done | Cover both storage modes and update this document. |
+| Training UI redesign | Done | Training path first, direct Notebook and Progress links, bounded resume, grouped sets, filtered review and four Progress tabs. See [UI redesign](UI_REDESIGN_SPEC.md). |
 | Full-profile performance simulation | Not started | Deferred by request. Later seed all 4,518 curriculum positions, seven retained runs per collection, concurrent incomplete runs, Elo and hundreds of failures. Measure startup, navigation, saves and JSON round trips. |
 
 Two consecutive independent solves still resolve a failure on the same day. Requiring different days is an optional future preference only. Keep existing track independence, resume from the initial position, retention and replacement rules. Do not add collection fingerprints or average ratings.
@@ -71,6 +72,9 @@ Both runtimes use the same run engine in `app/static/js/runs.js`. The board cont
 - Settings shows a reminder after 30 days since this browser last requested a JSON download. A browser cannot verify where a user saved that file. Import and reset clear the reminder timestamp.
 
 ## Verification and handoff
+
+- **Training UI redesign** passed all 61 tests (27 core, 34 Chromium) with `.venv\Scripts\python -m pytest -q --tb=short -m "browser or not browser"`. The tests use disposable SQLite and IndexedDB profiles, including a static build under `/tactics`. All application JS modules passed `node --check`. The python-chess asyncio deprecation warning remains.
+- Checked a separate sample profile with 185 collections at 320, 390, 1024 and 1280 pixels. The local sample generator needed a temporary alias from `PACK_DIR` to `PACKS_DIR` for this preview. This was a layout check. The full-profile performance simulation remains deferred.
 
 - **Follow-up verification · 57 passed, 0 skipped** in 49.75 seconds with the combined pytest command below. This includes 27 core tests and 30 Chromium tests. All project JavaScript modules passed Node syntax checks. The new tests cover clean-only timing, partial sets, frozen scores, manual pack restart, stable random trial draws, backup downloads and reminders. Static and FastAPI test fixtures use isolated Admin state so local edits cannot change the trial pool comparison. The performance simulation remains deferred.
 

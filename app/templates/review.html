@@ -1,18 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Mistake Notebook{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div><p class="eyebrow">Review</p><h1>Mistake Notebook</h1>
-    <p>Two independent solves clear a failure. Another failure resets recovery.</p></div>
+<div class="training" id="training-view">
+  <header class="tr-flex"><h1>Mistake Notebook</h1></header>
+  <div id="tr-content" aria-live="polite">Loading…</div>
 </div>
-<section class="panel-box">
-  <div class="btn-row">
-    <select class="btn" id="nb-pack" aria-label="Pack"><option value="">All packs</option></select>
-    <select class="btn" id="nb-track" aria-label="Track"><option value="">All tracks</option></select>
-    <select class="btn" id="nb-sort" aria-label="Sort"><option value="most">Most failures</option><option value="recent">Most recent</option></select>
-    <a class="btn primary" id="nb-play" hidden>Practise selection</a>
-  </div>
-  <p><strong id="rev-stat-mistakes">0</strong> unresolved · <span id="nb-resolved">0</span> resolved</p>
-  <div class="run-scroll" id="nb-list"></div>
-</section>
 {% endblock %}

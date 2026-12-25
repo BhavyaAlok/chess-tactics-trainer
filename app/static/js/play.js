@@ -556,7 +556,19 @@ async function loadDeck() {
     cfg.filter = "all";
   }
   syncPlayHeader(data);
-  if (cfg.mode) $("play-back-link").href = appUrl("/review");
+  if (cfg.mode === "mistakes") {
+    params.delete("mode");
+    params.delete("filter");
+    $("play-back-link").href = appUrl("/review" + (params.size ? "?" + params : ""));
+    $("filter-select").hidden = true;
+    if (qs.get("random") === "1") {
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      deck.forEach((item, i) => { item.index = i; });
+    }
+  }
   if (cfg.trial) {
     $("play-back-link").href = appUrl("/#trial");
     $("filter-select").hidden = true;

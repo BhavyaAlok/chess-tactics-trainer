@@ -6,7 +6,27 @@ from fastapi import HTTPException
 from app import progress
 from app.content.store import store
 from app.domain import packs
+from tactics.analysis import classify_priority
 from tactics.config import PART1_TRACKS
+
+def motif(entry: dict) -> str:
+    return entry.get("track") or classify_priority(entry.get("themes") or [])
+
+
+def training_catalog(ids=None) -> dict:
+    """The same lookup drives analytics and filtered review on both runtimes."""
+    entries = store.effective_by_id
+    return {
+        "puzzles": {pid: [entries[pid]["rating"], motif(entries[pid])]
+                    for pid in (entries if ids is None else ids) if pid in entries},
+        "chapters": {ch["track"]: [ex["id"] for ex in ch["examples"]]
+                     for ch in store.phase1_chapters()},
+        "totals": {key: len(store.entries(key)) for key in store.packs},
+        "sets": {key: [s["count"] for s in store.pack_sets(key)]
+                 for key in packs.SET_PACKS if key in store.packs},
+        "tracks": store.track_labels(),
+    }
+
 
 def track_label(track: str) -> str:
     return next((t.label for t in PART1_TRACKS if t.key == track), track)
@@ -95,7 +115,7 @@ def build_deck(
     if mode in packs.REVIEW_MODES:
         entries = [store.effective_by_id[r["puzzle_id"]] for r in progress.mistakes()
                    if r["puzzle_id"] in store.effective_by_id
-                   and (not pack or r["pack"] == pack) and (not track or r["track"] == track)]
+                   and (not pack or r["pack"] == pack) and (not track or motif(store.effective_by_id[r["puzzle_id"]]) == track)]
         title = packs.MODE_TITLES[mode]
         pack, meta, filter_applies = None, {}, False
     else:

@@ -140,3 +140,36 @@ export function bests(d) {
   const time = d.best_per_correct_ms == null ? "—" : (d.best_per_correct_ms / 1000).toFixed(1) + "s";
   return "Best solve rate " + Math.round(d.best_accuracy * 100) + "% · Best time per correct " + time;
 }
+
+// Presentation helpers. Combine numerators before dividing, including partial sets.
+export function runSummary(data) {
+  if (!data?.active) return data?.history.at(-1);
+  const t = totals(data.active);
+  return {...t, total:t.completed};
+}
+
+export function combine(results) {
+  const rows = results.filter(Boolean);
+  const t = totals({results:rows, pending:{}});
+  return {...t, total:t.completed};
+}
+
+export function accuracy(r) {
+  return r?.total ? r.solved / r.total : null;
+}
+
+export function outcomes(rows, first = false) {
+  const field = first ? "first_result" : "status";
+  const time = first ? "first_time_ms" : "latest_time_ms";
+  const played = rows.filter(r => r[field]);
+  const clean = played.filter(r => r[field] === "solved");
+  const known = clean.every(r => Number.isFinite(r[time]));
+  return {total:played.length, solved:clean.length,
+    correct_ms:known ? clean.reduce((sum,r) => sum+r[time],0) : null};
+}
+
+export function groupSetsByRange(sets) {
+  const ranges = [];
+  for (let i=0; i<sets.length; i+=20) ranges.push(sets.slice(i,i+20));
+  return ranges;
+}

@@ -39,9 +39,9 @@ if (isStaticMode()) {
     await openDatabase(normalizePack);
     const page = document.body.dataset.page;
     const stores = ["meta"];
-    if (document.getElementById("trainer") || ["home","phase1","phase2","phase3","pre"].includes(page))
+    if (document.getElementById("trainer") || ["phase1","pre"].includes(page) && !document.getElementById("training-view"))
       stores.push("puzzle_state");
-    if (["home","phase1"].includes(page)) stores.push("phase0_learn_progress");
+    if (page === "phase1" && !document.getElementById("training-view")) stores.push("phase0_learn_progress");
     data = await snapshot(stores);
   } catch (error) {
     const notice = document.createElement("p");
@@ -476,9 +476,9 @@ async function handleStaticDeck(params) {
   let meta = {};
   if (mode === "mistakes") {
     title = "Mistake Notebook";
-    const ids = new Set((await loadStaticMeta()).active_ids);
-    const sourceRows = store.tables.puzzle_state.filter(s => ids.has(s.puzzle_id) &&
-      s.times_failed && s.recovery_count < 2 && (!pack || s.pack === pack) && (!track || s.track === track))
+    const {puzzles} = await fetchStaticJson("/data/training.json");
+    const sourceRows = store.tables.puzzle_state.filter(s => Object.hasOwn(puzzles, s.puzzle_id) &&
+      s.times_failed && s.recovery_count < 2 && (!pack || s.pack === pack) && (!track || puzzles[s.puzzle_id][1] === track))
       .sort((a,b) => b.times_failed-a.times_failed || b.last_played_at.localeCompare(a.last_played_at));
     for (const row of sourceRows) {
       const p = await findPuzzle(row.puzzle_id);
@@ -553,6 +553,14 @@ async function staticRequest(path, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   const body = options.body ? JSON.parse(options.body) : {};
 
+  if (pathname === "/api/training") {
+    const stores = ["meta", "collections", "puzzle_state", "phase0_learn_progress"];
+    if (url.searchParams.get("history") === "1") stores.push("rating_history");
+    const [catalog, {tables}] = await Promise.all([
+      fetchStaticJson("/data/training.json"), snapshot(stores)
+    ]);
+    return {catalog, tables};
+  }
   if (pathname === "/api/trial-pools") {
     return fetchStaticJson("/data/trial-pools.json");
   }
