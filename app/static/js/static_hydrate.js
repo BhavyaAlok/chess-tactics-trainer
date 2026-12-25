@@ -209,11 +209,11 @@ async function hydratePhase3(meta) {
   if (info) info.textContent = merged.solved + " solved · " +
     sets.reduce((n,s) => n+s.mistakes,0) + " to fix · " + sets.length + " sets";
   const countEl = document.getElementById("p3-merged-count");
-  if (countEl) countEl.textContent = `${merged.solved} / ${merged.total}`;
+  if (pack === "p3_1" && countEl) countEl.textContent = `${merged.solved} / ${merged.total}`;
   const pctEl = document.getElementById("p3-merged-pct");
-  if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
+  if (pack === "p3_1" && pctEl) pctEl.textContent = `${Math.round(pct)}%`;
   const barEl = document.getElementById("p3-merged-bar");
-  if (barEl) barEl.style.width = `${pct}%`;
+  if (pack === "p3_1" && barEl) barEl.style.width = `${pct}%`;
   document.querySelectorAll("[data-p3-set]").forEach((card) => {
     const number = Number(card.dataset.p3Set || 0);
     const info = sets.find((s) => s.number === number);

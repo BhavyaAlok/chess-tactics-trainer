@@ -23,9 +23,24 @@ export function start(row, ids) {
     active.resume_at = ids.find(id => !active.results[id]);
 }
 
+// Old mixed summaries cannot identify which milliseconds came from clean solves.
+function correctTime(r) {
+  if (!r.solved) return 0;
+  if (Number.isFinite(r.correct_ms)) return r.correct_ms;
+  if (r.solved === r.total) return r.elapsed_ms;
+  return r.correct_ms ?? null;
+}
+
+export function perCorrect(r) {
+  const ms = correctTime(r);
+  return !r.solved || ms == null ? "—" : (ms / r.solved / 1000).toFixed(1) + "s";
+}
+
 export function totals(active) {
   const results = Object.values(active.results);
+  const times = results.map(correctTime);
   return {
+    correct_ms:times.includes(null) ? null : times.reduce((sum,t) => sum + t, 0),
     completed:results.reduce((n,r) => n + r.total, 0),
     solved:results.reduce((n,r) => n + r.solved, 0),
     elapsed_ms:results.reduce((n,r) => n + r.elapsed_ms, 0)
@@ -35,15 +50,49 @@ export function totals(active) {
 
 function archive(data) {
   const active = data.active;
-  const {completed, solved, elapsed_ms} = totals(active);
-  const summary = {number:++data.count, total:completed, solved, elapsed_ms,
+  const {completed, solved, elapsed_ms, correct_ms} = totals(active);
+  const summary = {number:++data.count, total:completed, solved, elapsed_ms, correct_ms,
     started_at:active.started_at, completed_at:new Date().toISOString()};
   data.history.push(summary);
   if (data.history.length > 7) data.history.splice(3, 1);
-  data.fastest_ms = Math.min(data.fastest_ms ?? Infinity, elapsed_ms);
+  if (solved && correct_ms != null)
+    data.best_per_correct_ms = Math.min(data.best_per_correct_ms ?? Infinity, correct_ms / solved);
+  delete data.fastest_ms;
   data.best_accuracy = Math.max(data.best_accuracy || 0, solved / completed);
   delete data.active;
   return summary;
+}
+
+export function startPack(row, setCount, started_at = new Date().toISOString()) {
+  if (row.data.active) throw Error("This pack run has already started.");
+  row.data.active = {started_at, results:{}, pending:{}, total:setCount};
+  row.data.updated_at = started_at;
+}
+
+export function packNumber(parent) {
+  if (!parent || (parent.data.count && !parent.data.active)) return null;
+  return parent.data.count + 1;
+}
+
+// Frozen sets take precedence over any independent replay of the same set.
+export function packProgress(key, rows) {
+  const parent = rows.find(r => r.key === key);
+  if (parent?.data.count && !parent.data.active) return null;
+  const number = (parent?.data.count || 0) + 1;
+  const frozen = parent?.data.active?.results || {};
+  const results = {...frozen};
+  let partial = 0;
+  for (const row of rows) {
+    if (!row.key.startsWith(key + ":")) continue;
+    const set = row.key.split(":")[1];
+    const a = row.data.active;
+    if (!a || frozen[set] || (a.pack_run ?? 1) !== number) continue;
+    const t = totals(a);
+    if (!t.completed && !t.elapsed_ms) continue;
+    results[set] = {...t, total:t.completed};
+    partial++;
+  }
+  return {...totals({results,pending:{}}), number, partial, sets:Object.keys(frozen).length};
 }
 
 // Build a proposed atomic write. The caller adopts it only after validation and commit.
@@ -64,10 +113,11 @@ export function project({row, parent, ids, set, setCount, free}, id, elapsed, de
   active.resume_at = [...ids.slice(i+1), ...ids.slice(0,i)].find(pid => !active.results[pid]);
   if (active.resume_at) return changes;
   const result = archive(data);
-  if (parent && !parent.data.active?.results[set]) {
+  const cycle = packNumber(parent);
+  if (cycle && (active.pack_run ?? 1) === cycle && !parent.data.active?.results[set]) {
     const aggregate = structuredClone(parent);
     const pack = aggregate.data;
-    pack.active ||= {started_at:result.started_at, results:{}, pending:{}, total:setCount};
+    if (!pack.active) startPack(aggregate, setCount, result.started_at);
     pack.active.results[set] = result;
     pack.updated_at = data.updated_at;
     if (Object.keys(pack.active.results).length === setCount) archive(pack);
@@ -83,5 +133,10 @@ export function duration(ms) {
 
 export function describe(result) {
   return result.solved + "/" + result.total + " solved · " +
-    Math.round(result.solved / result.total * 100) + "% · " + duration(result.elapsed_ms);
+    Math.round(result.solved / result.total * 100) + "% · " + perCorrect(result) + " per correct";
+}
+
+export function bests(d) {
+  const time = d.best_per_correct_ms == null ? "—" : (d.best_per_correct_ms / 1000).toFixed(1) + "s";
+  return "Best solve rate " + Math.round(d.best_accuracy * 100) + "% · Best time per correct " + time;
 }

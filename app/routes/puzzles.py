@@ -14,6 +14,11 @@ from app.services import completion, deck
 router = APIRouter(prefix="/api")
 
 
+@router.get("/trial-pools")
+def api_trial_pools():
+    return deck.trial_pools()
+
+
 @router.get("/deck")
 def api_deck(
     pack: str | None = None,

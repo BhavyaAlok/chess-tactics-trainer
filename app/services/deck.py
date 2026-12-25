@@ -128,3 +128,17 @@ def build_deck(
         "meta": meta,
         "items": items,
     }
+
+
+def trial_pools() -> list[dict]:
+    """Disjoint rating bands. Only IDs are needed to draw a trial in the browser."""
+    bands = (
+        (packs.P1_TAGGED, 0, 1200),
+        (packs.P2_1, 1200, 1600),
+        (packs.P3_1, 1600, 2000),
+        (packs.P3_2, 2000, 3000),
+    )
+    return [
+        {"pack": pack, "ids": [p["id"] for p in store.ordered(pack) if low <= p["rating"] < high]}
+        for pack, low, high in bands
+    ]

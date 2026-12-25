@@ -13,7 +13,12 @@ pytestmark = pytest.mark.browser
 @pytest.fixture(scope="module")
 def static_site(tmp_path_factory):
     root = tmp_path_factory.mktemp("pages")
-    build_static(root / "tactics", base_path="/tactics")
+    # Match live_server's clean admin state so private swaps cannot change the pools.
+    from app.content import admin_state
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(admin_state, "PATH", root / "admin.json")
+        patch.setattr(admin_state, "_state", None)
+        build_static(root / "tactics", base_path="/tactics")
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
@@ -229,7 +234,7 @@ def test_run_retention_reconciliation_and_pack_cycles(chromium, static_site):
     page = chromium.new_page()
     page.goto(static_site+"/")
     result = page.evaluate("""async () => {
-      const {fresh, start, project} = await import(window.CTP.basePath + '/static/js/runs.js');
+      const {fresh, start, project, startPack} = await import(window.CTP.basePath + '/static/js/runs.js');
       const ids = ['a','b'];
       const ctx = {row:fresh('p3_2:1','Starter'), parent:fresh('p3_2','Ladder'),
         set:'1', setCount:3, ids};
@@ -247,7 +252,13 @@ def test_run_retention_reconciliation_and_pack_cycles(chromium, static_site):
       const first = ctx.parent.data.active.results['1'];
       finish(3,50);
       finish(2,50);
-      const archived = ctx.parent.data;
+      const archived = structuredClone(ctx.parent.data);
+      finish(3,50);
+      if (ctx.parent.data.active) throw Error("Independent replay started a cycle");
+      startPack(ctx.parent,3);
+      ctx.row = fresh("p3_2:3","Set 3");
+      start(ctx.row,ids);
+      ctx.row.data.active.pack_run = 2;
       finish(3,50);
       start(ctx.row,ids);
       ctx.row = project(ctx,'a',123,123,'solved')[0];
@@ -255,7 +266,7 @@ def test_run_retention_reconciliation_and_pack_cycles(chromium, static_site):
       return {retained,first,archived,next:ctx.parent.data.active,active:ctx.row.data.active};
     }""")
     assert [r["number"] for r in result["retained"]["history"]] == [1,2,3,9,10,11,12]
-    assert result["retained"]["fastest_ms"] == 2
+    assert result["retained"]["best_per_correct_ms"] == 1
     assert result["retained"]["best_accuracy"] == 1
     assert result["first"]["elapsed_ms"] == 202
     assert result["archived"]["history"][0]["elapsed_ms"] == 402
@@ -356,3 +367,81 @@ def test_skip_wrap_and_isolated_track(site):
     assert not rows["p2_1:all"]["active"]["results"]
     page.goto(base+"/")
     page.locator("[data-home-card='phase2'] [data-card-coverage]").filter(has_text="1 / 1000").wait_for()
+
+
+def test_backup_reminder_and_download(site):
+    page,base = site
+    page.goto(base+"/settings")
+    page.evaluate("""() => localStorage.setItem('ctp.last-export:' + window.CTP.basePath,
+        String(Date.now()-31*86400000))""")
+    page.reload()
+    page.locator("#backup-date").filter(has_text="Download a fresh copy").wait_for()
+    with page.expect_download() as download:
+        page.click("#export-btn")
+    data = json.loads(download.value.path().read_text(encoding="utf8"))
+    assert data["version"] == 2
+    assert "fresh copy" not in page.locator("#backup-date").inner_text()
+
+
+def test_trial_difficulty_and_stable_draw(site, http):
+    page,base = site
+    pools = http.get("/api/trial-pools").json()
+    assert [p["pack"] for p in pools] == ["p1_tagged","p2_1","p3_1","p3_2"]
+    drawn = set()
+    for number,pool in enumerate(pools,1):
+        url = base+f"/play?pack=p1_tagged&trial={number}"
+        open_board(page,url)
+        hint(page)
+        sample = records(page)[f"trial:{number}"]["sample"]
+        assert set(sample) <= set(pool["ids"])
+        assert len(set(sample)) == 9
+        drawn.update(sample)
+        open_board(page,url)
+        assert records(page)[f"trial:{number}"]["sample"] == sample
+    assert len(drawn) == 36
+    t = backup(page)["tables"]
+    assert not t["puzzle_state"] and not t["rating_history"]
+
+
+def test_manual_overall_run_and_partial_progress(site):
+    page,base = site
+    page.goto(base+"/phase3/2")
+    page.evaluate("""async () => {
+      const {apiJson} = await import(window.CTP.basePath+'/static/js/backend.js');
+      const now = new Date().toISOString();
+      const h = {number:1, total:1101,solved:1000,elapsed_ms:2000000,correct_ms:1000000,
+        started_at:now,completed_at:now};
+      const row = {key:'p3_2',revision:0,data:{title:'Mixed Ladder',history:[h],
+        count:1,lifetime_ms:0,best_accuracy:1000/1101,best_per_correct_ms:1000}};
+      await apiJson('/api/collections',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify([row])});
+    }""")
+    page.reload()
+    page.locator("#start-pack").filter(has_text="Start overall run 2").wait_for()
+    with page.expect_navigation():
+        page.click("#start-pack")
+    page.locator("#pack-run").filter(has_text="Overall run 2").wait_for()
+    open_board(page,base+"/play?pack=p3_2&set=1")
+    hint(page)
+    page.goto(base+"/phase3/2")
+    page.locator("#pack-run").filter(has_text="0/123 sets finished · 1 in progress").wait_for()
+    assert page.locator("#p3-merged-count").inner_text() == "1 / 1101 attempted"
+    assert page.locator("#start-pack").is_hidden()
+    assert "— per correct" in page.locator("#pack-run").inner_text()
+
+
+def test_correct_time_and_frozen_sets(chromium, static_site):
+    page = chromium.new_page()
+    page.goto(static_site+"/")
+    result = page.evaluate("""async () => {
+      const {perCorrect,packProgress,totals} = await import(window.CTP.basePath+'/static/js/runs.js');
+      const active = {results:{a:{solved:1,total:1,elapsed_ms:5000},b:{solved:0,total:1,elapsed_ms:45000}},
+        pending:{c:60000}};
+      const pack = {key:'p3_3',data:{count:0,active:{results:{'1':{solved:2,total:3,correct_ms:4000,elapsed_ms:6000}}}}};
+      const rows = [pack,{key:'p3_3:1',data:{active}},{key:'p3_3:2',data:{active}}];
+      const combined = packProgress('p3_3',rows);
+      return [perCorrect(totals(active)),perCorrect(combined),combined.completed,combined.solved,
+        combined.partial,perCorrect({solved:1,total:2,elapsed_ms:5000})];
+    }""")
+    assert result == ["5.0s","3.0s",5,3,1,"—"]
+    page.close()

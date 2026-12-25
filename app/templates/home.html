@@ -77,7 +77,7 @@
 <details id="trial" class="panel-box run-panel">
   <summary>Try the trainer · 4 practice sets</summary>
   <p>A set is a group of puzzles. One run covers every puzzle once, across as many visits as you need. Solve without a hint, a wrong move or the solution to score.</p>
-  <p>Revisit any puzzle freely. Only the first result counts toward your run. These trial sets share puzzles with Learning and save their own progress separately.</p>
+  <p>Revisit any puzzle freely. Only the first result counts toward your run. The four sets draw random puzzles from Learning, Practice and Apply. Difficulty rises with each set. Reset the trial to draw new puzzles. Your training record stays separate.</p>
   <div class="btn-row">
   {% for label in ['Board basics','Failures','Pause and resume','Replay a run'] %}
     <a class="btn" data-trial="{{ loop.index }}" href="{{ url('/play?pack=p1_tagged&trial=' ~ loop.index) }}">{{ loop.index }}. {{ label }}</a>

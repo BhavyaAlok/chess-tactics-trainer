@@ -4,7 +4,7 @@ Work on `feature/training-runs-indexeddb` only. Started from dev with an unrelat
 
 ## Task ledger
 
-Status values are **Not started**, **In progress** and **Done**. When resuming, update the row before starting a change and record the command and outcome below when finishing. All implementation rows are complete on this branch. Publishing is outside this task.
+Status values are **Not started**, **In progress** and **Done**. When resuming, update the row before starting a change and record the command and outcome below when finishing. The first overhaul was pushed as `f8f1e2c` before follow-up work. Publishing is outside this task.
 
 | Work | Status | Acceptance criteria |
 |---|---|---|
@@ -20,12 +20,24 @@ Status values are **Not started**, **In progress** and **Done**. When resuming, 
 | Verification | Done | Core suite, migration, cross-mode backups, real browser tests against both builds |
 | Handoff | Done | Update README, record decisions, limitations and test results |
 
+## Follow-up ledger
+
+| Work | Status | Decision |
+|---|---|---|
+| Score and timing | Done | Solve percentage and time per correct response only. Failed visits count toward traversal. |
+| Overall runs | Done | Show partial sets and explicitly start the second and later cycles. |
+| Trial and backups | Done | Sample four difficulty levels across phases, show a 30-day reminder in Settings. |
+| Regression tests and handoff | Done | Cover both storage modes and update this document. |
+| Full-profile performance simulation | Not started | Deferred by request. Later seed all 4,518 curriculum positions, seven retained runs per collection, concurrent incomplete runs, Elo and hundreds of failures. Measure startup, navigation, saves and JSON round trips. |
+
+Two consecutive independent solves still resolve a failure on the same day. Requiring different days is an optional future preference only. Keep existing track independence, resume from the initial position, retention and replacement rules. Do not add collection fingerprints or average ratings.
+
 ## Requirements and implementation sequence
 
 1. Replace puzzle SRS, attempts and sitting logs with one record per played ID. Missing means unattempted. A wrong legal move, hint, solution or timeout fails the visit once. Keep pack, track, first and latest outcome/time, last played and last independent solve, times failed and recovery 0–2. Any failure reopens the notebook. Two independent solves resolve it. Only the first lifetime rated result changes Elo. Preserve Phase 1.1 example tracking.
 2. Use SQLite locally and IndexedDB on Pages with portable v2 JSON. Migrate old attempts where available. Never infer a completed run from scattered legacy visits. Keep retired IDs and Elo, exclude retired puzzles from live coverage and practice. Preserve preferences separately.
 3. Track 1.2 and 1.3 separately, each Phase 2 track and All Thematic independently, each Phase 3 set and optional prealignment set separately. One active run per collection. Use puzzle IDs for membership and a resume pointer. Skip and wrap around gaps. Count the first result and active time once. A replay changes lifetime performance only. Carry unfinished time across visits. Confirm restart. Completed collections offer a new run or free practice. Never lock a puzzle.
-4. For 3.2 and 3.3 only, aggregate each set's first completion in the current pack cycle, in any order. Preserve that score on repeats and explain this in the chooser. Archive after all sets. Retain first three and latest four summaries plus lifetime count, fastest and highest accuracy per collection.
+4. For 3.2 and 3.3 only, aggregate each set's first completion in the current pack cycle, in any order. Preserve that score on repeats and explain this in the chooser. Archive after all sets. Retain first three and latest four summaries plus lifetime count, best time per correct response and highest solve percentage per collection.
 5. Replace Due, Solved review and mastery with a filterable Mistake Notebook. Show active runs, previous vs current performance, coverage, lifetime training time, accuracy, motif comparison and Elo. Add a guided trial with its own reset and no learner effects.
 6. Test both runtimes from clean and migrated storage. Check navigation, duplicates, failure recovery, timers, retention, set order, import rollback, swaps, trial isolation, static base paths and keyboard/board controls.
 
@@ -48,18 +60,22 @@ Both runtimes use the same run engine in `app/static/js/runs.js`. The board cont
 - v2 JSON contains the same five tables in either runtime. Legacy attempts are folded in chronological ID order. Where old data cannot establish the first result, it stays unknown. Legacy sessions are discarded because they cannot establish runs. Save a v1 export before opening this branch with real progress. Older code cannot read the upgraded database. Before conversion the standard v1 SQLite schema generates a separate `progress.db-v1-*.bak` copy, including committed WAL data. Keep the copy private. Progress reset does not erase it. The browser removes ctp.progress.v1 only after successful conversion. Settings backups remain the way to move between profiles or devices.
 - During development use `.venv\Scripts\python -m pytest -q` and `.venv\Scripts\python -m pytest -q -m browser`. Browser tests require Playwright and Chromium. The suite uses temporary SQLite and admin files, disposable browser contexts and a static site with a /tactics base path. Avoid running the live app on a real profile just to test migration.
 
-## Product decisions for discussion
+## Agreed scoring and remaining trade-offs
 
-- The clock for the scored result stops on the first failure. Continued study during the same visit adds to lifetime time. This can make a run with immediate hints appear fast. Compare accuracy alongside speed.
+- A puzzle is complete only on a clean solve. Failure records a scored visit and the learner can keep studying. A run finishes when every puzzle has a scored visit. Solve percentage divides clean solves by scored visits. Time per correct response divides the sum of clean solve times by clean solves, excluding every failed duration, replay and pending visit. Across sets, use the combined numerator and denominator. A dash indicates no correct responses or missing historical timing. The raw elapsed clock is for resumability and training time, never the speed record.
+- Existing v2 summaries with mixed outcomes cannot reveal how long just the correct solves took. Keep their solve percentages, show no speed where unknown, and store `correct_ms` on new summaries. A zero-failure historical run has usable time. No new version or history table is needed.
 - Resume restores the puzzle and elapsed time, starting the move sequence over. It does not save a partial board, arrows or orientation. A hint has already counted as a failure, so reopening that ID in the same run is free practice.
-- Pack totals include completed sets. An unfinished set shows progress separately. After all sets finish, the next completed set contributes to a fresh pack cycle. Completed summaries survive replacements. Active IDs reconcile on reopening the collection.
+- Phase 3.2 and 3.3 start their first overall runs automatically. The pack dashboard combines frozen first set summaries with partial activity from eligible unfinished sets. A replay of a counted set contributes nothing further. After a full cycle, sets remain independent until the learner chooses **Start overall run**. A set run started independently stays independent across that boundary. Restart that set or start another set run to count it. Completed summaries survive replacements. Active IDs reconcile on reopening the collection.
 - A forced browser exit can lose the interval since the last checkpoint. Browser data stays on the same device, profile and site. Clearing site data removes progress. Export regularly. Keep one active training tab for a given collection.
-- Trial uses the first 36 tagged Learning puzzles in four groups of nine. It has a separate reset. No additional sample or new phase was introduced.
+- Trial draws nine random IDs without replacement for each set. The four sources are 1.2 below 1200, 2.1 at 1200–1599, 3.1 at 1600–1999 and 3.2 at 2000+. IDs persist through replays and backups. Trial reset clears them. Earlier fixed draws already in progress stay playable until reset. No new phase or duplicated puzzle content.
+- Settings shows a reminder after 30 days since this browser last requested a JSON download. A browser cannot verify where a user saved that file. Import and reset clear the reminder timestamp.
 
 ## Verification and handoff
 
-- Ran `.venv\Scripts\python -m pytest -q --tb=short -m "browser or not browser"` on Windows with Python 3.14 and Playwright Chromium. **50 passed, 0 skipped** in 44.95 seconds, comprising 27 core and 23 browser tests. The only warning came from python-chess referencing an asyncio API deprecated for Python 3.16.
+- **Follow-up verification · 57 passed, 0 skipped** in 49.75 seconds with the combined pytest command below. This includes 27 core tests and 30 Chromium tests. All project JavaScript modules passed Node syntax checks. The new tests cover clean-only timing, partial sets, frozen scores, manual pack restart, stable random trial draws, backup downloads and reminders. Static and FastAPI test fixtures use isolated Admin state so local edits cannot change the trial pool comparison. The performance simulation remains deferred.
+
+- Ran `.venv\Scripts\python -m pytest -q --tb=short -m "browser or not browser"` on Windows with Python 3.14 and Playwright Chromium. **Baseline before follow-up · 50 passed, 0 skipped** in 44.95 seconds, comprising 27 core and 23 browser tests. The only warning came from python-chess referencing an asyncio API deprecated for Python 3.16.
 - Both the isolated FastAPI server and a Pages build mounted under `/tactics` exercised jumps to 110 and back, resume, restart, timed failure, clean recovery, set replay choices, notebook filters, trial isolation and reset, stale revision rejection, malformed import rollback and 390-pixel mobile navigation. A browser test also transfers old localStorage progress through IndexedDB and SQLite and imports it back.
 - The shared engine test models twelve runs, prunes the middle history without losing personal bests, completes sets out of order, starts a fresh parent cycle and reconciles a replacement. It uses small synthetic collections. The suite validates real curriculum shapes separately. It does not hand-play all 4,518 puzzles.
 - Fixed a reproducible loss of unfinished time when leaving after 400 ms in Chromium. Kept this case as a regression test. Hard process termination, device storage eviction and concurrent editing from multiple tabs remain practical limitations. Firefox, Safari and a live deployment have not been tested.
-- No real learner database, admin edits or committed puzzle packs were used for write testing. No push, merge or deployment. The next product discussion can start with the decisions above.
+- No real learner database, admin edits or committed puzzle packs were used for write testing. Only the feature branch is pushed. No merge or deployment.

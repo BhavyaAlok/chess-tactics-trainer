@@ -9,7 +9,7 @@ from pathlib import Path
 from app.content import admin_state
 from app.content.store import store
 from app.domain import packs
-from app.services import views
+from app.services import deck, views
 from app.templating import APP_DIR, render_html
 from tactics.analysis import build_report as build_category_analysis
 from tactics.config import PART1_TRACKS, ROOT
@@ -125,6 +125,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             {"pack": pack, "meta": store.meta(pack), "entries": entries},
         )
 
+    _write_json(data_dir / "trial-pools.json", deck.trial_pools())
     chapters = store.phase1_chapters()
     phase1_chapters_json = {}
     phase1_summary_meta = []

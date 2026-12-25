@@ -172,19 +172,20 @@ HTML page at `/analysis` (linked from **Thematic Practice** and **Stats**).
 
 ### Training runs and free practice
 
-A run counts one result per puzzle ID. Visit puzzles in any order. Skip leaves a puzzle open. Next wraps to unfinished puzzles. Returning to a counted puzzle is free practice. The first score and time remain fixed for that run.
+A puzzle is complete when solved independently without any failure or hint. A run counts one result per puzzle ID and finishes when each puzzle has a result, including failures. Visit puzzles in any order. Skip leaves a puzzle open. Next wraps to unfinished puzzles. Returning to a counted puzzle is free practice. The first score and time remain fixed for that run.
 
-- Home shows **Continue training** and a **Try the trainer** guide with four isolated sets of nine. Trial results never affect regular puzzles, training time, Elo or the notebook.
+- Home shows **Continue training** and a **Try the trainer** guide with four isolated sets of nine. Trial results never affect regular puzzles, training time, Elo or the notebook. Each set draws random puzzles from a progressively harder pool across Phases 1–3. Reset the trial to draw again.
 - A run accumulates active time across sittings. Hidden tabs pause the clock. The trainer checkpoints every five seconds and when navigating. An unfinished position restarts its line with accumulated time on return.
 - Open a completed collection to choose **Free practice** or **Start run**. Restarting an unfinished run requires confirmation and keeps lifetime results.
-- Learning drills, each Practice track, All Thematic Practice and individual Phase 3 sets each have independent runs. The Phase 3.2 and 3.3 pack scores count each set's first completion in that cycle. Repeat sets whenever you like. The next cycle begins after every set has contributed.
+- Learning drills, each Practice track, All Thematic Practice and individual Phase 3 sets each have independent runs. The Phase 3.2 and 3.3 pack scores count each set's first completion in that cycle. Repeat sets whenever you like. Unfinished sets contribute provisional progress until their first result is final. The first overall run starts automatically. Afterward, select **Start overall run** on the pack page to begin another. Set runs started in between remain independent.
+- **Solve %** measures clean solves divided by scored puzzles. **Time per correct response** averages only clean solve times. A dash means no correct solves or unavailable historical timing. Time spent on failures still counts toward training activity.
 - **Stats** compares the first three and latest four completed runs, lifetime records, rating changes and first versus latest accuracy. Lifetime puzzle coverage and run completion are independent.
-- **Mistake Notebook** filters by pack and track. A failure enters the notebook immediately. Two consecutive independent solves resolve it. A later failure reopens it. There are no scheduled reviews.
+- **Mistake Notebook** filters by pack and track. A failure enters the notebook immediately. Two consecutive independent solves resolve it. A later failure reopens it. Both solves may be on the same day. A different-day rule remains an optional future idea. There are no scheduled reviews.
 - Only the first lifetime result changes Elo. Phase 1 is unrated, Practice uses K = 2, and rated mixed sets and Pre-alignment use K = 24. Free practice on a previously rated puzzle never changes Elo.
 
 ### Progress and upgrades
 
-Before upgrading an existing installation, export progress from Settings. The first v2 launch converts legacy SQLite or browser data. Standard v1 SQLite databases get a sibling `progress.db-v1-*.bak` copy before conversion. A reset leaves that separate file in place. Keep the old backup for rollback to earlier releases. Old visits cannot establish complete collection runs. Migration preserves known puzzle outcomes, time, rating history and lesson progress. A v2 backup works with both versions of the new app. Import replaces current progress.
+Before upgrading an existing installation, export progress from Settings. The first v2 launch converts legacy SQLite or browser data. Standard v1 SQLite databases get a sibling `progress.db-v1-*.bak` copy before conversion. A reset leaves that separate file in place. Keep the old backup for rollback to earlier releases. Old visits cannot establish complete collection runs. Migration preserves known puzzle outcomes, time, rating history and lesson progress. A v2 backup works with both versions of the new app. Import replaces current progress. Settings shows the last backup request in this browser and reminds you to download again after 30 days.
 
 ## Dev vs Prod (GitHub Pages)
 

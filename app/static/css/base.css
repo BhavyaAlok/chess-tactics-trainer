@@ -1115,4 +1115,4 @@ body {
 .home-review-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 #history-select { margin: 6px 0 12px; }
 #nb-list, #history, #motifs { max-width: 100%; }
-#nb-play[hidden], #restart-run[hidden], #filter-select[hidden] { display: none; }
+#start-pack[hidden], #p3-merged-cta[hidden], #nb-play[hidden], #restart-run[hidden], #filter-select[hidden] { display: none; }

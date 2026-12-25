@@ -1,5 +1,5 @@
 import {apiJson} from "./backend.js";
-import {collectionKey, fresh, start, project, totals, describe, duration} from "./runs.js";
+import {collectionKey, fresh, start, project, totals, describe, duration, bests, packNumber} from "./runs.js";
 
 const $ = id => document.getElementById(id);
 
@@ -8,9 +8,10 @@ function choose(row, parent, set) {
   const d = row.data;
   $("choice-title").textContent = d.title;
   $("choice-last").textContent = "Last run · " + describe(d.history.at(-1));
-  $("choice-best").textContent = "Fastest " + duration(d.fastest_ms) +
-    " · Best accuracy " + Math.round(d.best_accuracy * 100) + "%";
-  $("choice-parent").textContent = !parent ? "" : parent.data.active?.results[set]
+  $("choice-best").textContent = bests(d);
+  $("choice-parent").textContent = !parent ? "" : !packNumber(parent)
+    ? "This run is independent. Start a new overall run on the pack page to count future sets."
+    : parent.data.active?.results[set]
     ? "This set already counts toward " + parent.data.title +
       ". Repeating it keeps the original score and time until the whole pack is complete."
     : "The first completion of this set counts toward the next unfinished pack run.";
@@ -20,12 +21,33 @@ function choose(row, parent, set) {
     () => resolve(dialog.returnValue === "start"), {once:true}));
 }
 
+async function trialDeck(row, deck, number) {
+  const d = row.data;
+  // Preserve a legacy trial already underway until the user resets it.
+  if (!d.sample && (d.active || d.count)) {
+    d.sample = deck.slice((number-1)*9,number*9).map(p => p.id);
+    d.legacy = true;
+  }
+  const pool = d.legacy ? deck.map(p => p.id) : (await apiJson("/api/trial-pools"))[number-1].ids;
+  const selected = new Set((d.sample || []).filter(id => pool.includes(id)));
+  const remaining = pool.filter(id => !selected.has(id));
+  while (selected.size < 9 && remaining.length) {
+    const i = Math.floor(Math.random() * remaining.length);
+    selected.add(remaining.splice(i,1)[0]);
+  }
+  if (selected.size !== 9) throw Error("This trial needs nine available puzzles.");
+  d.sample = [...selected];
+  deck.splice(0,deck.length,...d.sample.map(id => ({id,state:"new"})));
+}
+
 export class Training {
   async open(cfg, deck, title, meta, beforeRestart) {
     const rows = await apiJson("/api/collections");
     const find = (key, label) => rows.find(r => r.key === key) || fresh(key, label);
-    this.ids = deck.map(p => p.id);
     this.row = find(collectionKey(cfg), title);
+    const previous = JSON.stringify(this.row.data);
+    if (cfg.trial) await trialDeck(this.row, deck, cfg.trial);
+    this.ids = deck.map(p => p.id);
     this.set = cfg.set;
     this.trial = cfg.trial;
     this.setCount = Number(meta.sets || 123);
@@ -34,10 +56,12 @@ export class Training {
     this.free = Boolean(cfg.mode);
     if (!this.free && !this.row.data.active && this.row.data.count)
       this.free = !await choose(this.row, this.parent, cfg.set);
-    const previous = JSON.stringify(this.row.data.active);
-    if (!this.free) start(this.row, this.ids);
+    if (!this.free) {
+      start(this.row, this.ids);
+      if (this.parent) this.row.data.active.pack_run ??= packNumber(this.parent) || 0;
+    }
     this.queue = Promise.resolve();
-    if (!this.row.revision || previous !== JSON.stringify(this.row.data.active)) await this.save([this.row]);
+    if (!this.row.revision || previous !== JSON.stringify(this.row.data)) await this.save([this.row]);
     $("restart-run").hidden = this.free;
     $("restart-run").onclick = async () => {
       if (!confirm("Discard this incomplete run? Your previous runs and lifetime results will stay.")) return;
@@ -46,6 +70,7 @@ export class Training {
       const row = structuredClone(this.row);
       delete row.data.active;
       start(row, this.ids);
+      if (this.parent) row.data.active.pack_run = packNumber(this.parent) || 0;
       await this.save([row]);
       location.reload();
     };

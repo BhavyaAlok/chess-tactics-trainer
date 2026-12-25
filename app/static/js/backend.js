@@ -553,6 +553,9 @@ async function staticRequest(path, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   const body = options.body ? JSON.parse(options.body) : {};
 
+  if (pathname === "/api/trial-pools") {
+    return fetchStaticJson("/data/trial-pools.json");
+  }
   if (pathname === "/api/deck" && method === "GET") {
     return handleStaticDeck(url.searchParams);
   }

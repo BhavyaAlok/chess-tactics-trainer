@@ -1,5 +1,5 @@
 import {apiJson, appUrl, isStaticMode, loadStaticMeta} from "./backend.js";
-import {totals, duration, describe, fresh} from "./runs.js";
+import {totals, duration, describe, fresh, packProgress, startPack, perCorrect, bests} from "./runs.js";
 
 const $ = id => document.getElementById(id);
 const page = document.body.dataset.page;
@@ -44,7 +44,8 @@ function runText(d) {
   if (!d.active) return d.count ? "Run " + d.count + " · " + describe(d.history.at(-1)) : "";
   const t = totals(d.active);
   return "Run " + (d.count+1) + " · " + t.completed + "/" + d.active.total +
-    " done · " + t.solved + " solved · " + duration(t.elapsed_ms);
+    " visited · " + pct(t.completed ? t.solved/t.completed : null) + " solved · " +
+    perCorrect(t) + " per correct · " + duration(t.elapsed_ms) + " elapsed";
 }
 
 function home(rows, runs) {
@@ -78,7 +79,7 @@ function cards(runs) {
     const d = byKey.get(key);
     if (!d || !runText(d) || a.id === "p3-merged-cta" || a.id === "pre-merged-cta") continue;
     const caption = node("span",runText(d),"run-caption");
-    if (d.active && d.count) caption.append(" · Last " + duration(d.history.at(-1).elapsed_ms));
+    if (d.active && d.count) caption.append(" · Last " + describe(d.history.at(-1)));
     if (a.classList.contains("btn")) a.after(caption);
     else a.append(caption);
   }
@@ -102,12 +103,43 @@ function cards(runs) {
     $("p3-merged-cta").textContent = "Open " + next.querySelector(".name").textContent;
   }
   if (cycle) {
-    const t = parent?.active && totals(parent.active);
-    $("pack-run").textContent = t ? "Pack run " + (parent.count+1) + " · " +
-      Object.keys(seen).length + "/" + items.length + " sets · " + t.completed + " puzzles · " +
-      t.solved + " solved · " + pct(t.solved/t.completed) + " · " + duration(t.elapsed_ms) :
-      parent?.count ? "Last pack run · " + describe(parent.history.at(-1)) : "Each set counts once per pack run.";
+    const t = packProgress(pack, runs);
+    const total = items.reduce((n,a) => n + Number(a.dataset.count),0);
+    const done = t ? t.completed : total;
+    $("p3-merged-count").textContent = done + " / " + total + " attempted";
+    $("p3-merged-pct").textContent = pct(done/total);
+    $("p3-merged-bar").style.width = 100*done/total + "%";
+    if (t) {
+      $("pack-run").textContent = packText(t,items.length);
+    } else {
+      $("pack-run").textContent = "Overall run " + parent.count + " finished · " +
+        describe(parent.history.at(-1)) + ". Individual sets are independent until you start another overall run.";
+      $("p3-merged-cta").hidden = true;
+      const button = $("start-pack");
+      button.hidden = false;
+      button.textContent = "Start overall run " + (parent.count+1);
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          const row = structuredClone(runs.find(r => r.key === pack));
+          startPack(row, items.length);
+          await apiJson("/api/collections", {method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify([row])});
+          location.reload();
+        } catch (error) {
+          window.toast(error.message,true);
+          button.disabled = false;
+        }
+      };
+    }
   }
+}
+
+function packText(t, count) {
+  return "Overall run " + t.number + " · " + t.sets + "/" + count + " sets finished · " +
+    t.partial + " in progress · " + t.completed + " puzzles attempted · " +
+    pct(t.completed ? t.solved/t.completed : null) + " solved · " + perCorrect(t) +
+    " per correct · " + duration(t.elapsed_ms) + " elapsed";
 }
 
 function notebook(states) {
@@ -167,17 +199,22 @@ function stats(t, states, runs) {
   if (history.length) $("elo-chart").append(svg);
 
   const select = $("history-select");
+  for (const pack of ["p3_2","p3_3"]) {
+    if (!runs.some(r => r.key === pack) && runs.some(r => r.key.startsWith(pack+":")))
+      runs.push(fresh(pack,packs[pack]));
+  }
   for (const r of runs) select.add(new Option(r.data.title,r.key));
   select.hidden = !runs.length;
   select.onchange = () => {
     const d = runs.find(r=>r.key===select.value)?.data;
-    table("history",["Run","Finished","Solved","Accuracy","Time","Avg / puzzle"],
+    table("history",["Run","Finished","Solved","Solve %","Time per correct response"],
       (d?.history || []).map(h => [h.number,h.completed_at.slice(0,10),h.solved+"/"+h.total,
-        pct(h.solved/h.total),duration(h.elapsed_ms),(h.elapsed_ms/h.total/1000).toFixed(1)+"s"]));
-    if (d?.count) $("history").prepend(node("p",d.count+" runs · Fastest "+duration(d.fastest_ms)+
-      " · Best accuracy "+pct(d.best_accuracy)));
-    if (d?.active && !["p3_2","p3_3"].includes(select.value))
-      $("history").prepend(node("p",runText(d)));
+        pct(h.solved/h.total),perCorrect(h)]));
+    if (d?.count) $("history").prepend(node("p",d.count+" runs · "+bests(d)));
+    if (["p3_2","p3_3"].includes(select.value)) {
+      const t = packProgress(select.value,runs);
+      if (t) $("history").prepend(node("p",packText(t,d.active?.total || 123)));
+    } else if (d?.active) $("history").prepend(node("p",runText(d)));
   };
   select.onchange();
   const groups = new Map();

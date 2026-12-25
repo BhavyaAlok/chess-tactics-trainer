@@ -1,4 +1,5 @@
 import { rememberExit } from "./database.js";
+import { perCorrect } from "./runs.js";
 import { Training } from "./training.js";
 const training = new Training();
 import {
@@ -335,6 +336,7 @@ function primaryTagInfo(p) {
 
 function puzzleTitle() {
   if (!puzzle) return "Loading…";
+  if (cfg.trial) return "Trial puzzle #" + (idx+1);
   if (SET_PACKS.has(puzzle.pack)) {
     const set = puzzle.set_index || cfg.set || 1;
     return `${setLabel(puzzle.pack, set)} · Puzzle ${puzzle.set_position || idx + 1}`;
@@ -550,8 +552,6 @@ async function loadDeck() {
   deck = data.items || [];
   deckMeta = data.meta || {};
   if (cfg.trial) {
-    deck.forEach(p => p.state = "new");
-    deck = deck.slice((cfg.trial-1)*9,cfg.trial*9);
     data.title = "Trial · Set " + cfg.trial;
     cfg.filter = "all";
   }
@@ -570,7 +570,7 @@ async function loadDeck() {
   }
 
   session = {
-    elapsed: 0,
+    correct_ms: 0,
     solved: 0,
     missed: 0,
   };
@@ -655,7 +655,7 @@ async function loadPuzzle() {
   setOrientation();
   board.enableMoveInput(handleInput, puzzle.orientation);
 
-  el.badge.textContent =
+  el.badge.textContent = cfg.trial ? "TRIAL · SET " + cfg.trial :
     SET_PACKS.has(puzzle.pack)
       ? `SET ${puzzle.set_index || cfg.set || 1}`
       : puzzle.pack === "p2_1" || puzzle.pack === "p1_tagged"
@@ -841,7 +841,10 @@ async function handleSolved(data) {
   el.timer.classList.remove("low");
 
   const clean = Boolean(data.first_try);
-  if (clean) session.solved += 1;
+  if (clean) {
+    session.solved += 1;
+    session.correct_ms += training.saved;
+  }
   else session.missed += 1;
   updateSessionStats();
 
@@ -995,7 +998,6 @@ async function revealSolution(force = false) {
 async function leavePuzzle() {
   if (!puzzle) return;
   pauseClock();
-  session.elapsed += elapsedMs();
   if (!solved) await training.checkpoint(elapsedMs());
 }
 
@@ -1043,7 +1045,6 @@ async function showSummary() {
   if (!session) return;
   const result = training.finished;
   const totalSeen = result?.total ?? (session.solved + session.missed);
-  const elapsed = result?.elapsed_ms ?? session.elapsed;
   if (result) {
     session.solved = result.solved;
     session.missed = result.total - result.solved;
@@ -1058,7 +1059,7 @@ async function showSummary() {
   $("sum-rating").closest(".stat")?.classList.toggle("hidden", isLearnPack);
   $("summary-sub").textContent =
     (result ? "Run " + result.number : "Free practice") +
-    " · " + pct + "% solved · " + fmtTime(elapsed / 1000) + " total";
+    " · Time per correct response " + perCorrect(result || {...session, total:totalSeen, elapsed_ms:session.correct_ms});
 
   const list = $("summary-list");
   list.innerHTML = "";
