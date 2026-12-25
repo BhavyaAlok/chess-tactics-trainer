@@ -8,14 +8,6 @@ from app.content.store import store
 from app.domain import packs
 from tactics.config import PART1_TRACKS
 
-_REVIEW_SOURCES = {
-    "mistakes": progress.mistakes,
-    "due": progress.due_list,
-    "solved": progress.solved_list,
-}
-REVIEW_LIMIT = 2000
-
-
 def track_label(track: str) -> str:
     return next((t.label for t in PART1_TRACKS if t.key == track), track)
 
@@ -66,39 +58,11 @@ def heading(
 
 
 def puzzle_status(state: dict | None) -> str:
-    if state is None:
-        return "new"
-    for flag in ("solved", "wrong", "revealed"):
-        if state[flag]:
-            return flag
-    return "seen"
+    return state["status"] if state else "new"
 
 
-def matches_filter(state: dict | None, name: str, now: str) -> bool:
-    """Whether a puzzle with ``state`` belongs to the deck filter ``name``."""
-    solved = bool(state and state["solved"])
-    if name == "new":
-        return state is None
-    if name == "unsolved":
-        return not solved
-    if name == "solved":
-        return solved
-    if name == "wrong":
-        return bool(state and state["wrong"]) and not solved
-    if name == "revealed":
-        return bool(state and state["revealed"]) and not solved
-    if name == "due":
-        return bool(state and state["due_at"] and state["due_at"] <= now)
-    return True
-
-
-def _review_entries(mode: str) -> list[dict]:
-    rows = _REVIEW_SOURCES[mode](REVIEW_LIMIT)
-    return [
-        store.effective_by_id[r["puzzle_id"]]
-        for r in rows
-        if r["puzzle_id"] in store.effective_by_id
-    ]
+def matches_filter(state, name):
+    return name in ("all", puzzle_status(state)) or (name == "unsolved" and puzzle_status(state) != "solved")
 
 
 def _deck_item(entry: dict, index: int, state: dict | None, visible: str) -> dict:
@@ -126,11 +90,12 @@ def build_deck(
     set_no: int | None = None,
 ) -> dict:
     states = progress.all_states()
-    now = progress.now_iso()
     pack = packs.normalize_pack(pack)
 
     if mode in packs.REVIEW_MODES:
-        entries = _review_entries(mode)
+        entries = [store.effective_by_id[r["puzzle_id"]] for r in progress.mistakes()
+                   if r["puzzle_id"] in store.effective_by_id
+                   and (not pack or r["pack"] == pack) and (not track or r["track"] == track)]
         title = packs.MODE_TITLES[mode]
         pack, meta, filter_applies = None, {}, False
     else:
@@ -148,7 +113,7 @@ def build_deck(
     items: list[dict] = []
     for entry in entries:
         state = states.get(entry["id"])
-        if filter_applies and not matches_filter(state, filter, now):
+        if filter_applies and not matches_filter(state, filter):
             continue
         items.append(_deck_item(entry, len(items), state, visible))
 

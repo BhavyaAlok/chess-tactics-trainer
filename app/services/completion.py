@@ -15,7 +15,8 @@ class CompletionStats:
     elapsed_ms: int = 0
     hints: int = 0
     wrong_moves: int = 0
-    ply: int = 0
+    changes: list[dict] | None = None
+    practice_only: bool = False
 
 
 def _record(puzzle: dict, *, result: str, first_try: bool, stats: CompletionStats) -> dict:
@@ -26,9 +27,8 @@ def _record(puzzle: dict, *, result: str, first_try: bool, stats: CompletionStat
         result=result,
         first_try=first_try,
         elapsed_ms=stats.elapsed_ms,
-        hints=stats.hints,
-        wrong_moves=stats.wrong_moves,
-        ply=stats.ply,
+        changes=stats.changes,
+        practice_only=stats.practice_only,
         puzzle_rating=puzzle["rating"],
     )
 

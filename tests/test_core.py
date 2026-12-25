@@ -15,7 +15,7 @@ from app.content.store import store
 from app.domain import packs
 from app.domain.game import analysis_links, validate_move
 from app.main import app
-from app.progress import connection, rating, srs
+from app.progress import connection, rating
 from scripts.build_static import build_static
 from tactics.bake_admin import bake_admin_to_packs
 from tactics.config import PACK_FILES, PART1_TRACKS
@@ -256,25 +256,20 @@ def test_analysis_links_include_only_played_moves(loaded_store):
 # ------------------------------------------------------------------ Elo, SRS & migration
 
 
-def test_rating_and_leitner_srs_progression():
-    now = datetime(2026, 1, 10, 12, 0, tzinfo=timezone.utc)
-    s1 = srs.next_state(
-        None, puzzle_id="x", pack=packs.P3_2, track=None,
-        clean_solve=True, stored_result="solved", elapsed_ms=2000, hints=0, wrong_moves=0, now=now,
-    )
-    assert s1["box"] == 1 and s1["due_at"] == (now + timedelta(days=1)).isoformat(timespec="seconds")
-
-    s2 = srs.next_state(
-        s1, puzzle_id="x", pack=packs.P3_2, track=None,
-        clean_solve=True, stored_result="solved", elapsed_ms=1500, hints=0, wrong_moves=0, now=now,
-    )
-    assert s2["box"] == 2 and s2["best_time_ms"] == 1500
-
-    missed = srs.next_state(
-        s2, puzzle_id="x", pack=packs.P3_2, track=None,
-        clean_solve=False, stored_result="missed", elapsed_ms=1000, hints=0, wrong_moves=1, now=now,
-    )
-    assert missed["box"] == 1 and missed["wrong"] == 1
+def test_rating_and_recovery(client):
+    pid = client.get("/api/deck?pack=p2_1&track=mate_in_1").json()["items"][0]["id"]
+    fail = {"puzzle_id":pid,"result":"revealed","elapsed_ms":4200}
+    client.post("/api/finish", json=fail)
+    before = progress.user_rating()
+    for recovery in (1,2):
+        state = _play_solution(client, pid)["recorded"]["state"]
+        assert state["recovery_count"] == recovery
+        assert state["first_time_ms"] == 4200 and state["first_result"] == "failed"
+        assert bool(progress.mistakes()) == (recovery == 1)
+    client.post("/api/finish",json=fail)
+    assert progress.get_state(pid)["times_failed"] == 2
+    assert progress.get_state(pid)["recovery_count"] == 0
+    assert progress.user_rating() == before
 
     assert rating.k_factor(packs.P2_1) == 2
     assert rating.k_factor(packs.P3_1) == rating.k_factor(packs.P3_2) == rating.k_factor(packs.P3_3) == 24
@@ -284,9 +279,14 @@ def test_rating_and_leitner_srs_progression():
 
 def test_legacy_pack_migration_is_idempotent(state_dir):
     db_path = state_dir / "progress.db"
-    progress.init()
     progress.close()
     con = sqlite3.connect(db_path)
+    con.executescript("""
+        CREATE TABLE puzzle_state(puzzle_id TEXT PRIMARY KEY, pack TEXT, last_seen_at TEXT, attempts INTEGER DEFAULT 1);
+        CREATE TABLE attempts(id INTEGER PRIMARY KEY, puzzle_id TEXT);
+        CREATE TABLE sessions(id INTEGER PRIMARY KEY);
+        CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);
+    """)
     con.execute(
         "INSERT INTO puzzle_state(puzzle_id, pack, last_seen_at) VALUES ('a', 'p0_tagged', '2026-01-01'), ('b', 'p1', '2026-01-01'), ('c', 'p2', '2026-01-01'), ('d', 'p3', '2026-01-01')"
     )
@@ -298,6 +298,15 @@ def test_legacy_pack_migration_is_idempotent(state_dir):
         "a": "p1_tagged", "b": "p2_1", "c": "p3_2", "d": "p3_3",
     }
     assert progress.all_states()["b"]["pack"] == "p2_1"
+    copies = list(state_dir.glob("progress.db-v1-*.bak"))
+    assert len(copies) == 1
+    backup = sqlite3.connect(copies[0])
+    assert backup.execute("SELECT pack FROM puzzle_state WHERE puzzle_id='b'").fetchone()[0] == "p1"
+    backup.close()
+    assert not connection.fetch_all("SELECT name FROM sqlite_master WHERE name IN ('attempts','sessions')")
+    progress.close()
+    progress.init()
+    assert list(state_dir.glob("progress.db-v1-*.bak")) == copies
 
 
 # ------------------------------------------------------------------ live gameplay, review & stats
@@ -315,10 +324,10 @@ def test_wrong_move_hint_solve_and_review_rendering(http):
     assert hint["from"] + hint["to"] == expected[:4]
 
     good = _play_solution(http, puzzle_id, wrong_moves=1)
-    assert good["recorded"]["state"]["solved"] == 0
+    assert good["recorded"]["state"]["status"] == "failed"
     assert puzzle_id in {i["id"] for i in http.get("/api/deck", params={"mode": "mistakes"}).json()["items"]}
     rev_page = http.get("/review")
-    assert rev_page.status_code == 200 and puzzle_id in rev_page.text
+    assert rev_page.status_code == 200 and "Mistake Notebook" in rev_page.text
 
 
 def test_clean_solve_multi_move_reveal_and_deck_filters(http):
@@ -336,25 +345,27 @@ def test_clean_solve_multi_move_reveal_and_deck_filters(http):
 
     clean_id = _single_move_p3_2_id(http, skip=1)
     res = _play_solution(http, clean_id, elapsed_ms=1800)
-    assert res["first_try"] is True and res["recorded"]["state"]["solved"] == 1
-    assert clean_id in {i["id"] for i in http.get("/api/deck", params={"mode": "solved"}).json()["items"]}
-    assert clean_id in http.get("/review").text
+    assert res["first_try"] is True and res["recorded"]["state"]["status"] == "solved"
+    set_no = http.get(f"/api/puzzle/{clean_id}").json()["puzzle"]["set_index"]
+    solved = http.get("/api/deck", params={"pack":"p3_2", "set":set_no, "filter":"solved"}).json()
+    assert clean_id in {i["id"] for i in solved["items"]}
+    assert clean_id not in {i["id"] for i in http.get("/api/deck?mode=mistakes").json()["items"]}
     assert http.get("/stats").status_code == 200
 
     rev_id = http.get("/api/deck", params={"pack": "p3_2", "set": 1}).json()["items"][-1]["id"]
     rev = http.post("/api/finish", json={"puzzle_id": rev_id, "result": "revealed"}).json()
-    assert rev["recorded"]["state"]["revealed"] == 1 and rev["recorded"]["state"]["solved"] == 0
-    revealed_deck = http.get("/api/deck", params={"pack": "p3_2", "set": 1, "filter": "revealed"}).json()
+    assert rev["recorded"]["state"]["status"] == "failed"
+    revealed_deck = http.get("/api/deck", params={"pack": "p3_2", "set": 1, "filter": "failed"}).json()
     assert rev_id in {i["id"] for i in revealed_deck["items"]}
 
 
-def test_due_review_queue_includes_revealed_and_excludes_future_solve(http):
+def test_notebook_queue_includes_revealed_and_excludes_future_solve(http):
     set2 = http.get("/api/deck", params={"pack": "p3_2", "set": 2}).json()["items"]
     due_id = set2[0]["id"]
     future_id = set2[1]["id"]
     http.post("/api/finish", json={"puzzle_id": due_id, "result": "revealed"})
     _play_solution(http, future_id)
-    due_ids = {i["id"] for i in http.get("/api/deck", params={"mode": "due"}).json()["items"]}
+    due_ids = {i["id"] for i in http.get("/api/deck", params={"mode": "mistakes"}).json()["items"]}
     assert due_id in due_ids and future_id not in due_ids
 
 
@@ -481,9 +492,9 @@ def test_replaced_puzzle_progress_excludes_retired_slot_and_preserves_rating(sta
         assert rating_after_first != 1500
         dash_before = progress.dashboard(client.app.state.pack_totals)
         assert dash_before["per_pack"]["p3_2"]["solved"] == 1
-        assert dash_before["due"] == 1
+        assert dash_before["mistakes"] == 1
 
-        # Swap both puzzles out; solved/due counts drop to 0 while Elo stays preserved.
+        # Swap both puzzles out; solved/failure counts drop to 0 while Elo stays preserved.
         b1 = chess.Board("6k1/5ppp/8/8/Q7/8/8/4R1K1 b - - 0 1")
         b1.push_uci("g8h8")
         r1 = client.post("/api/admin/custom", json={"puzzle_id": target_id, "fen": b1.fen(), "moves": "a4e8", "rating": 1500})
@@ -497,9 +508,9 @@ def test_replaced_puzzle_progress_excludes_retired_slot_and_preserves_rating(sta
 
         dash_mid = progress.dashboard(client.app.state.pack_totals)
         assert dash_mid["per_pack"]["p3_2"]["solved"] == 0
-        assert dash_mid["due"] == 0 and dash_mid["mistakes"] == 0
+        assert dash_mid["mistakes"] == 0
         assert progress.user_rating() == rating_after_first
-        assert ghost_id not in {i["id"] for i in client.get("/api/deck", params={"mode": "due"}).json()["items"]}
+        assert ghost_id not in {i["id"] for i in client.get("/api/deck", params={"mode": "mistakes"}).json()["items"]}
         assert ghost_id not in client.get("/review").text
 
         # Solving the replacement counts as 1 (never 2).

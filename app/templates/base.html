@@ -31,6 +31,9 @@
     {{ {
       "imports": {
         url('/static/js/board_utils.js'): url('/static/js/board_utils.js') ~ '?v=' ~ asset_v,
+        url('/static/js/database.js'): url('/static/js/database.js') ~ '?v=' ~ asset_v,
+        url('/static/js/runs.js'): url('/static/js/runs.js') ~ '?v=' ~ asset_v,
+        url('/static/js/training.js'): url('/static/js/training.js') ~ '?v=' ~ asset_v,
         url('/static/js/backend.js'): url('/static/js/backend.js') ~ '?v=' ~ asset_v,
         url('/static/js/settings.js'): url('/static/js/settings.js') ~ '?v=' ~ asset_v
       }
@@ -47,7 +50,7 @@
         <a href="{{ url('/phase2') }}" class="{% if active == 'phase2' %}active{% endif %}"><span class="ico">▦</span><span class="txt">Practice</span></a>
         <a href="{{ url('/phase3') }}" class="{% if active == 'phase3' %}active{% endif %}"><span class="ico">▲</span><span class="txt">Apply</span></a>
         <div class="sep"></div>
-        <a href="{{ url('/review') }}" class="{% if active == 'review' %}active{% endif %}"><span class="ico">↺</span><span class="txt">Review</span></a>
+        <a href="{{ url('/review') }}" class="{% if active == 'review' %}active{% endif %}"><span class="ico">↺</span><span class="txt">Notebook</span></a>
         <a href="{{ url('/stats') }}" class="{% if active == 'stats' %}active{% endif %}"><span class="ico">▤</span><span class="txt">Stats</span></a>
         <a href="{{ url('/settings') }}" class="{% if active == 'settings' %}active{% endif %}"><span class="ico">⚙</span><span class="txt">Settings</span></a>
         {% if show_admin %}
@@ -92,6 +95,9 @@
   </script>
   {% if static_mode %}
   <script type="module" src="{{ url('/static/js/static_hydrate.js') }}?v={{ asset_v }}"></script>
+  {% endif %}
+  {% if active in ('home','phase1','phase2','phase3','pre','review','stats') %}
+  <script type="module" src="{{ url('/static/js/dashboard.js') }}?v={{ asset_v }}"></script>
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

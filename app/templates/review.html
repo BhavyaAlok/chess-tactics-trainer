@@ -1,126 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Review{% endblock %}
+{% block title %}Mistake Notebook{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <p class="eyebrow">Spaced review</p>
-    <h1>Mistake notebook</h1>
-    <p class="muted small" style="max-width: 700px">
-      Missed and revealed puzzles stay here until you solve them cleanly. Solved puzzles return
-      on a Leitner schedule from one day to two months.
-    </p>
-  </div>
-  <a class="btn" href="{{ url('/stats') }}">View stats</a>
+  <div><p class="eyebrow">Review</p><h1>Mistake Notebook</h1>
+    <p>Two independent solves clear a failure. Another failure resets recovery.</p></div>
 </div>
-
-<div class="stat-strip" style="grid-template-columns: repeat(4, 1fr)">
-  <div class="stat"><div class="n red" id="rev-stat-mistakes">{{ d.mistakes }}</div><div class="l">Unsolved mistakes</div></div>
-  <div class="stat"><div class="n yellow" id="rev-stat-due">{{ d.due }}</div><div class="l">Due now</div></div>
-  <div class="stat"><div class="n green" id="rev-stat-solved">{{ d.solved }}</div><div class="l">Solved</div></div>
-  <div class="stat"><div class="n purple" id="rev-stat-mastered">{{ d.mastered }}</div><div class="l">Mastered</div></div>
-</div>
-
-<div class="panel-box" style="margin-bottom: 18px">
+<section class="panel-box">
   <div class="btn-row">
-    <a class="btn primary" href="{{ url('/play?mode=mistakes') }}">Practice all mistakes</a>
-    <a class="btn blue" href="{{ url('/play?mode=due') }}">Review everything due</a>
-    <a class="btn" href="{{ url('/phase2') }}">Browse Thematic Practice</a>
+    <select class="btn" id="nb-pack" aria-label="Pack"><option value="">All packs</option></select>
+    <select class="btn" id="nb-track" aria-label="Track"><option value="">All tracks</option></select>
+    <select class="btn" id="nb-sort" aria-label="Sort"><option value="most">Most failures</option><option value="recent">Most recent</option></select>
+    <a class="btn primary" id="nb-play" hidden>Practise selection</a>
   </div>
-</div>
-
-<div id="review-lists-root">
-{% if mistakes %}
-<h2 style="font-size:18px; margin-bottom:10px">Unsolved mistakes</h2>
-<div class="panel-box" style="padding: 8px 10px; overflow-x: auto; margin-bottom: 22px">
-  <table class="table">
-    <thead>
-      <tr>
-        <th>Puzzle</th>
-        <th>Part</th>
-        <th>Motif</th>
-        <th>Rating</th>
-        <th>Wrong moves</th>
-        <th>Box</th>
-        <th>Last seen</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for m in mistakes %}
-      <tr>
-        <td class="mono">{{ m.puzzle_id }}</td>
-        <td>
-          <span class="badge {% if m.pack == 'p2_1' %}green{% elif m.pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% else %}purple{% endif %}">{{ m.pack | upper }}</span>
-        </td>
-        <td>
-          {% if m.pack in ('p2_1', 'p1_tagged') %}
-            <div class="theme-list">
-              {% for t in m.themes[:3] %}<span class="theme">{{ t }}</span>{% endfor %}
-            </div>
-            {% if m.track_label %}<div class="tiny muted" style="margin-top:3px">{{ m.track_label }}</div>{% endif %}
-          {% else %}
-            <span class="tiny muted">hidden until solved</span>
-          {% endif %}
-        </td>
-        <td class="num">{% if m.pack == 'p3_3' and not m.solved %}—{% else %}{{ m.rating }}{% endif %}</td>
-        <td class="num">{{ m.wrong_moves }}</td>
-        <td class="num">{{ m.box }}</td>
-        <td class="tiny muted">{{ m.last_seen_at[:10] }}</td>
-        <td><a class="btn sm" href="{{ url('/play?mode=mistakes&start=' ~ m.puzzle_id) }}">Retry</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% else %}
-<div class="panel-box" style="text-align:center; padding: 36px 20px; margin-bottom: 22px">
-  <h2>No mistakes logged.</h2>
-  <p class="muted small" style="margin: 8px 0 18px">Keep it that way. Or pick a Thematic Practice track to drill.</p>
-  <a class="btn primary" href="{{ url('/phase2') }}">Browse Thematic Practice</a>
-</div>
-{% endif %}
-
-{% if solved_rows %}
-<h2 style="font-size:18px; margin-bottom:10px">Solved puzzles ({{ solved_rows | length }})</h2>
-<div class="panel-box" style="padding: 8px 10px; overflow-x: auto">
-  <table class="table">
-    <thead>
-      <tr>
-        <th>Puzzle</th>
-        <th>Part</th>
-        <th>Track / Motifs</th>
-        <th>Rating</th>
-        <th>Best time</th>
-        <th>Box</th>
-        <th>Last seen</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for s in solved_rows %}
-      <tr>
-        <td class="mono">{{ s.puzzle_id }}</td>
-        <td>
-          <span class="badge {% if s.pack == 'p2_1' %}green{% elif s.pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% else %}purple{% endif %}">{{ s.pack | upper }}</span>
-        </td>
-        <td>
-          {% if s.track_label %}<div class="small">{{ s.track_label }}</div>{% endif %}
-          <div class="theme-list" style="margin-top:3px">
-            {% for t in s.themes[:3] %}<span class="theme">{{ t }}</span>{% endfor %}
-          </div>
-        </td>
-        <td class="num">{{ s.rating }}</td>
-        <td class="num">{% if s.best_time_ms %}{{ (s.best_time_ms / 1000) | round(1) }}s{% else %}—{% endif %}</td>
-        <td class="num">{{ s.box }}</td>
-        <td class="tiny muted">{{ s.last_seen_at[:10] }}</td>
-        <td>
-          <a class="btn sm" href="{{ url('/play?pack=p2_1&track=' ~ s.track ~ '&start=' ~ s.puzzle_id) if (s.pack == 'p2_1' and s.track) else url('/play?mode=solved&start=' ~ s.puzzle_id) }}">Replay</a>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endif %}
-</div>
+  <p><strong id="rev-stat-mistakes">0</strong> unresolved · <span id="nb-resolved">0</span> resolved</p>
+  <div class="run-scroll" id="nb-list"></div>
+</section>
 {% endblock %}

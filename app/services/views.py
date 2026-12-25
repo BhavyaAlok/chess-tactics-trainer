@@ -23,12 +23,12 @@ def home_cards(
     tagged = phase1["per_pack"].get(packs.P1_TAGGED, {})
     mixed = phase1["per_pack"].get(packs.P1_MIXED, {})
     learn_total = sum(len(ch.get("examples", [])) for ch in chapters)
-    p1_done = phase1["learn_completed"] + tagged.get("solved", 0) + mixed.get("solved", 0)
+    p1_done = phase1["learn_completed"] + tagged.get("attempted", 0) + mixed.get("attempted", 0)
     p1_total = learn_total + tagged.get("total", 0) + mixed.get("total", 0)
 
     p3_total = sum(len(store.entries(k)) for k in packs.PHASE3_PACKS if k in store.packs)
-    p3_solved = sum(
-        dash["per_pack"].get(k, {}).get("solved", 0)
+    p3_attempted = sum(
+        dash["per_pack"].get(k, {}).get("attempted", 0)
         for k in packs.PHASE3_PACKS
         if k in store.packs
     )
@@ -39,7 +39,7 @@ def home_cards(
             "title": "Thematic Learning",
             "subtitle": "13 chapters and drills",
             "href": "/phase1",
-            "progress": {"solved": p1_done, "total": p1_total},
+            "progress": {"attempted": p1_done, "total": p1_total},
             "meta": {"actual_lo": low, "actual_hi": high, "count": p1_total},
         },
         {
@@ -55,7 +55,7 @@ def home_cards(
             "title": "Apply the Concepts",
             "subtitle": "3000+ puzzles",
             "href": "/phase3",
-            "progress": {"solved": p3_solved, "total": p3_total},
+            "progress": {"attempted": p3_attempted, "total": p3_total},
             "meta": {"count": p3_total},
         },
     ]
@@ -74,9 +74,9 @@ def prealignment_overview(states: dict[str, dict]) -> dict:
             {
                 **info,
                 "number": info["set_index"],
-                "solved": sum(1 for s in set_states if s and s["solved"]),
+                "solved": sum(1 for s in set_states if s and s["status"] == "solved"),
                 "attempted": sum(1 for s in set_states if s),
-                "mistakes": sum(1 for s in set_states if s and s["wrong"] and not s["solved"]),
+                "mistakes": sum(1 for s in set_states if s and s["times_failed"] and s["recovery_count"] < 2),
                 "seconds_per_puzzle": limit,
                 "total_seconds": limit * info["count"],
             }
@@ -174,9 +174,9 @@ def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
                 "number": set_index,
                 "label": packs.set_label(pack, set_index),
                 "count": len(items),
-                "solved": sum(1 for s in set_states if s and s["solved"]),
+                "solved": sum(1 for s in set_states if s and s["status"] == "solved"),
                 "attempted": sum(1 for s in set_states if s),
-                "mistakes": sum(1 for s in set_states if s and s["wrong"] and not s["solved"]),
+                "mistakes": sum(1 for s in set_states if s and s["times_failed"] and s["recovery_count"] < 2),
             }
         )
 
@@ -198,34 +198,3 @@ def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
         "merged": merged,
         "next_set": next_set,
     }
-
-
-def review_rows(rows: list[dict]) -> list[dict]:
-    labels = track_labels()
-    out = []
-    for row in rows:
-        puzzle = store.get(row["puzzle_id"])
-        if not puzzle:
-            continue
-        track = puzzle.get("track")
-        out.append(
-            {
-                "id": row["puzzle_id"],
-                "puzzle_id": row["puzzle_id"],
-                "pack": row["pack"],
-                "track": track,
-                "track_label": labels.get(track) if track else None,
-                "themes": sorted(puzzle.get("themes") or []),
-                "rating": puzzle["rating"],
-                "solved": bool(row["solved"]),
-                "wrong": bool(row["wrong"]),
-                "revealed": bool(row["revealed"]),
-                "wrong_moves": row.get("wrong_moves", 0),
-                "best_time_ms": row.get("best_time_ms"),
-                "attempts": row["attempts"],
-                "box": row["box"],
-                "last_seen": (row["last_seen_at"] or "")[:10],
-                "last_seen_at": row["last_seen_at"] or "",
-            }
-        )
-    return out

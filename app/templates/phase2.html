@@ -22,7 +22,7 @@
     <div class="bar"><span id="phase2-merged-bar" style="width: {{ (merged.solved / merged.total * 100) if merged.total else 0 }}%"></span></div>
     <div class="btn-row" style="margin-top: 12px">
       <a class="btn primary" id="phase2-merged-cta" href="{{ url('/play?pack=p2_1&track=all') }}">{% if merged.solved %}Continue{% else %}Start{% endif %}</a>
-      <a class="btn" href="{{ url('/play?pack=p2_1&track=all&filter=due') }}">Due only</a>
+      <a class="btn" href="{{ url('/review?pack=p2_1') }}">Mistake Notebook</a>
     </div>
   </div>
 </section>

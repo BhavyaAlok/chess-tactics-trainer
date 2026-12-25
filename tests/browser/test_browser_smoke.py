@@ -172,7 +172,7 @@ def test_static_dist_bundle_renders_and_captures_move(browser_page, tmp_path):
         )
         page.goto(f"{base}/review/")
         assert page.locator("#rev-stat-mistakes").inner_text() == "0"
-        assert page.locator("#rev-stat-due").inner_text() == "0"
+        assert page.locator("#rev-stat-due").count() == 0
         assert not errors, errors
     finally:
         server.shutdown()

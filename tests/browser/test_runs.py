@@ -1,0 +1,358 @@
+"""Play the same flows with real Chromium against SQLite and a subpath Pages build."""
+import http.server
+import json
+import threading
+
+import pytest
+
+from scripts.build_static import build_static
+
+pytestmark = pytest.mark.browser
+
+
+@pytest.fixture(scope="module")
+def static_site(tmp_path_factory):
+    root = tmp_path_factory.mktemp("pages")
+    build_static(root / "tactics", base_path="/tactics")
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(root), **kwargs)
+
+        def log_message(self, *args):
+            pass
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/tactics"
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+@pytest.fixture(scope="module")
+def chromium():
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as p:
+        browser = p.chromium.launch()
+        yield browser
+        browser.close()
+
+
+@pytest.fixture(params=["local", "static"])
+def site(request, chromium, static_site, live_server, http):
+    local = request.param == "local"
+    base = live_server if local else static_site
+    if local:
+        http.post("/api/reset", json={"confirm":"RESET"}).raise_for_status()
+    page = chromium.new_page()
+    page.set_default_timeout(6500)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("dialog", lambda dialog: dialog.accept())
+    yield page, base
+    page.close()
+    if local:
+        http.post("/api/reset", json={"confirm":"RESET"}).raise_for_status()
+    assert not errors
+
+
+def backup(page):
+    # Use the same versioned adapter as Settings, without opening another trainer tab.
+    return page.evaluate("""async () => {
+      const api = await import(window.CTP.basePath + '/static/js/backend.js');
+      return api.apiJson('/api/export');
+    }""")
+
+
+def open_board(page, url):
+    page.goto(url)
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+
+
+def hint(page):
+    page.locator("#hint-btn").click()
+    page.locator("#feedback").filter(has_text="puzzle failed").wait_for()
+
+
+def jump(page, index):
+    page.locator("#deck-jump-input").fill(str(index))
+    page.locator("#deck-jump-btn").click()
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+    page.wait_for_function("n => document.getElementById('deck-count').textContent.startsWith(n + ' /')", arg=index)
+
+
+def records(page):
+    return {r["key"]:r["data"] for r in backup(page)["tables"]["collections"]}
+
+
+def test_jump_resume_replay_and_restart(site):
+    page, base = site
+    url = base+"/play?pack=p2_1&track=mate_in_2"
+    open_board(page, url)
+    hint(page)
+    jump(page, 110)
+    hint(page)
+    jump(page, 1)
+    assert "Free practice" in page.locator("#run-state").inner_text()
+    first = records(page)["p2_1:mate_in_2"]["active"]["results"]
+    assert len(first) == 2
+    hint(page)
+    page.goto(base+"/")
+    page.locator("#continue a").first.click()
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+    assert "111 / 150" in page.locator("#deck-count").inner_text()
+    assert first == records(page)["p2_1:mate_in_2"]["active"]["results"]
+    with page.expect_navigation():
+        page.locator("#restart-run").click()
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+    assert "0/150" in page.locator("#run-state").inner_text()
+    page.goto(base+"/review")
+    page.locator("#nb-list tbody tr").first.wait_for()
+    assert page.locator("#rev-stat-mistakes").inner_text() == "2"
+    page.select_option("#nb-track", "mate_in_2")
+    page.locator("#nb-play").click()
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+    assert page.locator("#deck-count").inner_text() == "1 / 2"
+
+
+def test_pack_run_chooser_and_replay(site):
+    page, base = site
+    url = base+"/play?pack=p3_3&set=1"
+    for number in [1,2]:
+        page.goto(url)
+        if number == 2:
+            page.locator("#start-run").wait_for()
+            assert "original score" in page.locator("#choice-parent").inner_text()
+            page.locator("#start-run").click()
+        page.locator("#feedback").filter(has_text="Your move").wait_for()
+        for index in (1,3,2):
+            if index != 1:
+                jump(page,index)
+            hint(page)
+        runs = records(page)
+        assert runs["p3_3:1"]["count"] == number
+        assert runs["p3_3"]["active"]["results"]["1"] == runs["p3_3:1"]["history"][0]
+    page.goto(url)
+    page.locator("#free-play").click()
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+    hint(page)
+    assert records(page)["p3_3:1"]["count"] == 2
+    page.goto(base+"/phase3/3")
+    page.locator("#pack-run").filter(has_text="1/123").wait_for()
+    page.goto(base+"/stats")
+    page.locator("#history-select option[value='p3_3:1']").wait_for(state="attached")
+    page.select_option("#history-select","p3_3:1")
+    assert page.locator("#history tbody tr").count() == 2
+    assert len(backup(page)["tables"]["rating_history"]) == 3
+
+
+def test_trial_and_reset(site):
+    page,base = site
+    page.goto(base+"/#trial")
+    page.locator("[data-trial='2']").click()
+    page.locator("#feedback").filter(has_text="Your move").wait_for()
+    hint(page)
+    data = backup(page)["tables"]
+    assert not data["puzzle_state"] and not data["rating_history"]
+    assert data["collections"][0]["key"] == "trial:2"
+    page.goto(base+"/#trial")
+    page.locator("[data-trial='2']").filter(has_text="1/9").wait_for()
+    with page.expect_navigation():
+        page.locator("#reset-trial").click()
+    assert not records(page)["trial:2"].get("active")
+
+
+def test_indexeddb_migration_and_exchange(chromium, static_site, http):
+    page = chromium.new_page()
+    page.set_default_timeout(8000)
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto(static_site+"/data/meta.json")
+    pid = http.get("/api/deck?pack=p2_1&track=fork").json()["items"][0]["id"]
+    old = {"version":1,"tables":{"puzzle_state":[dict(puzzle_id=pid,pack="p1",track="fork",
+        attempts=2,solved=1,wrong=0,last_seen_at="2026-12-01",total_time_ms=5000)],
+        "attempts":[dict(id=1,puzzle_id=pid,result="missed",elapsed_ms=4000),
+                    dict(id=2,puzzle_id=pid,result="solved",elapsed_ms=1000,created_at="2026-12-01")]}}
+    page.evaluate("raw => localStorage.setItem('ctp.progress.v1',raw)",json.dumps(old))
+    page.goto(static_site+"/review/")
+    page.locator("#nb-list tbody tr").first.wait_for()
+    before = backup(page)
+    assert before["version"] == 2 and "attempts" not in before["tables"]
+    state = before["tables"]["puzzle_state"][0]
+    assert (state["first_result"],state["latest_time_ms"],state["recovery_count"]) == ("failed",1000,1)
+    assert http.post("/api/import",json=before).is_success
+    snapshot = http.get("/api/export").json()
+    assert snapshot["tables"]["puzzle_state"] == [state]
+    page.goto(static_site+"/settings/")
+    page.fill("#reset-word","RESET")
+    with page.expect_navigation():
+        page.click("#reset-btn")
+    assert not backup(page)["tables"]["puzzle_state"]
+    with page.expect_navigation():
+        page.set_input_files("#import-file",{"name":"backup.json","mimeType":"application/json",
+            "buffer":json.dumps(snapshot).encode()})
+    assert backup(page)["tables"]["puzzle_state"] == [state]
+    page.close()
+    http.post("/api/reset",json={"confirm":"RESET"})
+
+
+def test_clean_board_recovery_and_pause(site, http):
+    page, base = site
+    url = base + "/play?pack=p2_1&track=mate_in_1"
+    open_board(page, url)
+    page.wait_for_timeout(350)
+    jump(page, 2)
+    jump(page, 1)
+    hint(page)
+    pid = backup(page)["tables"]["puzzle_state"][0]["puzzle_id"]
+    assert backup(page)["tables"]["puzzle_state"][0]["first_time_ms"] >= 300
+    moves = http.get("/api/solution", params={"puzzle_id":pid}).json()["moves"]
+    for expected in (1,2):
+        open_board(page, base+"/play?mode=mistakes")
+        uci = moves[0]["uci"]
+        for square in (uci[:2],uci[2:4]):
+            page.locator(f'#board [data-square="{square}"]').first.click()
+        page.locator("#next-btn").wait_for()
+        data = backup(page)["tables"]
+        state = data["puzzle_state"][0]
+        assert state["recovery_count"] == expected and state["times_failed"] == 1
+        assert state["status"] == "solved" and state["first_result"] == "failed"
+        assert len(data["rating_history"]) == 1
+    page.goto(base+"/review")
+    page.locator("#nb-resolved").filter(has_text="1").wait_for()
+    assert page.locator("#rev-stat-mistakes").inner_text() == "0"
+
+
+def test_run_retention_reconciliation_and_pack_cycles(chromium, static_site):
+    page = chromium.new_page()
+    page.goto(static_site+"/")
+    result = page.evaluate("""async () => {
+      const {fresh, start, project} = await import(window.CTP.basePath + '/static/js/runs.js');
+      const ids = ['a','b'];
+      const ctx = {row:fresh('p3_2:1','Starter'), parent:fresh('p3_2','Ladder'),
+        set:'1', setCount:3, ids};
+      function finish(set, ms) {
+        ctx.set = String(set);
+        start(ctx.row, ids);
+        for (const id of ids) {
+          const [row,parent] = project(ctx,id,ms,ms,ms === 1 ? 'solved' : 'failed');
+          ctx.row=row;
+          if (parent) ctx.parent=parent;
+        }
+      }
+      for (let i = 1; i <= 12; i++) finish(1, i === 6 ? 1 : i + 100);
+      const retained = ctx.row.data;
+      const first = ctx.parent.data.active.results['1'];
+      finish(3,50);
+      finish(2,50);
+      const archived = ctx.parent.data;
+      finish(3,50);
+      start(ctx.row,ids);
+      ctx.row = project(ctx,'a',123,123,'solved')[0];
+      start(ctx.row,['replacement','b']);
+      return {retained,first,archived,next:ctx.parent.data.active,active:ctx.row.data.active};
+    }""")
+    assert [r["number"] for r in result["retained"]["history"]] == [1,2,3,9,10,11,12]
+    assert result["retained"]["fastest_ms"] == 2
+    assert result["retained"]["best_accuracy"] == 1
+    assert result["first"]["elapsed_ms"] == 202
+    assert result["archived"]["history"][0]["elapsed_ms"] == 402
+    assert list(result["next"]["results"]) == ["3"]
+    assert result["active"]["results"] == {}
+    page.close()
+
+
+def test_conflict_and_import_rollback(site):
+    page, base = site
+    open_board(page, base+"/play?pack=p3_2&set=1")
+    hint(page)
+    before = backup(page)
+    assert len(before["tables"]["rating_history"]) == 1
+    errors = page.evaluate("""async payload => {
+      const {apiJson} = await import(window.CTP.basePath + '/static/js/backend.js');
+      const post = (url,body) => apiJson(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const messages = [];
+      const row = payload.tables.collections[0];
+      try { await post('/api/collections',[{...row,revision:0}]); }
+      catch (error) { messages.push(error.message); }
+      payload.tables.puzzle_state = [];
+      row.data.active.results = null;
+      try { await post('/api/import',payload); }
+      catch (error) { messages.push(error.message); }
+      return messages;
+    }""",before)
+    assert len(errors) == 2 and "another tab" in errors[0]
+    after = backup(page)
+    assert after["tables"]["rating_history"] == before["tables"]["rating_history"]
+    assert after["tables"]["puzzle_state"] == before["tables"]["puzzle_state"]
+
+
+def test_solution_and_resume_unfinished(site):
+    page, base = site
+    url = base+"/play?pack=p2_1&track=mate_in_1"
+    open_board(page,url)
+    page.locator("#solution-btn").click()
+    page.locator("#next-btn").wait_for()
+    page.locator("#next-btn").click()
+    page.locator("#deck-count").filter(has_text="2 / 50").wait_for()
+    page.wait_for_timeout(400)
+    page.goto(base+"/")
+    page.locator("#continue a").first.wait_for()
+    page.locator("#continue a").first.click()
+    page.locator("#deck-count").filter(has_text="2 / 50").wait_for()
+    assert page.locator("#s-missed").inner_text() == "1"
+    state = backup(page)["tables"]["puzzle_state"]
+    assert len(state)==1 and state[0]["times_failed"]==1
+    assert max(records(page)["p2_1:mate_in_1"]["active"]["pending"].values()) >= 300
+
+
+def test_mobile_dashboard_and_launches(site):
+    page, base = site
+    page.set_viewport_size({"width":390, "height":844})
+    for path, selector in [("/", "#trial"), ("/phase1", "[data-p1-stage]"),
+                           ("/phase2", "[data-p2-track]"), ("/phase3/1", "[data-p3-set]"),
+                           ("/review", "#nb-list p"), ("/stats", "#overview .stat")]:
+        page.goto(base + path)
+        page.locator(selector).first.wait_for()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), path
+    for suffix in ("p1_mixed","p2_1&track=all","p3_1&set=2","pre&set=1"):
+        open_board(page,base+"/play?pack="+suffix)
+        assert page.locator("#board svg.cm-chessboard").first.is_visible()
+        hint(page)
+    rows = records(page)
+    assert set(rows) == {"p1_mixed","p2_1:all","p3_1:2","pre:1"}
+    assert len(backup(page)["tables"]["rating_history"]) == 3
+
+
+def test_timeout_counts_once(site):
+    page,base = site
+    page.clock.install()
+    open_board(page,base+"/play?pack=pre&set=1")
+    page.clock.fast_forward(600100)
+    page.locator("#next-btn").wait_for(timeout=15000)
+    t = backup(page)["tables"]
+    assert len(t["puzzle_state"]) == len(t["rating_history"]) == 1
+    assert t["puzzle_state"][0]["times_failed"] == 1
+    assert t["puzzle_state"][0]["latest_time_ms"] >= 600000
+    assert len(t["collections"][0]["data"]["active"]["results"]) == 1
+
+
+def test_skip_wrap_and_isolated_track(site):
+    page,base = site
+    open_board(page,base+"/play?pack=p3_2&set=1")
+    jump(page,3)
+    hint(page)
+    page.click("#skip-btn")
+    page.locator("#deck-count").filter(has_text="1 / 3").wait_for()
+    assert "1/3" in page.locator("#run-state").inner_text()
+    open_board(page,base+"/play?pack=p2_1&track=mate_in_1")
+    hint(page)
+    open_board(page,base+"/play?pack=p2_1&track=all")
+    assert "0/1000" in page.locator("#run-state").inner_text()
+    rows = records(page)
+    assert len(rows["p2_1:mate_in_1"]["active"]["results"]) == 1
+    assert not rows["p2_1:all"]["active"]["results"]
+    page.goto(base+"/")
+    page.locator("[data-home-card='phase2'] [data-card-coverage]").filter(has_text="1 / 1000").wait_for()

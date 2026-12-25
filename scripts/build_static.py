@@ -42,9 +42,7 @@ def _empty_dashboard(pack_totals: dict[str, int]) -> dict:
                 "total": total,
                 "attempted": 0,
                 "solved": 0,
-                "first_try": 0,
                 "mistakes": 0,
-                "revealed": 0,
             }
             for key, total in pack_totals.items()
         },
@@ -52,15 +50,10 @@ def _empty_dashboard(pack_totals: dict[str, int]) -> dict:
         "solved": 0,
         "attempted": 0,
         "mistakes": 0,
-        "due": 0,
-        "mastered": 0,
-        "attempts": 0,
+        "resolved": 0,
         "accuracy": None,
-        "first_try_rate": None,
         "total_time_ms": 0,
         "rating_history": [],
-        "sessions": [],
-        "recent": [],
     }
 
 
@@ -198,7 +191,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "title": "Thematic Learning",
             "subtitle": "13 chapters and drills",
             "href": "/phase1",
-            "progress": {"solved": 0, "total": p1_total},
+            "progress": {"attempted": 0, "total": p1_total},
             "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p1_total},
         },
         {
@@ -214,7 +207,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "title": "Apply the Concepts",
             "subtitle": "3000+ puzzles",
             "href": "/phase3",
-            "progress": {"solved": 0, "total": p3_total},
+            "progress": {"attempted": 0, "total": p3_total},
             "meta": {"count": p3_total},
         },
     ]

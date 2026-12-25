@@ -36,7 +36,12 @@ def api_puzzle(puzzle: dict = Depends(puzzle_or_404)):
     }
 
 
-class AttemptIn(BaseModel):
+class TrainingIn(BaseModel):
+    changes: list[dict] = Field(default_factory=list, max_length=2)
+    practice_only: bool = False
+
+
+class AttemptIn(TrainingIn):
     puzzle_id: str
     uci: str
     ply: int = Field(0, ge=0)
@@ -57,13 +62,13 @@ def api_attempt(body: AttemptIn):
             elapsed_ms=body.elapsed_ms,
             hints=body.hints,
             wrong_moves=body.wrong_moves,
-            ply=result["next_ply"],
+            changes=body.changes, practice_only=body.practice_only,
         )
         response.update(completion.record_solve(puzzle, stats))
     return response
 
 
-class FinishIn(BaseModel):
+class FinishIn(TrainingIn):
     puzzle_id: str
     result: str = "revealed"
     elapsed_ms: int = Field(0, ge=0)
@@ -81,7 +86,7 @@ def api_finish(body: FinishIn):
         elapsed_ms=body.elapsed_ms,
         hints=body.hints,
         wrong_moves=body.wrong_moves,
-        ply=body.ply,
+        changes=body.changes, practice_only=body.practice_only,
     )
     return completion.record_finish(puzzle, body.result, stats)
 

@@ -1,3 +1,6 @@
+import { rememberExit } from "./database.js";
+import { Training } from "./training.js";
+const training = new Training();
 import {
   FEN,
   INPUT_EVENT_TYPE,
@@ -8,7 +11,7 @@ import {
   apiJson,
   appUrl,
   clientRating,
-  finishSync,
+
   isStaticMode,
   setLabel,
 } from "./backend.js";
@@ -94,6 +97,7 @@ const LEGACY_PACK_MAP = {
 const SET_PACKS = new Set(["pre", "p3_1", "p3_2", "p3_3"]);
 const rawPack = (hasQsCfg ? qs.get("pack") : root.dataset.pack) || "";
 const cfg = {
+  trial: rawPack === "p1_tagged" && /^[1-4]$/.test(qs.get("trial")) ? Number(qs.get("trial")) : 0,
   pack: LEGACY_PACK_MAP[rawPack] || rawPack,
   track: (hasQsCfg ? qs.get("track") : root.dataset.track) || "",
   mode: (hasQsCfg ? qs.get("mode") : root.dataset.mode) || "",
@@ -113,7 +117,6 @@ let ply = 0;
 let wrongMoves = 0;
 let hints = 0;
 let solved = false;
-let visitRecorded = false;
 let locked = true;
 let flipped = false;
 let startedAt = 0;
@@ -160,7 +163,6 @@ const el = {
   next: $("next-btn"),
   sSolved: $("s-solved"),
   sMissed: $("s-missed"),
-  sWrong: $("s-wrong"),
   turn: $("turn-badge"),
   turnBar: $("turn-bar"),
   turnNext: $("turn-next-btn"),
@@ -180,13 +182,12 @@ const el = {
   analysisCopyFen: $("analysis-copy-fen"),
 };
 
-function resumeKey() {
-  if (cfg.mode) return `ctp.resume:mode:${cfg.mode}`;
-  if (cfg.pack === "pre") {
-    return `ctp.resume:pack:pre:set:${cfg.set || "1"}`;
-  }
-  return `ctp.resume:pack:${cfg.pack}:${cfg.track || "all"}:${cfg.filter}`;
+let carried = 0;
+function pauseClock() {
+  if (startedAt) carried += performance.now() - startedAt;
+  startedAt = 0;
 }
+function elapsedMs() { return Math.round(elapsedSeconds() * 1000); }
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -198,7 +199,7 @@ function fmtTime(seconds) {
 }
 
 function elapsedSeconds() {
-  return startedAt ? (performance.now() - startedAt) / 1000 : 0;
+  return (carried + (startedAt ? performance.now() - startedAt : 0)) / 1000;
 }
 
 function setFeedback(kind, text) {
@@ -294,11 +295,12 @@ function clearUserAnnotations() {
 function updateSessionStats() {
   el.sSolved.textContent = session.solved;
   el.sMissed.textContent = session.missed;
-  el.sWrong.textContent = session.wrong;
+  if (training.row) training.render();
 }
 
 function deckTitle() {
-  if (cfg.mode) return cfg.mode === "due" ? "Due review" : "Mistake review";
+  if (cfg.trial) return "Trial · Set " + cfg.trial;
+  if (cfg.mode) return "Mistake Notebook";
   if (cfg.pack === "p1_tagged") return "Tagged check";
   if (cfg.pack === "p1_mixed") return "Untagged test";
   if (cfg.pack === "pre") {
@@ -379,7 +381,7 @@ function renderMeta(reveal = null) {
   }
   if (!reveal) {
     if (item?.state === "solved") chips.push('<span class="badge green">solved before</span>');
-    else if (item?.state === "wrong") chips.push('<span class="badge red">mistake</span>');
+    else if (item?.state === "failed") chips.push('<span class="badge red">failed</span>');
   }
   el.meta.innerHTML = chips.join("");
 }
@@ -512,11 +514,7 @@ function syncPlayHeader(data) {
   const sub = $("play-subtitle");
   if (sub && hasQsCfg) {
     if (cfg.mode === "mistakes") {
-      sub.textContent = "Missed and revealed positions queued until solved cleanly.";
-    } else if (cfg.mode === "due") {
-      sub.textContent = "Spaced-review positions scheduled for today.";
-    } else if (cfg.mode === "solved") {
-      sub.textContent = "Previously solved puzzles for replay.";
+      sub.textContent = "Solve independently twice to resolve a failure.";
     } else if (cfg.pack === "p2_1" && cfg.track === "all") {
       sub.textContent = "All tracks interleaved by ascending rating.";
     } else if (cfg.pack === "p2_1") {
@@ -537,26 +535,44 @@ function syncPlayHeader(data) {
 async function loadDeck() {
   if (SET_PACKS.has(cfg.pack) && !cfg.set) cfg.set = "1";
   const params = new URLSearchParams();
-  if (cfg.mode) params.set("mode", cfg.mode);
-  else {
+  if (cfg.mode) {
+    params.set("mode", cfg.mode);
+    if (cfg.pack) params.set("pack", cfg.pack);
+    if (cfg.track) params.set("track", cfg.track);
+  } else {
     params.set("pack", cfg.pack);
     if (cfg.track) params.set("track", cfg.track);
     if (SET_PACKS.has(cfg.pack)) params.set("set", cfg.set || "1");
   }
-  params.set("filter", cfg.filter);
+  params.set("filter", "all");
 
   const data = await apiJson(`/api/deck?${params}`);
   deck = data.items || [];
   deckMeta = data.meta || {};
+  if (cfg.trial) {
+    deck.forEach(p => p.state = "new");
+    deck = deck.slice((cfg.trial-1)*9,cfg.trial*9);
+    data.title = "Trial · Set " + cfg.trial;
+    cfg.filter = "all";
+  }
   syncPlayHeader(data);
+  if (cfg.mode) $("play-back-link").href = appUrl("/review");
+  if (cfg.trial) {
+    $("play-back-link").href = appUrl("/#trial");
+    $("filter-select").hidden = true;
+    $("deck-badge").textContent = "TRIAL";
+    $("play-subtitle").textContent = [
+      "A set contains nine puzzles. Move a piece to start. Nothing here affects your rating or progress.",
+      "Hints, wrong moves and solutions count as failed. In regular training, solve twice to clear a failure.",
+      "Leave at any time. Resume this run from Try the trainer on the home page.",
+      "A run counts each puzzle once. Replay freely or finish all nine to compare runs."
+    ][cfg.trial-1];
+  }
 
   session = {
-    startedAt: new Date().toISOString(),
-    startedMs: performance.now(),
+    elapsed: 0,
     solved: 0,
     missed: 0,
-    wrong: 0,
-    seen: 0,
   };
   missed = [];
   updateSessionStats();
@@ -566,7 +582,15 @@ async function loadDeck() {
     return;
   }
 
-  const saved = cfg.start || localStorage.getItem(resumeKey());
+  const resume = await training.open(cfg, deck, data.title, deckMeta, async () => {
+    await leavePuzzle();
+    training.id = null;
+  });
+  if (!cfg.mode && cfg.filter !== "all") {
+    deck = deck.filter(p => cfg.filter === p.state || (cfg.filter === "unsolved" && p.state !== "solved"));
+    if (!deck.length) return showEmpty();
+  }
+  const saved = cfg.start || resume;
   if (saved) {
     const found = deck.findIndex((p) => p.id === saved);
     if (found >= 0) {
@@ -603,13 +627,12 @@ async function loadPuzzle() {
     return;
   }
   puzzle = data.puzzle;
-  if (session) session.seen += 1;
+
   game = new Chess(puzzle.start_fen);
   ply = 0;
   wrongMoves = 0;
   hints = 0;
   solved = false;
-  visitRecorded = false;
   locked = false;
   timedOut = false;
   timeLimit =
@@ -621,7 +644,7 @@ async function loadPuzzle() {
   analysisCache = null;
   closeAnalysis();
 
-  localStorage.setItem(resumeKey(), item.id);
+  carried = training.begin(item.id);
 
   board.disableMoveInput();
   board.removeArrows();
@@ -653,7 +676,7 @@ async function loadPuzzle() {
   viewIdx = 0;
   updateMoveNav();
   el.lastMove.textContent = "—";
-  el.deckLabel.textContent = "Set progress";
+  el.deckLabel.textContent = "Puzzle number";
   el.deckCount.textContent = `${idx + 1} / ${deck.length}`;
   el.deckBar.style.width = `${((idx + 1) / deck.length) * 100}%`;
   if (el.prevPuzzle) el.prevPuzzle.disabled = idx <= 0;
@@ -670,7 +693,7 @@ async function loadPuzzle() {
   el.timer.classList.remove("low");
   setFeedback("info", puzzle.pack === "p3_3" ? "First attempt is scored. Your move." : "Your move.");
 
-  startedAt = performance.now();
+  startedAt = document.hidden ? 0 : performance.now();
   startTimer();
 }
 
@@ -740,23 +763,16 @@ async function submitMove(from, to, promotion) {
 
   const uci = `${from}${to}${promotion || ""}`;
   try {
-    const data = await apiJson("/api/attempt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        puzzle_id: puzzle.id,
-        uci,
-        ply,
-        elapsed_ms: Math.round(elapsedSeconds() * 1000),
-        hints,
-        wrong_moves: wrongMoves,
-      }),
-    });
+    const data = await training.send("/api/attempt", {
+      puzzle_id:puzzle.id, uci, ply, elapsed_ms:elapsedMs(), hints, wrong_moves:wrongMoves,
+    }, hints || wrongMoves ? "failed" : "solved");
     const v = data.validation;
 
     if (!v.correct) {
-      wrongMoves += 1;
-      session.wrong += 1;
+      if (v.legal) {
+        wrongMoves += 1;
+        await failVisit();
+      }
       updateSessionStats();
       await board.setPosition(preFen, false);
       setFeedback(
@@ -816,10 +832,10 @@ async function submitMove(from, to, promotion) {
 
 async function handleSolved(data) {
   solved = true;
-  visitRecorded = true;
   locked = true;
   board.disableMoveInput();
   stopTimer();
+  pauseClock();
   const seconds = elapsedSeconds();
   el.timer.textContent = fmtTime(seconds);
   el.timer.classList.remove("low");
@@ -828,7 +844,6 @@ async function handleSolved(data) {
   if (clean) session.solved += 1;
   else session.missed += 1;
   updateSessionStats();
-  pointResumeAtNext();
 
   const ratingRecord = data.recorded || {};
   if (ratingRecord.rating_after) setRating(ratingRecord.rating_after);
@@ -851,7 +866,7 @@ async function handleSolved(data) {
       themes: data.themes || [],
       note: missReason,
     });
-    if (item && item.state !== "solved") item.state = "wrong";
+    if (item) item.state = "failed";
   } else if (item) {
     item.state = "solved";
   }
@@ -869,18 +884,21 @@ async function handleSolved(data) {
   } else {
     setFeedback(
       "warn",
-      `Completed in ${fmtTime(seconds)} — marked as mistake.${deltaText ? ` Rating${deltaText}.` : ""}`,
+      `Completed in ${fmtTime(seconds)} — failed.${deltaText ? ` Rating${deltaText}.` : ""}`,
     );
-    el.prompt.textContent = "Missed. Use ◀ ▶ to review moves, then continue.";
+    el.prompt.textContent = "Failed. Use ◀ ▶ to review moves, then continue.";
     tone(440, 0.1, "triangle");
   }
   showNext();
 }
 
-function pointResumeAtNext() {
-  const next = deck[idx + 1];
-  if (next) localStorage.setItem(resumeKey(), next.id);
-  else localStorage.removeItem(resumeKey());
+async function failVisit() {
+  if (training.recorded) return;
+  const result = await training.send("/api/finish", {
+    puzzle_id:puzzle.id, result:"revealed", elapsed_ms:elapsedMs(), hints, wrong_moves:wrongMoves, ply,
+  }, "failed");
+  if (result.recorded?.rating_after) setRating(result.recorded.rating_after);
+  item.state = "failed";
 }
 
 function showNext() {
@@ -897,30 +915,38 @@ function showNext() {
 
 async function useHint() {
   if (!puzzle || locked || solved) return;
+  locked = true;
   try {
     const h = await apiJson(
       `/api/hint?puzzle_id=${encodeURIComponent(puzzle.id)}&ply=${ply}`,
     );
     hints += 1;
+    await failVisit();
     board.removeArrows();
     board.addArrow(ARROW_TYPE.info, h.from, h.to);
     const promo = h.promotion ? ` =${h.promotion.toUpperCase()}` : "";
-    setFeedback("warn", `Hint: ${h.from} → ${h.to}${promo} — puzzle marked as mistake.`);
+    setFeedback("warn", `Hint: ${h.from} → ${h.to}${promo} — puzzle failed.`);
     tone(700, 0.07, "triangle");
   } catch (err) {
     window.toast(err.message || "Hint failed", true);
+  } finally {
+    locked = false;
   }
 }
 
 async function revealSolution(force = false) {
   if (!puzzle || locked || solved) return;
-  if (!force && !confirm("Reveal the full solution? This marks the puzzle for review.")) return;
+  if (!force && !confirm("Reveal the full solution? This counts as failed.")) return;
   locked = true;
   board.disableMoveInput();
   try {
     const data = await apiJson(
       `/api/solution?puzzle_id=${encodeURIComponent(puzzle.id)}&ply=${ply}`,
     );
+    const fdata = await training.send("/api/finish", {
+      puzzle_id:puzzle.id, result:"revealed", elapsed_ms:elapsedMs(), hints, wrong_moves:wrongMoves, ply,
+    }, "failed");
+    pauseClock();
     for (const step of data.moves) {
       await wait(360);
       await board.setPosition(step.fen, true);
@@ -932,28 +958,10 @@ async function revealSolution(force = false) {
     stopTimer();
     el.timer.classList.remove("low");
     solved = true;
-    visitRecorded = true;
     session.missed += 1;
     updateSessionStats();
     ply += data.moves.length;
-    let fdata = {};
-    try {
-      fdata = await apiJson("/api/finish", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          puzzle_id: puzzle.id,
-          result: "revealed",
-          elapsed_ms: Math.round(elapsedSeconds() * 1000),
-          hints,
-          wrong_moves: wrongMoves,
-          ply: ply,
-        }),
-      });
-    } catch {
-      /* ignore */
-    }
-    if (item && item.state !== "solved") item.state = "revealed";
+    if (item) item.state = "failed";
     const fRating = fdata.recorded || {};
     if (fRating.rating_after) setRating(fRating.rating_after);
     const fDelta = fRating.delta || 0;
@@ -967,14 +975,14 @@ async function revealSolution(force = false) {
           : puzzle.pack.toUpperCase(),
       rating: fdata.rating ?? puzzle.rating,
       themes: fdata.themes || [],
-      note: "revealed",
+      note: "failed",
     });
-    pointResumeAtNext();
+
     setFeedback(
       "warn",
-      `Solution revealed — queued for review.${fDeltaText ? ` Rating${fDeltaText}.` : ""}`,
+      `Failed. Solution shown.${fDeltaText ? ` Rating${fDeltaText}.` : ""}`,
     );
-    el.prompt.textContent = "Revealed. Study the line, then continue.";
+    el.prompt.textContent = "Failed. Study the line, then continue.";
     el.timer.textContent = fmtTime(elapsedSeconds());
     showNext();
   } catch (err) {
@@ -984,50 +992,11 @@ async function revealSolution(force = false) {
   }
 }
 
-function abandonPayload() {
-  return {
-    puzzle_id: puzzle.id,
-    result: "skipped",
-    elapsed_ms: Math.round(elapsedSeconds() * 1000),
-    hints,
-    wrong_moves: wrongMoves,
-    ply,
-  };
-}
-
-async function recordAbandonedIfFailed() {
-  if (!puzzle || solved || visitRecorded || (wrongMoves === 0 && hints === 0)) return;
-  visitRecorded = true;
-  session.missed += 1;
-  updateSessionStats();
-  const missReason =
-    hints > 0 && wrongMoves > 0
-      ? "wrong move + hint (skipped)"
-      : hints > 0
-        ? "hint used (skipped)"
-        : "wrong move (skipped)";
-  missed.push({
-    label:
-      puzzle.pack === "p1" || puzzle.pack === "pre"
-        ? puzzleTitle()
-        : puzzle.pack.toUpperCase(),
-    rating: puzzle.rating,
-    themes: puzzle.themes || [],
-    note: missReason,
-  });
-  if (item && item.state !== "solved") item.state = "wrong";
-  try {
-    const fdata = await apiJson("/api/finish", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(abandonPayload()),
-    });
-    const rec = fdata.recorded || {};
-    if (rec.rating_after) setRating(rec.rating_after);
-    if (rec.delta) window.toast(`Missed — Rating ${rec.delta > 0 ? `+${rec.delta}` : rec.delta}`);
-  } catch {
-    /* ignore network failures on local server */
-  }
+async function leavePuzzle() {
+  if (!puzzle) return;
+  pauseClock();
+  session.elapsed += elapsedMs();
+  if (!solved) await training.checkpoint(elapsedMs());
 }
 
 async function skipPuzzle() {
@@ -1035,17 +1004,34 @@ async function skipPuzzle() {
     clearTimeout(advanceTimer);
     advanceTimer = null;
   }
-  await recordAbandonedIfFailed();
   await nextPuzzle();
 }
 
 async function nextPuzzle() {
+  if ((locked && !solved) || $("run-choice").open) return;
   if (advanceTimer) {
     clearTimeout(advanceTimer);
     advanceTimer = null;
   }
+  await leavePuzzle();
+  const active = training.row.data.active;
+  if (active) {
+    const next = Array.from({length:deck.length}, (_,i) => (idx+i+1)%deck.length)
+      .find(i => !active.results[deck[i].id]);
+    if (next !== undefined) {
+      idx = next;
+      return loadPuzzle();
+    }
+    if (cfg.filter !== "all") {
+      const url = new URL(location.href);
+      url.searchParams.delete("filter");
+      url.searchParams.delete("start");
+      location.href = url;
+      return;
+    }
+  }
   idx += 1;
-  if (idx >= deck.length) {
+  if (training.finished || idx >= deck.length) {
     await showSummary();
     return;
   }
@@ -1055,29 +1041,13 @@ async function nextPuzzle() {
 async function showSummary() {
   stopTimer();
   if (!session) return;
-  const totalSeen = Math.min(session.seen, deck.length);
-  const elapsed = performance.now() - session.startedMs;
-  try {
-    await apiJson("/api/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        pack: cfg.pack || null,
-        track: cfg.track || null,
-        mode: cfg.mode || (cfg.pack === "p3_3" || cfg.pack === "pre" ? "test" : "train"),
-        started_at: session.startedAt,
-        total: totalSeen,
-        solved: session.solved,
-        first_try: session.solved,
-        assisted: 0,
-        elapsed_ms: Math.round(elapsed),
-      }),
-    });
-  } catch {
-    /* the summary still renders if the session cannot be saved */
+  const result = training.finished;
+  const totalSeen = result?.total ?? (session.solved + session.missed);
+  const elapsed = result?.elapsed_ms ?? session.elapsed;
+  if (result) {
+    session.solved = result.solved;
+    session.missed = result.total - result.solved;
   }
-  localStorage.removeItem(resumeKey());
-
   const pct = totalSeen ? Math.round((session.solved / totalSeen) * 100) : 0;
   const isLearnPack = cfg.pack === "p1_tagged" || cfg.pack === "p1_mixed";
   $("sum-solved").textContent = `${session.solved}/${totalSeen}`;
@@ -1087,12 +1057,16 @@ async function showSummary() {
   $("sum-rating").textContent = `${ratingNow}`;
   $("sum-rating").closest(".stat")?.classList.toggle("hidden", isLearnPack);
   $("summary-sub").textContent =
-    `${pct}% solved cleanly across this set · ${fmtTime(elapsed / 1000)} total.` +
-    (session.wrong ? ` ${session.wrong} wrong move${session.wrong === 1 ? "" : "s"} logged.` : "");
+    (result ? "Run " + result.number : "Free practice") +
+    " · " + pct + "% solved · " + fmtTime(elapsed / 1000) + " total";
 
   const list = $("summary-list");
   list.innerHTML = "";
-  if (missed.length) {
+  if (result && session.missed) {
+    const li = document.createElement("li");
+    li.textContent = session.missed + " failed in this run." + (cfg.trial ? "" : " Review unresolved failures in the Mistake Notebook.");
+    list.append(li);
+  } else if (!result && missed.length) {
     for (const m of missed.slice(0, 12)) {
       const li = document.createElement("li");
       const left = document.createElement("span");
@@ -1108,7 +1082,7 @@ async function showSummary() {
       li.textContent = `…and ${missed.length - 12} more in Review`;
       list.append(li);
     }
-  } else if (session.solved) {
+  } else if (session.solved && !session.missed) {
     const li = document.createElement("li");
     li.textContent = "Clean sheet — every puzzle solved without mistakes or hints.";
     list.append(li);
@@ -1116,7 +1090,11 @@ async function showSummary() {
 
   let nextHref;
   let nextLabel;
-  if (cfg.mode) {
+  if (cfg.trial) {
+    $("summary-review").hidden = true;
+    nextHref = cfg.trial < 4 ? "/play?pack=p1_tagged&trial=" + (cfg.trial+1) : "/#trial";
+    nextLabel = cfg.trial < 4 ? "Next trial set" : "Finish trial";
+  } else if (cfg.mode) {
     nextHref = "/review";
     nextLabel = "Back to review";
   } else if (SET_PACKS.has(cfg.pack)) {
@@ -1134,17 +1112,14 @@ async function showSummary() {
       nextLabel = "Back to sets";
     }
   } else {
-    nextHref = `/play?pack=${cfg.pack}${cfg.track ? `&track=${cfg.track}` : ""}&filter=unsolved`;
-    nextLabel = "Start another set";
+    nextHref = `/play?pack=${cfg.pack}${cfg.track ? `&track=${cfg.track}` : ""}`;
+    nextLabel = "Play again";
   }
   $("summary-next").href = appUrl(nextHref);
   $("summary-next").textContent = nextLabel;
-  $("summary-title").textContent =
-    session.solved === totalSeen && totalSeen
-      ? "Flawless set."
-      : session.solved
-        ? "Set complete."
-        : "Session complete.";
+  $("summary-title").textContent = result
+    ? (result.solved === result.total ? "Flawless run." : "Run complete.")
+    : "Practice complete.";
   $("summary-eyebrow").textContent = deckTitle();
   el.summary.classList.remove("hidden");
 }
@@ -1161,7 +1136,7 @@ if (filterSelect) {
     else {
       params.set("pack", cfg.pack);
       if (cfg.track) params.set("track", cfg.track);
-      if (cfg.pack === "pre") params.set("set", cfg.set || "1");
+      if (SET_PACKS.has(cfg.pack)) params.set("set", cfg.set || "1");
     }
     params.set("filter", filterSelect.value);
     location.href = appUrl(`/play?${params}`);
@@ -1169,12 +1144,12 @@ if (filterSelect) {
 }
 
 async function jumpToPuzzle(targetIdx) {
-  if (!deck.length) return;
+  if (!deck.length || (locked && !solved)) return;
   if (advanceTimer) {
     clearTimeout(advanceTimer);
     advanceTimer = null;
   }
-  await recordAbandonedIfFailed();
+  await leavePuzzle();
   const bounded = Math.max(0, Math.min(targetIdx, deck.length - 1));
   idx = bounded;
   el.deckBrowser?.classList.add("hidden");
@@ -1191,7 +1166,10 @@ function openDeckBrowser() {
     btn.type = "button";
     btn.className = `deck-item-btn${i === idx ? " current" : ""}`;
     const dot = document.createElement("span");
-    dot.className = `status-dot ${entry.state || "new"}`;
+    const active = training.row.data.active;
+    const r = active?.results[entry.id];
+    const status = active ? (r ? (r.solved ? "solved" : "failed") : "new") : entry.state;
+    dot.className = "status-dot " + status;
     const num = document.createElement("span");
     num.textContent = `#${i + 1}`;
     const info = document.createElement("span");
@@ -1268,6 +1246,7 @@ window.addEventListener("keydown", (event) => {
     }
     return;
   }
+  if ($("run-choice").open) return;
   if (event.key === "ArrowLeft") {
     event.preventDefault();
     showHistoryStep(viewIdx - 1);
@@ -1353,10 +1332,18 @@ async function boot() {
   }
 }
 
-window.addEventListener("pagehide", () => {
-  if (!puzzle || solved || visitRecorded || (wrongMoves === 0 && hints === 0)) return;
-  visitRecorded = true;
-  finishSync(abandonPayload());
+function checkpoint() {
+  if (puzzle && !solved) training.checkpoint(elapsedMs()).catch(() => {});
+}
+setInterval(checkpoint, 5000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { pauseClock(); checkpoint(); }
+  else if (puzzle && !solved && !startedAt) startedAt = performance.now();
 });
-
+window.addEventListener("pagehide", () => {
+  pauseClock();
+  if (puzzle && !solved) rememberExit(training.row, training.id, elapsedMs(), training.saved, training.free);
+  checkpoint();
+});
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 boot();
