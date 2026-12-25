@@ -1,25 +1,40 @@
 {% extends "base.html" %}
-{% block title %}Visualize{% endblock %}
+{% block title %}{{ payload.title or "Visualize" }}{% endblock %}
 {% block content %}
+<dialog id="run-choice" class="panel-box">
+  <form method="dialog">
+    <p class="eyebrow">Completed collection</p>
+    <h2 id="choice-title"></h2>
+    <p id="choice-last"></p>
+    <p id="choice-best"></p>
+    <p class="small muted" id="choice-parent"></p>
+    <p class="small">Free practice leaves run scores and times unchanged.</p>
+    <div class="btn-row"><button class="btn primary" value="start" id="start-run">New run</button>
+    <button class="btn" value="free" id="free-play">Free practice</button></div>
+  </form>
+</dialog>
 <div class="play-wrap">
   <div class="play-head">
     <div>
       <div class="btn-row" style="margin-bottom:10px">
-        <a class="btn sm ghost" href="{{ url('/phase1') }}">← Learning</a>
+        <a class="btn sm ghost" href="{{ url('/visualize') }}">← Phase V</a>
         <span class="badge green">UNRATED</span>
         <select class="badge filter-select" id="mode" aria-label="Board mode">
           <option value="frozen">Frozen board</option>
           <option value="blind">Blindfold</option>
         </select>
-        <select class="badge filter-select" id="depth" aria-label="Visualization depth">
+        <span class="badge blue" id="depth-badge" {% if not payload.lock_depth %}hidden{% endif %}></span>
+        <select class="badge filter-select" id="depth" aria-label="Visualization depth" {% if payload.lock_depth %}hidden{% endif %}>
           {% for k in range(2,7) %}<option value="{{ k }}" {% if k == 4 %}selected{% endif %}>{{ k }} plies</option>{% endfor %}
         </select>
       </div>
-      <h1>Visualize</h1>
-      <p class="sub" id="subtitle"></p>
+      <h1 id="page-title">{{ payload.title or "Visualize" }}</h1>
+      <p class="sub" id="subtitle">{{ payload.subtitle or "" }}</p>
     </div>
     <div class="btn-row">
-      <button class="btn sm" id="restart">Restart</button>
+      <span class="badge blue" id="run-state" aria-live="polite" hidden></span>
+      <button class="btn sm ghost" id="restart-run" hidden>Restart run</button>
+      <button class="btn sm" id="restart">Restart puzzle</button>
       <button class="btn sm" id="flip">⇅ Flip board</button>
     </div>
   </div>
@@ -49,9 +64,14 @@
     <aside class="trainer-panel">
       <div class="panel-head">
         <div>
-          <span class="badge blue" id="badge"></span>
+          <div class="btn-row" style="gap:6px">
+            <span class="badge blue" id="badge"></span>
+            <span class="badge purple" id="tag-badge" hidden></span>
+            <button class="btn sm ghost" id="show-tag" type="button" hidden>Show tag</button>
+          </div>
           <h2 id="heading" style="margin-top:7px"></h2>
         </div>
+        <div class="timer" id="timer" hidden>0:00</div>
       </div>
       <div class="puzzle-note before">
         <span class="note-label">Game history</span>
@@ -69,19 +89,24 @@
         <button class="btn wide" id="solution">Solution</button>
       </div>
       <div>
-        <div class="deck-line"><span>Learning examples</span><span id="count"></span></div>
+        <div class="deck-line"><span id="deck-label">Puzzles</span><span id="count"></span></div>
         <div class="bar blue"><span id="deck-bar"></span></div>
         <div class="deck-nav-row">
           <button class="btn sm ghost" id="prev">← Prev</button>
-          <select class="badge filter-select" id="jump" aria-label="Jump to example">
-            {% for example in examples %}<option value="{{ loop.index0 }}">Example {{ loop.index }}</option>{% endfor %}
+          <select class="badge filter-select" id="jump" aria-label="Jump to puzzle">
+            {% for example in examples %}<option value="{{ loop.index0 }}">Puzzle {{ loop.index }}</option>{% endfor %}
           </select>
           <button class="btn sm ghost" id="next">Next →</button>
         </div>
       </div>
+      <div class="session-stats" id="v-stats" {% if not payload.tracked %}hidden{% endif %}>
+        <span>Solved <b id="s-solved">0</b></span>
+        <span>Failed <b id="s-missed">0</b></span>
+      </div>
     </aside>
   </div>
 </div>
+<script id="visualize-payload" type="application/json">{{ payload | tojson }}</script>
 <script id="examples" type="application/json">{{ examples | tojson }}</script>
 {% endblock %}
 {% block scripts %}

@@ -18,8 +18,8 @@ export class VisualizeSession {
   #solution;
 
   constructor({ fen, moves, solution }, { depth, mode }) {
-    if (!Number.isInteger(depth) || depth < 1 || depth > moves.length) {
-      throw new RangeError("Depth exceeds available history or is not a positive integer");
+    if (!Number.isInteger(depth) || depth < 0 || depth > moves.length) {
+      throw new RangeError("Depth exceeds available history or is not a non-negative integer");
     }
     if (!["blind", "frozen"].includes(mode)) throw new RangeError("Unknown board mode");
     this.mode = mode;
@@ -27,8 +27,8 @@ export class VisualizeSession {
     this.#game = new Chess(this.history.at(-1).fen);
     this.#solution = solution;
     this.side = this.#game.turn();
-    this.phase = "study";
     this.offset = 0;
+    this.phase = this.remaining ? "study" : "solve";
   }
 
   get remaining() {
@@ -79,7 +79,12 @@ export class VisualizeSession {
     const reply = this.#solution[game.history().length];
     if (mate || !reply) {
       this.#finish(this.played);
-      return { status: "solved", assisted: this.offset > 0 };
+      return {
+        status: "solved",
+        assisted: this.offset > 0,
+        uci: played.lan,
+        ply: game.history().length - 1,
+      };
     }
     return { status: "continue", reply: game.move(reply).san };
   }

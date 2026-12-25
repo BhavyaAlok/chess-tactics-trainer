@@ -596,7 +596,11 @@ def test_static_build_excludes_admin_and_respects_disabled_feature(tmp_path, mon
             assert 'data-p3-set="1" data-count="3"' in page
             assert 'data-p3-set="123" data-count="9"' in page
     meta = json.loads((out_on / "data/meta.json").read_text(encoding="utf-8"))
-    assert len(meta["active_ids"]) == sum(meta["pack_totals"].values()) + sum(meta["phase1_totals"].values())
+    assert len(meta["active_ids"]) == (
+        sum(meta["pack_totals"].values())
+        + sum(meta["phase1_totals"].values())
+        + sum(meta.get("phase_v_totals", {}).values())
+    )
     assert len(meta["active_example_ids"]) == 65
 
     monkeypatch.setenv(features.ENV_VAR, "prealignment=off")

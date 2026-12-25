@@ -1,6 +1,6 @@
 # Chess Tactics Player
 
-[Open the trainer](https://bhavyaalok.github.io/chess-tactics-trainer/) · [Changelog](CHANGELOG.md) · [Training requirements](TRAINING_README.md)
+[Open the trainer](https://bhavyaalok.github.io/chess-tactics-trainer/) · [Changelog](CHANGELOG.md) · [Training requirements](TRAINING_README.md) · [Visualize (Phase V)](VisualizeReadme.md)
 
 Practice **4,518 positions** across lessons, thematic drills and mixed sets.
 The trainer uses Lichess puzzles and saves progress on your device. There are
@@ -55,6 +55,7 @@ The home page offers three main phases (`1.1–1.3`, `2.1`, and `3.1–3.3`):
 | **3.1 Daily Mixed Sets** *(rated)* | 1,101 | 1200–2500 | 180 sets (random 5–7 puzzles/set), ascending per set, 13-track+subtag pool, themes hidden |
 | **3.2 Mixed Ladder** *(rated)* | 1,101 | 1500–2400 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, themes hidden |
 | **3.3 Final Practice Test** *(rated)* | 1,101 | 1700–2700 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, ratings & themes hidden during play |
+| **V.0–V.1 Visualize** *(unrated, `visualize` flag)* | 374 | 1000–2100 | `V.0` 50 trial puzzles (10 motifs × 5, `0–3` plies, tags shown), `V.1` 324 elementary puzzles (9 bands × 4 shuffled sets × 9, `0–8` plies, **Show tag**), `V.2` TBD |
 | Pre-alignment *(footer, off by default)* | 60 | 949–2671 | 10 timed sets of 6 (`pre`), ratings and tags hidden until tried |
 
 All puzzles across Phases 1–3 and Pre-alignment are unique by Lichess puzzle ID
@@ -272,6 +273,7 @@ CTART_FEATURES=prealignment=off python run.py      # force off
 | Feature | Default | Controls |
 | --- | --- | --- |
 | `prealignment` | off | `/prealignment`, `/play?pack=pre`, the `pre` puzzle pack, its nav link and home card, and its static pages |
+| `visualize` | on (`feature/visualize`) | `/visualize`, `/visualize/play`, `pv_0` (50) & `pv_1` (324) packs, sidebar **Visualize** link, Home **Try visualization** button, and static pages (Prototype stays `dev` only) |
 
 To add one, give it a default in `app/features.py`, gate its routes with
 `Depends(require_feature(...))`, and check `features.<name>` in templates.

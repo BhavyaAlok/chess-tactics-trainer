@@ -4,6 +4,19 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-25
 
+### Phase V · Visualize
+
+- **Added Phase V (`V.0`, `V.1`, and `V.2 TBD`) behind the `visualize` feature switch** (`visualize = true` on `feature/visualize`; override with `CTART_FEATURES=visualize=off`). Accessible from both the sidebar (**Visualize**) and Home (**Try visualization** beside Mistake Notebook and Progress).
+  - **V.0 · Trial (`pv_0`):** 50 fresh unique puzzles (first 10 motifs × 5, ratings `1000–1500`), motif tags displayed, ply depth climbs `0, 1, 2, 2, 3` inside each theme. Unrated.
+  - **V.1 · Elementary (`pv_1`):** 324 fresh unique puzzles across all 9 rating bands (`1200–1300` … `2000–2100`, 4 shuffled sets of 9 per band). Inside every set, depth climbs `0–8` plies before the asked move. A free **Show tag** button reveals the motif on demand; redundant per-set and in-trainer ratings are omitted. Unrated.
+  - **V.2 · Advanced:** TBD (deferred until V.0 and V.1 are playtested).
+  - **Prototype (65 Phase 1 Learning examples):** kept in local `dev` only (`/visualize/play?pack=proto`) and excluded from static GitHub Pages (`main`) builds.
+- **Verified Lichess lead-in histories (`scripts/build_phase_v.py`, `tactics/visualize.py`).** Generalized `extract_history()` from hardcoded `6` plies to configurable `0–8` plies and sampled 374 unique puzzles from `data/candidates.db` (zero ID or normalised-FEN overlap with Phases 1–3 and Pre-alignment). Verified histories live in `data/visualize_phase_v.json`.
+- **Shared runs, zero DB schema changes.** V.0 and V.1 reuse v2 `puzzle_state` and `collections` (`pv_0:<track>`, `pv_1:<set>`), keeping one shared run across Frozen board and Blindfold modes in both SQLite and IndexedDB. `VisualizeSession` now supports `depth = 0` directly on the live board.
+- **Unified hub card layout & Learning spacing fix.** Home, Learning (`/phase1`), Apply (`/phase3/*`), and Visualize (`/visualize`) now share the same `.tr-path` card switcher format, and fixed `.tr-path h3` negative top margin colliding with `STAGE 1.2` / `STAGE 1.3` kickers on Learning.
+- **Mistake Notebook fixes for Phase V.** Fixed `localeCompare` crash caused by missing `pv_0`/`pv_1` entries in `dashboard.js` (`codes`), preserved Visualize failure history in the Notebook, marked Notebook replay of Visualize failures as **TBD**, and excluded `pv_0`/`pv_1` from general non-Visualize mistake drills in both FastAPI (`deck.py`) and static Pages (`backend.js`).
+- **Verification.** Expanded tests (`test_visualize_data.py`, `test_visualize.py`, `test_core.py`, `test_runs.py`): 67 core + Chromium browser tests pass across FastAPI and static subpath builds.
+
 ### Progress upgrade
 
 - **Back up before upgrading.** Export progress in Settings while still on the

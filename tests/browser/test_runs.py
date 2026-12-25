@@ -501,7 +501,7 @@ def test_progress_views_and_theme_layout(site):
     open_board(page, base + "/play?pack=p2_1&track=mate_in_2")
     hint(page)
     page.goto(base + "/")
-    page.locator(".tr-shortcuts a").last.click()
+    page.locator(".tr-shortcuts a[href$='/stats']").click()
     page.locator("#overview").wait_for()
     assert page.locator("#overview .stat").count() == 6
     page.locator("[data-home-card=phase2]").click()

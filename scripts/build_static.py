@@ -15,7 +15,7 @@ from app.templating import APP_DIR, render_html
 from tactics.analysis import build_report as build_category_analysis
 from tactics.config import PART1_TRACKS, ROOT
 
-EXPORT_PACKS = (*packs.PHASE1_PACKS, packs.PRE, *packs.CURRICULUM_PACKS)
+EXPORT_PACKS = (*packs.PHASE1_PACKS, packs.PRE, *packs.CURRICULUM_PACKS, *packs.PHASE_V_PACKS)
 ADMIN_STATIC_FILES = {
     Path("js/admin.js"),
     Path("js/admin_phase1.js"),
@@ -68,7 +68,7 @@ def _copy_static(dest_static: Path) -> None:
         for name in names:
             rel = rel_dir / name if rel_dir != Path(".") else Path(name)
             if rel in ADMIN_STATIC_FILES or (
-                skip_visualize and rel in (Path("js/visualize.js"), Path("js/visualize"))
+                skip_visualize and rel in (Path("js/visualize.js"), Path("js/visualize_hub.js"), Path("js/visualize"))
             ):
                 ignored.append(name)
         return ignored
@@ -173,6 +173,9 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         {
             "pack_totals": pack_totals,
             "phase1_totals": phase1_totals,
+            "phase_v_totals": {
+                k: len(store.entries(k)) for k in packs.PHASE_V_PACKS if k in store.packs
+            },
             "pack_meta": {
                 k: store.meta(k) for k in EXPORT_PACKS if k in store.packs
             },
@@ -238,8 +241,28 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     _emit("index.html", _page("home.html", d=d, cards=home_cards, active="home"))
 
     if features.enabled("visualize"):
-        _emit("visualize/index.html", _page("visualize.html", d=d, active="visualize",
-                                            examples=views.visualize_deck()))
+        _write_json(data_dir / "visualize_v.json", views.visualize_bundle())
+        _emit(
+            "visualize/index.html",
+            _page(
+                "visualize_hub.html",
+                d=d,
+                active="visualize",
+                overview=views.visualize_overview(),
+            ),
+        )
+        _emit(
+            "visualize/play/index.html",
+            _page(
+                "visualize.html",
+                d=d,
+                active="visualize",
+                payload={"pack": None, "tracked": False, "show_tags": False,
+                         "can_show_tag": False, "lock_depth": True,
+                         "title": "Visualize", "subtitle": "", "items": []},
+                examples=[],
+            ),
+        )
 
     if pre_enabled:
         _emit(

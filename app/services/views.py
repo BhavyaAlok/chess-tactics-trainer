@@ -6,7 +6,14 @@ import json
 from app import progress
 from app.content.store import store
 from app.domain import packs
-from tactics.config import PART1_TRACKS, ROOT
+from tactics.config import (
+    PART1_TRACKS,
+    PV_0_PLIES,
+    PV_0_TRACKS,
+    PV_1_BANDS,
+    PV_1_PLIES,
+    ROOT,
+)
 from tactics.visualize import exercise
 
 PHASE1_RATING_RANGE = (800, 1900)
@@ -20,6 +27,166 @@ def visualize_deck() -> list[dict]:
         dict(exercise(e, histories[e["id"]]), chapter=chapter["title"], rating=e["rating"])
         for chapter in pack["chapters"] for e in chapter["examples"]
     ]
+
+
+def visualize_overview() -> dict:
+    labels = track_labels()
+    v0_tracks = []
+    if packs.PV_0 in store.packs:
+        v0_entries = store.ordered(packs.PV_0)
+        for key in PV_0_TRACKS:
+            items = [e for e in v0_entries if e.get("track") == key]
+            ratings = [e["rating"] for e in items]
+            v0_tracks.append({
+                "key": key,
+                "label": labels.get(key, key),
+                "count": len(items),
+                "min_rating": min(ratings) if ratings else None,
+                "max_rating": max(ratings) if ratings else None,
+                "plies": [e.get("depth", PV_0_PLIES[i]) for i, e in enumerate(items)],
+            })
+
+    v1_bands = []
+    if packs.PV_1 in store.packs:
+        v1_entries = store.ordered(packs.PV_1)
+        by_band: dict[str, dict[int, list[dict]]] = {}
+        for entry in v1_entries:
+            band = entry.get("band", "")
+            by_band.setdefault(band, {}).setdefault(entry.get("set_index", 0), []).append(entry)
+        for lo, hi in PV_1_BANDS:
+            band_label = f"{lo}-{hi}"
+            sets_map = by_band.get(band_label, {})
+            sets_out = []
+            for set_index in sorted(sets_map):
+                items = sets_map[set_index]
+                ratings = [e["rating"] for e in items]
+                sets_out.append({
+                    "number": set_index,
+                    "band_index": items[0].get("band_index", 1),
+                    "label": f"Set {items[0].get('band_index', set_index)}",
+                    "count": len(items),
+                    "min_rating": min(ratings),
+                    "max_rating": max(ratings),
+                })
+            v1_bands.append({
+                "label": band_label,
+                "lo": lo,
+                "hi": hi,
+                "sets": sets_out,
+                "count": sum(s["count"] for s in sets_out),
+            })
+
+    return {
+        "has_v0": bool(v0_tracks),
+        "has_v1": bool(v1_bands),
+        "v0_tracks": v0_tracks,
+        "v0_total": sum(t["count"] for t in v0_tracks),
+        "v1_bands": v1_bands,
+        "v1_total": sum(b["count"] for b in v1_bands),
+        "v1_plies": list(PV_1_PLIES),
+        "proto_count": 65,
+    }
+
+
+def _serialize_pv_item(entry: dict, labels: dict[str, str]) -> dict:
+    hist = store.pv_histories[entry["id"]]
+    tlabel = labels.get(entry.get("track"), "Tactic")
+    return {
+        **exercise(entry, hist),
+        "pack": entry["pack"],
+        "depth": entry.get("depth", len(hist["moves"])),
+        "rating": entry["rating"],
+        "track": entry.get("track"),
+        "track_label": tlabel,
+        "chapter": tlabel,
+        "band": entry.get("band"),
+        "set_index": entry.get("set_index"),
+        "set_position": entry.get("set_position"),
+    }
+
+
+def visualize_bundle() -> dict:
+    """Phase V decks serialized once for the static GitHub Pages bundle (no dev prototype)."""
+    labels = track_labels()
+    v0 = [
+        _serialize_pv_item(e, labels)
+        for e in (store.ordered(packs.PV_0) if packs.PV_0 in store.packs else [])
+        if e["id"] in store.pv_histories
+    ]
+    v1 = [
+        _serialize_pv_item(e, labels)
+        for e in (store.ordered(packs.PV_1) if packs.PV_1 in store.packs else [])
+        if e["id"] in store.pv_histories
+    ]
+    return {"pv_0": v0, "pv_1": v1}
+
+
+def visualize_play_payload(pack: str, track: str | None = None, set_no: int | None = None) -> dict:
+    labels = track_labels()
+    if pack == "proto":
+        return {
+            "pack": "proto",
+            "track": None,
+            "set": None,
+            "title": "Visualize · Prototype",
+            "subtitle": "65 Phase 1 Learning examples (unrecorded).",
+            "show_tags": False,
+            "can_show_tag": False,
+            "lock_depth": False,
+            "tracked": False,
+            "items": visualize_deck(),
+        }
+    if pack == packs.PV_0 and packs.PV_0 in store.packs:
+        selected_track = track or PV_0_TRACKS[0]
+        if selected_track == "all":
+            entries = store.ordered(packs.PV_0)
+            title = "V.0 · All Trial Themes"
+        else:
+            entries = store.ordered(packs.PV_0, track=selected_track)
+            title = f"V.0 · {labels.get(selected_track, selected_track)}"
+        items = [_serialize_pv_item(e, labels) for e in entries if e["id"] in store.pv_histories]
+        return {
+            "pack": packs.PV_0,
+            "track": selected_track,
+            "set": None,
+            "title": title,
+            "subtitle": "Unrated · Tags shown · 0–3 plies before the tactic.",
+            "show_tags": True,
+            "can_show_tag": False,
+            "lock_depth": True,
+            "tracked": True,
+            "items": items,
+        }
+    if pack == packs.PV_1 and packs.PV_1 in store.packs:
+        set_num = int(set_no or 1)
+        entries = store.ordered(packs.PV_1, set_no=set_num)
+        items = [_serialize_pv_item(e, labels) for e in entries if e["id"] in store.pv_histories]
+        band = entries[0].get("band", "") if entries else ""
+        bidx = entries[0].get("band_index", set_num) if entries else set_num
+        return {
+            "pack": packs.PV_1,
+            "track": None,
+            "set": set_num,
+            "title": f"V.1 · {band} · Set {bidx}",
+            "subtitle": "Unrated · Shuffled ratings · 0–8 plies before the tactic.",
+            "show_tags": False,
+            "can_show_tag": True,
+            "lock_depth": True,
+            "tracked": True,
+            "items": items,
+        }
+    return {
+        "pack": "proto",
+        "track": None,
+        "set": None,
+        "title": "Visualize · Prototype",
+        "subtitle": "65 Phase 1 Learning examples (unrecorded).",
+        "show_tags": False,
+        "can_show_tag": False,
+        "lock_depth": False,
+        "tracked": False,
+        "items": visualize_deck(),
+    }
 
 
 def track_labels() -> dict[str, str]:

@@ -15,8 +15,8 @@ for verification commands.
 | Solve percentage | Divide clean solves by scored puzzles. Exclude pending visits and replays. |
 | Average time per correct response | Divide total clean solve time by clean solves. Combine times and counts across sets before dividing. Show a dash when timing is unknown or there are no clean solves. |
 | Lifetime training time | Include active time on unfinished puzzles, failures, replays and notebook practice. Exclude trials and time in hidden tabs. |
-| Elo | Only the first lifetime result on a rated puzzle changes Elo. Learning is unrated. Practice uses K = 2 and rated mixed sets and Pre-alignment use K = 24. |
-| Notebook recovery | A failure opens or reopens a mistake. Two consecutive independent clean solves clear it, even on the same day. |
+| Elo | Only the first lifetime result on a rated puzzle changes Elo. Learning and Phase V (Visualize) are unrated. Practice uses K = 2 and rated mixed sets and Pre-alignment use K = 24. |
+| Notebook recovery | A failure opens or reopens a mistake. Two consecutive independent clean solves clear it, even on the same day. Phase V (Visualize) failures are kept in history, while replaying them inside the Mistake Notebook is TBD (excluded from normal-board drills). |
 
 For example, eight clean solves and two failures complete a ten-puzzle run at
 80%. If the eight clean solves took 96 seconds, the average is 12 seconds.
@@ -82,8 +82,8 @@ Both runtimes use the same run engine in `app/static/js/runs.js`. The board cont
 
 ## Verification
 
-The 2026-12-25 release passed 61 tests, including 27 core tests and 34
-Chromium tests. The browser suite exercises SQLite and a static site mounted
+The 2026-12-25 release (including Phase V Visualize on `feature/visualize`)
+passed 67 tests, including 30 core tests and 37 Chromium tests. The browser suite exercises SQLite and a static site mounted
 under `/tactics`, with disposable progress, Admin state and browser profiles.
 It covers migration, cross-mode imports, failed import rollback, stale writes,
 resume and restart, recovery, trial isolation, filtered review, grouped sets,

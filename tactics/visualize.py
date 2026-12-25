@@ -9,16 +9,18 @@ def reference(puzzle):
     return url.path.split("/")[1], int(url.fragment)
 
 
-def extract_history(puzzle, game):
+def extract_history(puzzle, game, plies: int = 6):
     game_id, ply = reference(puzzle)
     moves = game["moves"].split()
-    if game["id"] != game_id or not 6 <= ply <= len(moves):
-        raise ValueError(f"Missing history for {game_id}")
+    if plies < 0 or game["id"] != game_id or not plies <= ply <= len(moves):
+        raise ValueError(f"Missing {plies}-ply history for {game_id} (ply={ply}, len={len(moves)})")
+    if plies == 0:
+        return {"fen": puzzle["start_fen"], "moves": []}
     board = chess.Board(game.get("initialFen", chess.STARTING_FEN))
-    for san in moves[:ply - 6]:
+    for san in moves[:ply - plies]:
         board.push_san(san)
     start = board.fen()
-    line = [board.push_san(san).uci() for san in moves[ply - 6:ply - 1]]
+    line = [board.push_san(san).uci() for san in moves[ply - plies:ply - 1]]
     if board.fen() != chess.Board(puzzle["fen"]).fen():
         raise ValueError(f"Wrong setup position for {game_id}: {board.fen()} vs {puzzle['fen']}")
     line.append(board.push_san(moves[ply - 1]).uci())
@@ -29,7 +31,7 @@ def extract_history(puzzle, game):
 
 def exercise(puzzle: dict, history: dict) -> dict:
     """Combine a verified lead-in and the puzzle continuation without repeating setup."""
-    if history["moves"][-1] != puzzle["moves"][0]:
+    if history["moves"] and history["moves"][-1] != puzzle["moves"][0]:
         raise ValueError(f"History does not match setup for {puzzle['id']}")
     return {
         "id": puzzle["id"],

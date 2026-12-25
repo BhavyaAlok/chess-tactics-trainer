@@ -47,7 +47,7 @@ def deck_title(pack: str, track: str | None, set_no: int | None = None) -> str:
         return f"{packs.PACK_TITLES[pack]} · {packs.set_label(pack, set_no)}"
     if pack == packs.P2_1 and track == "all":
         return "All Thematic Practice"
-    if pack == packs.P2_1 and track:
+    if pack in (packs.P2_1, packs.PV_0) and track:
         return track_label(track)
     return packs.PACK_TITLES[pack]
 
@@ -115,7 +115,9 @@ def build_deck(
     if mode in packs.REVIEW_MODES:
         entries = [store.effective_by_id[r["puzzle_id"]] for r in progress.mistakes()
                    if r["puzzle_id"] in store.effective_by_id
-                   and (not pack or r["pack"] == pack) and (not track or motif(store.effective_by_id[r["puzzle_id"]]) == track)]
+                   and (not pack or r["pack"] == pack)
+                   and (pack or not packs.is_phase_v(r["pack"]))
+                   and (not track or motif(store.effective_by_id[r["puzzle_id"]]) == track)]
         title = packs.MODE_TITLES[mode]
         pack, meta, filter_applies = None, {}, False
     else:
@@ -124,7 +126,7 @@ def build_deck(
         if pack in packs.SET_PACKS:
             set_no = resolve_set(pack, set_no)
         entries = store.ordered(pack, track, set_no)
-        if pack == packs.P2_1 and track and track != "all" and not entries:
+        if pack in (packs.P2_1, packs.PV_0) and track and track != "all" and not entries:
             raise HTTPException(404, "unknown track")
         title = deck_title(pack, track, set_no)
         meta, filter_applies = store.meta(pack), True

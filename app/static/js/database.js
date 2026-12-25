@@ -211,7 +211,7 @@ export async function commit(changes, outcome) {
     };
     table("puzzle_state").put(state);
     const before = Number((await request(table("meta").get("user_rating")))?.value || 1500);
-    const rated = !old && !puzzle.pack.startsWith("p1_");
+    const rated = !old && !puzzle.pack.startsWith("p1_") && !puzzle.pack.startsWith("pv_");
     const delta = rated ? rate(before) : 0;
     const after = Math.max(400, Math.min(3000, before + delta));
     if (rated) {

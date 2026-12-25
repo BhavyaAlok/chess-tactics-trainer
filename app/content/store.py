@@ -22,7 +22,9 @@ from tactics.config import (
     PHASE1_CHAPTERS_DIR,
     PHASE1_LEARN_FILE,
     PHASE1_PACK_FILES,
+    PHASE_V_PACK_FILES,
     PREALIGNMENT_PACK_FILE,
+    PV_HISTORIES_FILE,
 )
 
 from . import admin_state, candidates
@@ -55,6 +57,7 @@ class PackStore:
     learn_originals: dict[str, list[dict]] = field(default_factory=dict)
     learn_slots: dict[str, dict] = field(default_factory=dict)
     learn_examples_by_id: dict[str, dict] = field(default_factory=dict)
+    pv_histories: dict[str, dict] = field(default_factory=dict)
 
     def load(self) -> "PackStore":
         self.packs.clear()
@@ -66,6 +69,7 @@ class PackStore:
         self.learn_originals.clear()
         self.learn_slots.clear()
         self.learn_examples_by_id.clear()
+        self.pv_histories.clear()
         for key, path in PACK_FILES.items():
             if not path.exists():
                 raise FileNotFoundError(
@@ -77,6 +81,12 @@ class PackStore:
                 self._read_pack(key, path)
         if PREALIGNMENT_PACK_FILE.exists() and features.enabled(features.PREALIGNMENT):
             self._read_pack(pack_rules.PRE, PREALIGNMENT_PACK_FILE)
+        if features.enabled("visualize"):
+            for key, path in PHASE_V_PACK_FILES.items():
+                if path.exists():
+                    self._read_pack(key, path)
+            if PV_HISTORIES_FILE.exists():
+                self.pv_histories = json.loads(PV_HISTORIES_FILE.read_text(encoding="utf-8"))
         if PHASE1_LEARN_FILE.exists():
             self._read_learn_chapters(
                 json.loads(PHASE1_LEARN_FILE.read_text(encoding="utf-8"))
@@ -262,7 +272,7 @@ class PackStore:
             if set_no is not None:
                 entries = [p for p in entries if p.get("set_index") == set_no]
             return entries
-        if pack == pack_rules.P2_1 and track and track != "all":
+        if pack in (pack_rules.P2_1, pack_rules.PV_0) and track and track != "all":
             entries = [p for p in entries if p.get("track") == track]
             return sorted(entries, key=lambda p: p.get("track_index", 0))
         field_name = pack_rules.ORDER_FIELD.get(pack)

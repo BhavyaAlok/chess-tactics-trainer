@@ -13,6 +13,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 15l5-6 4 3 6-8M15 4h6v6"/></svg>
         <span>Progress<small id="home-rating-value">{{ d.rating }} Elo ↗</small></span>
       </a>
+      {% if features.visualize %}
+      <a class="btn" href="{{ url('/visualize') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>Try visualization<small>Phase V</small></span>
+      </a>
+      {% endif %}
     </div>
   </header>
   <div id="journey" class="tr-grid"></div>

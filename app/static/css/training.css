@@ -19,14 +19,23 @@
 .tr-grid > .panel-box { justify-content:space-between; gap:14px; }
 .tr-grid > .btn { padding:16px; text-align:center; gap:5px; }
 .tr-grid > .btn.primary small { color:inherit; }
-.tr-path { position:relative; overflow:hidden; isolation:isolate; }
+.tr-path { position:relative; overflow:hidden; isolation:isolate; text-align:left; font:inherit; color:inherit; cursor:pointer; }
 .tr-path::before {
   content:""; position:absolute; right:0; top:0; width:98px; height:80px; opacity:.08;
   background:repeating-conic-gradient(currentColor 0 25%,transparent 0 50%) 0/36px 36px;
   mask-image:linear-gradient(235deg,black,transparent); z-index:-1;
 }
+.tr-path.is-active,
+.tr-path[aria-current="page"],
+.tr-path[aria-pressed="true"] {
+  outline:2px solid var(--text);
+  outline-offset:-2px;
+  box-shadow:0 6px 18px color-mix(in srgb,var(--text) 14%,transparent);
+}
+.tr-path:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .tr-piece { position:absolute; top:10px; right:15px; font:46px/1 "Segoe UI Symbol",serif; transform:rotate(9deg); }
-.tr-path h3 { margin:-7px 28px auto 0; }
+.tr-path h3 { margin:0 28px auto 0; }
+.tr-path [data-p1-stage] { display:flex; flex-direction:column; gap:14px; }
 .tr-path strong,#overview strong { font-size:26px; line-height:1.2; display:block; }
 .tr-kicker,.tr-head { text-transform:uppercase; font:700 12px var(--mono); letter-spacing:.06em; }
 .tr-code { padding:4px 7px; font:700 13px var(--mono); border-radius:var(--radius-sm); }
@@ -111,7 +120,8 @@
   .tr-path h3 { margin:0; }
   .tr-path .tr-piece { font-size:42px; }
   .training header { align-items:stretch; flex-direction:column; }
-  .tr-shortcuts { display:grid; grid-template-columns:1.2fr 1fr; }
+  .tr-shortcuts { display:grid; grid-template-columns:1fr 1fr; }
+  .tr-shortcuts > a:last-child:nth-child(3) { grid-column:1 / -1; }
   .tr-shortcuts .btn { font-size:13px; padding:8px; }
   .tr-grid > .btn { padding:10px; }
   #overview { grid-template-columns:repeat(2,minmax(0,1fr)); }

@@ -2,7 +2,7 @@
 export function collectionKey({pack, track, mode, set, trial}) {
   if (trial) return "trial:" + trial;
   if (mode) return "notebook";
-  if (pack === "p2_1") return pack + ":" + (track || "all");
+  if (pack === "p2_1" || pack === "pv_0") return pack + ":" + (track || "all");
   return set ? pack + ":" + set : pack;
 }
 

@@ -500,4 +500,23 @@ PREALIGNMENT_SD = 420
 PREALIGNMENT_MAX_SOLVER_MOVES = 3
 PREALIGNMENT_TIME_LIMIT = 600  # seconds per puzzle (10:00 × 6 = 1 hour per set)
 
+# Phase V (Visualize): V.0 trial (first 10 themes × 5, 1000–1500, unrated) and
+# V.1 elementary sets (9 bands × 4 sets × 9 = 324, 1200–2100, unrated).
+PHASE_V_SEED = 20261225
+PV_0_FILE = PACK_DIR / "phase_v_0.json"
+PV_1_FILE = PACK_DIR / "phase_v_1.json"
+PHASE_V_PACK_FILES = {
+    "pv_0": PV_0_FILE,
+    "pv_1": PV_1_FILE,
+}
+PV_HISTORIES_FILE = DATA_DIR / "visualize_phase_v.json"
+PV_0_TRACKS = tuple(t.key for t in PART1_TRACKS[:10])
+PV_0_RATING_LO = 1000
+PV_0_RATING_HI = 1500
+PV_0_PLIES = (0, 1, 2, 2, 3)
+PV_1_BANDS = tuple((lo, lo + 100) for lo in range(1200, 2100, 100))
+PV_1_SETS_PER_BAND = 4
+PV_1_SET_SIZE = 9
+PV_1_PLIES = (0, 1, 2, 3, 4, 5, 6, 7, 8)
+
 MANIFEST_PATH = PACK_DIR / "manifest.json"

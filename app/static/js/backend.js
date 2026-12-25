@@ -25,9 +25,11 @@ const TITLES = {
   p3_1: "Daily Mixed Sets",
   p3_2: "Mixed Ladder",
   p3_3: "Final Practice Test",
+  pv_0: "Visualize · V.0 Trial",
+  pv_1: "Visualize · V.1 Elementary",
 };
-const SET_PACKS = new Set(["pre", "p3_1", "p3_2", "p3_3"]);
-const ALL_PACKS = ["pre", "p2_1", "p1_tagged", "p1_mixed", "p3_1", "p3_2", "p3_3"];
+const SET_PACKS = new Set(["pre", "p3_1", "p3_2", "p3_3", "pv_1"]);
+const ALL_PACKS = ["pre", "p2_1", "p1_tagged", "p1_mixed", "p3_1", "p3_2", "p3_3", "pv_0", "pv_1"];
 
 function normalizePack(pack) {
   if (!pack) return pack;
@@ -478,7 +480,9 @@ async function handleStaticDeck(params) {
     title = "Mistake Notebook";
     const {puzzles} = await fetchStaticJson("/data/training.json");
     const sourceRows = store.tables.puzzle_state.filter(s => Object.hasOwn(puzzles, s.puzzle_id) &&
-      s.times_failed && s.recovery_count < 2 && (!pack || s.pack === pack) && (!track || puzzles[s.puzzle_id][1] === track))
+      s.times_failed && s.recovery_count < 2 &&
+      (!pack ? !s.pack.startsWith("pv_") : s.pack === pack) &&
+      (!track || puzzles[s.puzzle_id][1] === track))
       .sort((a,b) => b.times_failed-a.times_failed || b.last_played_at.localeCompare(a.last_played_at));
     for (const row of sourceRows) {
       const p = await findPuzzle(row.puzzle_id);

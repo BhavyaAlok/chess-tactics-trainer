@@ -6,9 +6,10 @@ const $ = id => document.getElementById(id);
 const page = document.body.dataset.page;
 const root = $("training-view");
 const params = new URLSearchParams(location.search);
-const codes = {p1_tagged:"1.2", p1_mixed:"1.3", p2_1:"2.1", p3_1:"3.1", p3_2:"3.2", p3_3:"3.3", pre:"Pre"};
+const codes = {p1_tagged:"1.2", p1_mixed:"1.3", p2_1:"2.1", p3_1:"3.1", p3_2:"3.2", p3_3:"3.3", pre:"Pre", pv_0:"V.0", pv_1:"V.1"};
 const names = {p1_tagged:"Tagged practice", p1_mixed:"Untagged practice", p2_1:"Thematic practice",
-  p3_1:"Daily Mixed Sets", p3_2:"Mixed Ladder", p3_3:"Final Practice Test", pre:"Pre-alignment"};
+  p3_1:"Daily Mixed Sets", p3_2:"Mixed Ladder", p3_3:"Final Practice Test", pre:"Pre-alignment",
+  pv_0:"Visualize trial", pv_1:"Visualize elementary"};
 const mixed = ["p3_1","p3_2","p3_3"];
 const phases = [["p1_tagged","p1_mixed"], ["p2_1"], mixed];
 const phaseNames = ["Learning","Practice","Apply the Concepts"];
@@ -24,7 +25,11 @@ const panel = content => `<section class="panel-box">${content}</section>`;
 const grid = items => `<div class="tr-grid">${items.join("")}</div>`;
 const flex = (...items) => `<div class="tr-flex">${items.join("")}</div>`;
 const small = text => `<small>${text}</small>`;
-const badge = pack => `<span class="tr-code tone-${codes[pack][0]}">${codes[pack]}</span>`;
+const badge = pack => {
+  const code = codes[pack] || pack;
+  const tone = /^[1-3]/.test(code) ? code[0] : code.startsWith("V") ? "2" : "1";
+  return `<span class="tr-code tone-${tone}">${escape(code)}</span>`;
+};
 const bar = fraction => `<div class="tr-bar"><span style="width:${100*(fraction||0)}%"></span></div>`;
 const meter = (n,total) => `<div class="tr-meter">${bar(n/total)}<span>${n}/${total}</span></div>`;
 const action = (path,title,primary=false) => `<a class="btn sm${primary?' primary':''}" href="${path}">${title}</a>`;
@@ -48,12 +53,13 @@ function fix(pack,track) {
 
 function collectionName(key) {
   const [pack,part] = key.split(":");
-  if (pack==="p2_1") return part==="all" ? "All thematic practice" : trackName(part);
+  if (pack==="p2_1" || pack==="pv_0") return part==="all" ? (pack==="pv_0" ? "All visualization trial" : "All thematic practice") : (pack==="pv_0" ? "V.0 · " : "") + trackName(part);
   return names[pack]+(part ? " / "+setLabel(pack,part) : "");
 }
 
 function playPath(key) {
   const [pack,part] = key.split(":");
+  if (pack==="pv_0" || pack==="pv_1") return url("/visualize/play",{pack,...(part && {[pack==="pv_0"?"track":"set"]:part})});
   return url("/play",{pack,...(part && {[pack==="p2_1"?"track":"set"]:part})});
 }
 
@@ -143,16 +149,21 @@ function drillHistory(d) {
 }
 
 function learning(detail=false) {
-  const intro = panel(`<div data-p1-stage="learn">${flex('<span class="tr-code tone-1">1.1</span>',small(lessons.complete+" / "+lessons.chapters+" chapters"))}
-    <h2>Motif chapters</h2>${small("Playable examples")}${meter(lessons.done,lessons.total)}</div>
-    ${action(appUrl("/phase1/chapters"),"Browse chapters →")}`);
-  return grid([intro,...phases[0].map(pack=>{
+  const intro = `<div class="tr-path panel-box tone-1" style="cursor:default"><div data-p1-stage="learn">
+    <span class="tr-kicker">Stage 1.1</span><h3>Motif chapters</h3>
+    ${flex(`<strong>${pct(lessons.done/lessons.total)}</strong>`,small(`${lessons.done} / ${lessons.total} examples`))}
+    ${bar(lessons.done/lessons.total)}
+    ${small(`${lessons.complete} / ${lessons.chapters} chapters`)}</div>
+    ${action(appUrl("/phase1/chapters"),"Browse chapters →")}</div>`;
+  return grid([intro,...phases[0].map((pack,idx)=>{
     const {key,d,r,total,done,count,cta} = trainingItem(pack);
     const text = d?.active ? "Resume "+done+"/"+total : count ? "Rerun" : "Start run";
-    return panel(`<div data-p1-stage="${pack}">${flex(badge(pack),fix(pack))}
-      <h2>${names[pack]}</h2>${small(d?.active?"Run "+(count+1):"Lifetime coverage")}
-      ${meter(done,total)}${strip(count,r)}</div>
-      ${detail ? drillHistory(d)+(count?history(key):"") : action(playPath(key),text+" →",cta==="Resume")}`);
+    return `<div class="tr-path panel-box tone-${idx+2}" style="cursor:default"><div data-p1-stage="${pack}">
+      ${flex(`<span class="tr-kicker">Stage ${codes[pack]}</span>`,fix(pack))}
+      <h3>${names[pack]}</h3>
+      ${flex(`<strong>${pct(done/total)}</strong>`,small(`${done} / ${total} ${d?.active?"in run":"covered"}`))}
+      ${bar(done/total)}${strip(count,r)}</div>
+      ${detail ? drillHistory(d)+(count?history(key):"") : action(playPath(key),text+" →",cta==="Resume")}</div>`;
   })]);
 }
 
@@ -237,8 +248,12 @@ function applyPage(pack,detail=false) {
   const switcher = detail ? [] : mixed.map((p,i)=>{
     const item = p===pack ? info : packInfo(p);
     const prefix = item.cycle ? "Cycle "+(item.progress?.number||Number(item.parent.count))+" · " : "";
-    return `<a class="btn${p===pack?' primary':''}" ${p===pack?'aria-current="page"':''} href="${appUrl('/phase3/'+(i+1))}">
-      ${codes[p]} ${names[p]}${small(prefix+item.completed+"/"+item.sets.length+" sets · "+rate(item.summary))}</a>`;
+    const ratio = item.sets.length ? item.completed / item.sets.length : 0;
+    return `<a class="tr-path panel-box tone-${i+1}${p===pack?' is-active':''}" ${p===pack?'aria-current="page"':''} href="${appUrl('/phase3/'+(i+1))}">
+      <span class="tr-kicker">Stage ${codes[p]}</span><h3>${names[p]}</h3>
+      ${flex(`<strong>${pct(ratio)}</strong>`,small(`${item.completed} / ${item.sets.length} sets`))}
+      ${bar(ratio)}
+      ${flex(small(prefix+rate(item.summary)+" accuracy"),"↗")}</a>`;
   });
   const start = archived ? `<button class="btn primary" id="start-pack">Start overall cycle ${number+1}</button>`
     : action(playPath(next.key),cta,true);
@@ -256,8 +271,10 @@ function applyPage(pack,detail=false) {
 
 function notebook(by=0) {
   const pack = params.get("pack"), track = params.get("track");
+  const isV = p => p === "pv_0" || p === "pv_1";
   const rows = filtered(pack,track).filter(r=>r.times_failed);
   const mistakes = rows.filter(open);
+  const drillable = mistakes.filter(r=>!isV(r.pack));
   const counts = new Map();
   for (const s of mistakes) {
     const key = by?s.motif:s.pack;
@@ -266,13 +283,26 @@ function notebook(by=0) {
   const max = Math.max(1,...counts.values());
   const title = (p,t) => [p && codes[p],t ? trackName(t) : names[p]].filter(Boolean).join(" ");
   const path = (p,t,random=false)=>url("/play",{mode:"mistakes",...scope(p,t),...(random && {random:1})});
-  const groups = [...counts].sort(([a,x],[b,y])=>by ? y-x : codes[a].localeCompare(codes[b]));
-  const list = groups.map(([key,n])=>`<a class="tr-row tr-group" href="${path(by?pack:key,by?key:track)}">
-    <b>${by?trackName(key):title(key,null)}</b>${bar(n/max)}<span>${n} open</span><b>Fix →</b></a>`);
+  const groups = [...counts].sort(([a,x],[b,y])=>by ? y-x : (codes[a] || a).localeCompare(codes[b] || b));
+  const list = groups.map(([key,n])=>{
+    if (!by && isV(key)) {
+      return `<div class="tr-row tr-group" aria-disabled="true" style="opacity:.8; cursor:default">
+        <b>${title(key,null)}</b>${bar(n/max)}<span>${n} open</span><span class="badge">TBD</span></div>`;
+    }
+    return `<a class="tr-row tr-group" href="${path(by?pack:key,by?key:track)}">
+      <b>${by?trackName(key):title(key,null)}</b>${bar(n/max)}<span>${n} open</span><b>Fix →</b></a>`;
+  });
+  const vOnly = isV(pack) || (mistakes.length > 0 && drillable.length === 0);
+  const cta = drillable.length && !isV(pack)
+    ? `<a id="nb-play" class="btn primary" href="${path(pack,track,true)}">Practice random mistake →</a>`
+    : vOnly ? `<span class="badge">Visualize replay: TBD</span>` : "";
+  const note = isV(pack)
+    ? "Visualize failure history is kept here. Replaying Visualize mistakes inside the Notebook is TBD."
+    : "Two consecutive clean solves clear a mistake. Another failure resets recovery." +
+      (mistakes.length > drillable.length ? " Visualize failures are kept in history (Notebook replay TBD)." : "");
   $("tr-content").innerHTML = (pack || track ? flex("<b>Filtered to "+title(pack,track)+"</b>",action(appUrl("/review"),"Clear filter")) : "")+
     panel(flex(`<div><h3><span id="rev-stat-mistakes">${mistakes.length}</span> open · <span id="nb-resolved">${rows.length-mistakes.length}</span> resolved</h3>
-      ${small("Two consecutive clean solves clear a mistake. Another failure resets recovery.")}</div>`,
-      mistakes.length?`<a id="nb-play" class="btn primary" href="${path(pack,track,true)}">Practice random mistake →</a>`:""))+
+      ${small(note)}</div>`, cta))+
     buttons("by",["By phase","By motif"],by)+`<div class="panel-box tr-list" id="nb-list">${list.join("")||"<p>No open mistakes here.</p>"}</div>`;
 }
 
@@ -444,7 +474,7 @@ async function boot() {
   runs = tables.collections.filter(({key})=>{
     const [pack,part] = key.split(":");
     if (!Object.hasOwn(catalog.totals,pack) || key.split(":").length>2) return false;
-    if (pack==="p2_1") return part==="all" || catalog.tracks.some(t=>t.key===part);
+    if (pack==="p2_1" || pack==="pv_0") return part==="all" || catalog.tracks.some(t=>t.key===part);
     return !part || (/^[1-9][0-9]*$/.test(part) && !!catalog.sets[pack]?.[Number(part)-1]);
   }).sort((a,b)=>String(b.data.updated_at||b.data.active?.started_at||"").localeCompare(
     String(a.data.updated_at||a.data.active?.started_at||"")));

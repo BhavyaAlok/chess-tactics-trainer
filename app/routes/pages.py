@@ -46,9 +46,35 @@ def home(request: Request):
 
 @router.get("/visualize", response_class=HTMLResponse,
             dependencies=[Depends(require_feature("visualize"))])
-def visualize(request: Request):
-    return render(request, "visualize.html", active="visualize",
-                  d=_dashboard(request), examples=views.visualize_deck())
+def visualize_hub(request: Request):
+    return render(
+        request,
+        "visualize_hub.html",
+        active="visualize",
+        d=_dashboard(request),
+        overview=views.visualize_overview(),
+    )
+
+
+@router.get("/visualize/play", response_class=HTMLResponse,
+            dependencies=[Depends(require_feature("visualize"))])
+def visualize_play(
+    request: Request,
+    pack: str = "pv_0",
+    track: str | None = None,
+    set_no: int | None = Query(None, alias="set"),
+):
+    payload = views.visualize_play_payload(pack, track, set_no)
+    if not payload["items"]:
+        raise HTTPException(404, "unknown visualize deck")
+    return render(
+        request,
+        "visualize.html",
+        active="visualize",
+        d=_dashboard(request),
+        payload=payload,
+        examples=payload["items"],
+    )
 
 
 @router.get(
