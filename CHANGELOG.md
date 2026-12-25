@@ -4,6 +4,10 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-25
 
+### Hotfix: Visualize static-mode `puzzle_state` crash
+
+- **Fixed `Cannot read properties of undefined (reading 'find')` on GitHub Pages when recording moves/reveals/solutions in Visualize (`V.0` / `V.1`).** `app/static/js/backend.js` only loaded the `puzzle_state` IndexedDB store when `#trainer` was present, so `visualize.html` (`class="trainer"`, `data-page="visualize"`) left `data.tables.puzzle_state` undefined during `findPuzzle()` and `recordCompletion()`. Added `document.getElementById("visualize-payload")` to the `puzzle_state` store check and added a static + local regression test in `tests/browser/test_visualize.py` (`pv_0` Mate in 2).
+
 ### UI overhaul, Visualize tutorial & README consolidation
 
 - **Separate hub → subpage navigation for Phase 3 and Visualize.**

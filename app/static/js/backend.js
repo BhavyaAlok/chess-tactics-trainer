@@ -41,7 +41,11 @@ if (isStaticMode()) {
     await openDatabase(normalizePack);
     const page = document.body.dataset.page;
     const stores = ["meta"];
-    if (document.getElementById("trainer") || ["phase1","pre"].includes(page) && !document.getElementById("training-view"))
+    if (
+      document.getElementById("trainer") ||
+      document.getElementById("visualize-payload") ||
+      ["phase1","pre"].includes(page) && !document.getElementById("training-view")
+    )
       stores.push("puzzle_state");
     if (page === "phase1" && !document.getElementById("training-view")) stores.push("phase0_learn_progress");
     data = await snapshot(stores);

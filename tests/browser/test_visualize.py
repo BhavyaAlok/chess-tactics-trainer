@@ -210,6 +210,16 @@ def test_phase_v_hub_and_play(visualize_base):
         # Rating stays unchanged (unrated).
         assert page.inner_text("#sidebar-rating-value").strip() == "1500"
 
+        # Recording a failure/solution in V.0 Mate in 2 must work cleanly in both local and static builds
+        # (regression test for missing puzzle_state store in backend.js on static Visualize pages).
+        page.goto(base + play_path + "?pack=pv_0&track=mate_in_2")
+        page.locator("#solution").click()
+        api.expect(page.locator("#feedback")).to_contain_text("Solution revealed")
+        page.wait_for_timeout(400)
+        api.expect(page.locator("#toast.bad")).to_have_count(0)
+        api.expect(page.locator("#run-state")).to_contain_text("1/5")
+        assert page.inner_text("#sidebar-rating-value").strip() == "1500"
+
         # V.1 hides tag until Show tag is clicked, dropdown omits ply suffix, and plies climb 1,1,2,2,3,4,5,6,7.
         page.goto(base + play_path + "?pack=pv_1&set=1")
         api.expect(page.locator("#badge")).to_contain_text("1 PLY")
