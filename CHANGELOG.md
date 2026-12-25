@@ -2,6 +2,50 @@
 
 Notable changes to Chess Tactics Player, newest first.
 
+## 2026-12-25
+
+### Progress upgrade
+
+- **Back up before upgrading.** Export progress in Settings while still on the
+  old version if possible. The first launch migrates local SQLite or browser
+  progress to v2. The local app also saves a separate backup of a standard v1
+  database. Older releases cannot open the upgraded database.
+- GitHub Pages now stores progress in IndexedDB. Local and browser versions
+  exchange the same v2 JSON backup. Import replaces current progress.
+  Settings reminds you to export again after 30 days.
+- Migration keeps known puzzle results, Elo, training time and lesson progress.
+  It leaves missing times unknown and does not infer runs from old visits.
+
+### Training and review
+
+- Added independent, resumable runs for drills, tracks and sets. Skip a puzzle,
+  jump ahead or come back later. Each puzzle scores once per run. Replays leave
+  the run score unchanged, and only the first lifetime result affects Elo.
+- Added active-time checkpoints and automatic pausing in hidden tabs. Average
+  solve time includes only clean responses. Failed visits still count toward
+  run completion and total training time.
+- Mixed Ladder and Final Practice Test count the first completion of each set
+  in an overall cycle. Partial sets show provisional progress. Start later
+  cycles manually and replay individual sets independently.
+- Replaced scheduled reviews with a **Mistake Notebook** grouped by phase or
+  motif. Practice a shuffled selection or follow a **to fix** link. Two
+  consecutive clean solves clear a mistake. A later failure reopens it.
+- Added four trial sets of nine puzzles with increasing difficulty. Trial
+  play and resets leave regular training records untouched.
+
+### Navigation and analytics
+
+- Home puts **Your training path** first, with Notebook and Progress shortcuts.
+  **Continue training** highlights the most recent unfinished collection and
+  shows at most one per subphase. **Try the trainer** expands below it.
+- Learning and Practice now show aligned progress, clean solve time, accuracy
+  and contextual actions. Apply groups sets in expandable ranges of 20.
+- **Progress** replaces Stats at `/stats`. Four views cover the overview,
+  phases and sets, motifs, and accuracy and speed by puzzle rating.
+  Run history retains the first three and latest four summaries plus personal bests.
+- Added browser regression coverage for local FastAPI and static subpath
+  builds, including migration, backup exchange, review filters and mobile navigation.
+
 ## 2026-12-10
 
 - **Phase 3.2 and 3.3 set sizes.** Each phase starts with a 3-puzzle Starter

@@ -1,3 +1,5 @@
+# Python 3.11+ for the local app and the static Pages build.
+# SQLite is built into Python. IndexedDB and the chess UI run in the browser.
 fastapi>=0.115
 # opentelemetry-api 1.46.0 breaks FastAPI's request handling (get_logger() signature); fixed in 1.46.1.
 opentelemetry-api!=1.46.0
