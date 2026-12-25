@@ -68,7 +68,7 @@ def _copy_static(dest_static: Path) -> None:
         for name in names:
             rel = rel_dir / name if rel_dir != Path(".") else Path(name)
             if rel in ADMIN_STATIC_FILES or (
-                skip_visualize and rel in (Path("js/visualize.js"), Path("js/visualize_hub.js"), Path("js/visualize"))
+                skip_visualize and rel in (Path("js/visualize.js"), Path("js/visualize_hub.js"), Path("js/visualize_demo.js"), Path("js/visualize"))
             ):
                 ignored.append(name)
         return ignored
@@ -242,15 +242,28 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
 
     if features.enabled("visualize"):
         _write_json(data_dir / "visualize_v.json", views.visualize_bundle())
+        v_overview = views.visualize_overview()
         _emit(
             "visualize/index.html",
             _page(
                 "visualize_hub.html",
                 d=d,
                 active="visualize",
-                overview=views.visualize_overview(),
+                overview=v_overview,
             ),
         )
+        for sub, stage_title in ((0, "Trial"), (1, "Elementary"), (2, "Advanced")):
+            _emit(
+                f"visualize/{sub}/index.html",
+                _page(
+                    "visualize_stage.html",
+                    d=d,
+                    active="visualize",
+                    sub=sub,
+                    stage_title=stage_title,
+                    overview=v_overview,
+                ),
+            )
         _emit(
             "visualize/play/index.html",
             _page(

@@ -1,31 +1,6 @@
 import { apiJson } from "./backend.js";
 import { accuracy, runSummary } from "./runs.js";
-
-function selectTab(name) {
-  const allowed = ["v0", "v1", "v2"];
-  const tab = allowed.includes(name) ? name : "v0";
-  document.querySelectorAll("[data-vtab]").forEach((btn) => {
-    const active = btn.dataset.vtab === tab;
-    btn.classList.toggle("is-active", active);
-    btn.setAttribute("aria-selected", String(active));
-    btn.setAttribute("aria-pressed", String(active));
-  });
-  for (const key of allowed) {
-    const panel = document.getElementById("vtab-" + key);
-    if (panel) panel.hidden = key !== tab;
-  }
-}
-
-function initTabs() {
-  document.querySelectorAll("[data-vtab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const tab = btn.dataset.vtab;
-      selectTab(tab);
-      history.replaceState(null, "", "#" + tab);
-    });
-  });
-  selectTab(location.hash.replace(/^#/, "") || "v0");
-}
+import { mountVisualizeDemo } from "./visualize_demo.js";
 
 function applyRow(el, row) {
   const total = Number(el.dataset.total || 0);
@@ -58,7 +33,18 @@ function applyRow(el, row) {
 }
 
 async function hydrate() {
-  initTabs();
+  const howto = document.getElementById("v-howto");
+  if (howto) {
+    let demo = null;
+    howto.addEventListener("toggle", () => {
+      if (howto.open) {
+        if (!demo) demo = mountVisualizeDemo(document.getElementById("v-hub-demo"));
+        demo?.play();
+      } else {
+        demo?.pause();
+      }
+    });
+  }
   let rows = [];
   try {
     rows = await apiJson("/api/collections");
@@ -66,6 +52,8 @@ async function hydrate() {
     return;
   }
   const byKey = new Map(rows.map((r) => [r.key, r]));
+
+  // Subpage rows and rating-band accordions (/visualize/0, /visualize/1)
   document.querySelectorAll("[data-vkey]").forEach((el) => {
     applyRow(el, byKey.get(el.dataset.vkey));
   });
@@ -73,8 +61,7 @@ async function hydrate() {
     const sets = [...band.querySelectorAll("[data-vkey]")];
     const total = sets.reduce((sum, el) => sum + Number(el.dataset.total || 0), 0);
     const done = sets.reduce((sum, el) => {
-      const r = byKey.get(el.dataset.vkey);
-      const d = r?.data;
+      const d = byKey.get(el.dataset.vkey)?.data;
       if (d?.active) return sum + Object.keys(d.active.results).length;
       if (d?.count) return sum + Number(el.dataset.total || 0);
       return sum;
@@ -84,23 +71,33 @@ async function hydrate() {
     const label = band.querySelector(".tr-band-pct");
     if (label) label.textContent = `${done}/${total}`;
   });
-  for (const prefix of ["v0", "v1"]) {
-    const pack = prefix === "v0" ? "pv_0:" : "pv_1:";
-    const els = [...document.querySelectorAll(`[data-vkey^="${pack}"]`)];
-    const total = els.reduce((s, el) => s + Number(el.dataset.total || 0), 0);
-    const done = els.reduce((s, el) => {
-      const d = byKey.get(el.dataset.vkey)?.data;
-      if (d?.active) return s + Object.keys(d.active.results).length;
-      if (d?.count) return s + Number(el.dataset.total || 0);
-      return s;
-    }, 0);
-    const frac = total ? done / total : 0;
-    const pctEl = document.getElementById(prefix + "-card-pct");
-    const covEl = document.getElementById(prefix + "-card-cov");
-    const barEl = document.getElementById(prefix + "-card-bar");
-    if (pctEl) pctEl.textContent = `${Math.round(frac * 100)}%`;
-    if (covEl) covEl.textContent = `${done} / ${total} covered`;
-    if (barEl) barEl.style.width = `${frac * 100}%`;
+
+  // Hub overview cards (/visualize)
+  const totalsEl = document.getElementById("visualize-totals");
+  if (totalsEl) {
+    let totalsMap = {};
+    try {
+      totalsMap = JSON.parse(totalsEl.textContent || "{}");
+    } catch {
+      totalsMap = {};
+    }
+    for (const [prefix, packPrefix] of [["v0", "pv_0:"], ["v1", "pv_1:"]]) {
+      const entries = Object.entries(totalsMap).filter(([k]) => k.startsWith(packPrefix));
+      const total = entries.reduce((s, [, n]) => s + Number(n || 0), 0);
+      const done = entries.reduce((s, [key, n]) => {
+        const d = byKey.get(key)?.data;
+        if (d?.active) return s + Object.keys(d.active.results).length;
+        if (d?.count) return s + Number(n || 0);
+        return s;
+      }, 0);
+      const frac = total ? done / total : 0;
+      const pctEl = document.getElementById(prefix + "-card-pct");
+      const covEl = document.getElementById(prefix + "-card-cov");
+      const barEl = document.getElementById(prefix + "-card-bar");
+      if (pctEl) pctEl.textContent = `${Math.round(frac * 100)}%`;
+      if (covEl) covEl.textContent = `${done} / ${total} covered`;
+      if (barEl) barEl.style.width = `${frac * 100}%`;
+    }
   }
 }
 

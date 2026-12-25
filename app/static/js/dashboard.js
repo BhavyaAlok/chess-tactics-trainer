@@ -235,6 +235,19 @@ function rangeView(info,detail) {
   }).join("");
 }
 
+function applyHub() {
+  return grid(mixed.map((p,i)=>{
+    const item = packInfo(p);
+    const prefix = item.cycle ? "Cycle "+(item.progress?.number||Number(item.parent.count))+" · " : "";
+    const ratio = item.sets.length ? item.completed / item.sets.length : 0;
+    return `<a class="tr-path panel-box tone-${i+1}" href="${appUrl('/phase3/'+(i+1))}">
+      <span class="tr-kicker">Stage ${codes[p]}</span><h3>${names[p]}</h3>
+      ${flex(`<strong>${pct(ratio)}</strong>`,small(`${item.completed} / ${item.sets.length} sets`))}
+      ${bar(ratio)}
+      ${flex(small(prefix+rate(item.summary)+" accuracy"),"↗")}</a>`;
+  }));
+}
+
 function applyPage(pack,detail=false) {
   const info = packInfo(pack);
   const {completed,sets,summary,cycle,archived,progress,parent} = info;
@@ -245,16 +258,6 @@ function applyPage(pack,detail=false) {
   const next = sets.find(s=>s.key===recent?.key) ||
     sets.find(s=>!s.done && !s.d?.active) || sets.find(s=>!s.done) || sets.find(s=>s.d?.active) || sets[0];
   const cta = (next.d?.active?"Resume ":next.d?.count?"Rerun ":"Start ")+(cycle?"":"Daily ")+next.label+" →";
-  const switcher = detail ? [] : mixed.map((p,i)=>{
-    const item = p===pack ? info : packInfo(p);
-    const prefix = item.cycle ? "Cycle "+(item.progress?.number||Number(item.parent.count))+" · " : "";
-    const ratio = item.sets.length ? item.completed / item.sets.length : 0;
-    return `<a class="tr-path panel-box tone-${i+1}${p===pack?' is-active':''}" ${p===pack?'aria-current="page"':''} href="${appUrl('/phase3/'+(i+1))}">
-      <span class="tr-kicker">Stage ${codes[p]}</span><h3>${names[p]}</h3>
-      ${flex(`<strong>${pct(ratio)}</strong>`,small(`${item.completed} / ${item.sets.length} sets`))}
-      ${bar(ratio)}
-      ${flex(small(prefix+rate(item.summary)+" accuracy"),"↗")}</a>`;
-  });
   const start = archived ? `<button class="btn primary" id="start-pack">Start overall cycle ${number+1}</button>`
     : action(playPath(next.key),cta,true);
   const note = archived ? "Cycle complete. Set results below show the latest runs, including independent replays."
@@ -263,7 +266,7 @@ function applyPage(pack,detail=false) {
   const counts = `<div id="pack-run"><b>${cycle?"Cycle "+number+" · ":""}${completed}/${sets.length} sets finished</b>
     ${progress?.partial?small(progress.partial+" in progress"):""}${bar(completed/sets.length)}
     <small id="p3-merged-count">${summary.total} / ${catalog.totals[pack]} attempted</small></div>`;
-  return (detail?"":grid(switcher)) + panel(flex("<h2>"+names[pack]+"</h2>",fix(pack),
+  return panel(flex("<h2>"+names[pack]+"</h2>",fix(pack),
     detail ? (cycle?history(pack):"") : start) +
     flex(counts,strip(cycle?number:sum(sets.map(s=>Number(s.d?.count||0))),summary,cycle?"Cycle":"Runs"))+small(note))+
     "<h2>"+(detail?"Inspect sets":"Browse sets")+"</h2>"+rangeView(info,detail);
@@ -488,13 +491,17 @@ async function boot() {
   if (page==="phase2") $("tr-content").innerHTML = practice();
   if (page==="phase3") {
     const pack = root.dataset.pack;
-    $("tr-content").innerHTML = applyPage(pack);
-    if ($("start-pack")) $("start-pack").onclick = () => {
-      $("start-pack").disabled = true;
-      const row = structuredClone(byKey.get(pack));
-      startPack(row,catalog.sets[pack].length);
-      save([row]);
-    };
+    if (!pack) {
+      $("tr-content").innerHTML = applyHub();
+    } else {
+      $("tr-content").innerHTML = applyPage(pack);
+      if ($("start-pack")) $("start-pack").onclick = () => {
+        $("start-pack").disabled = true;
+        const row = structuredClone(byKey.get(pack));
+        startPack(row,catalog.sets[pack].length);
+        save([row]);
+      };
+    }
   }
   if (page==="review") notebook();
   if (page==="stats") {

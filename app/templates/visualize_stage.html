@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}V.{{ sub }} · {{ stage_title }}{% endblock %}
+{% block content %}
+<div class="training" id="visualize-stage" data-vstage="{{ sub }}">
+  <header class="tr-flex">
+    <div>
+      <a class="btn sm ghost" style="margin-bottom:10px" href="{{ url('/visualize') }}">← Visualize</a>
+      <h1>V.{{ sub }} · {{ stage_title }}</h1>
+      {% if sub == 0 %}
+      <p class="sub">First 10 motifs, 5 puzzles each (1000–1500). Plies climb inside each theme: 1, 1, 2, 2, 3.</p>
+      {% elif sub == 1 %}
+      <p class="sub">4 shuffled sets of 9 per band ({{ overview.v1_total }} puzzles). Depth climbs from 1 to 7 plies inside every set (1, 1, 2, 2, 3, 4, 5, 6, 7).</p>
+      {% else %}
+      <p class="sub">Deferred until V.0 and V.1 are playtested.</p>
+      {% endif %}
+    </div>
+    {% if sub == 0 %}
+    <span class="badge green">UNRATED · TAGS SHOWN</span>
+    {% elif sub == 1 %}
+    <span class="badge blue">UNRATED · SHOW TAG</span>
+    {% else %}
+    <span class="badge">TBD</span>
+    {% endif %}
+  </header>
+
+  {% if sub == 0 %}
+  <div class="tr-list panel-box" id="v0-list">
+    <div class="tr-row tr-head tr-track">
+      <span>Theme</span><span>Progress</span><span>Count</span><span>Plies</span><span>Solve %</span><span>Action</span><span></span>
+    </div>
+    {% for t in overview.v0_tracks %}
+    <div class="tr-row tr-track" data-vkey="pv_0:{{ t.key }}" data-total="{{ t.count }}">
+      <div class="tr-name"><b>{{ t.label }}</b></div>
+      <div class="tr-meter"><div class="tr-bar"><span style="width:0%"></span></div><span class="tr-pct">0/{{ t.count }}</span></div>
+      <span class="tr-value" data-label="Count">{{ t.count }}</span>
+      <span class="tr-value" data-label="Plies">1–3</span>
+      <span class="tr-value tr-acc" data-label="Solve %">—</span>
+      <a class="btn sm" href="{{ url('/visualize/play?pack=pv_0&track=' ~ t.key) }}">Start</a>
+      <span></span>
+    </div>
+    {% endfor %}
+    {% if not overview.has_v0 %}
+    <p class="muted">Run <code>python -m scripts.build_phase_v</code> to build V.0 puzzles.</p>
+    {% endif %}
+  </div>
+  {% elif sub == 1 %}
+  <div id="v1-bands" style="display:flex; flex-direction:column; gap:12px">
+    {% for band in overview.v1_bands %}
+    <details class="tr-band panel-box" data-band="{{ band.label }}" {% if loop.first %}open{% endif %}>
+      <summary class="tr-row tr-range">
+        <b>{{ band.label }}</b>
+        <div class="tr-meter"><div class="tr-bar"><span style="width:0%"></span></div><span class="tr-band-pct">0/{{ band.count }}</span></div>
+        <span class="tr-value">{{ band.sets | length }} sets × 9</span>
+        <span class="tr-open small muted">Show ▾</span>
+        <span class="tr-close small muted">Hide ▴</span>
+      </summary>
+      <div class="tr-sets">
+        {% for s in band.sets %}
+        <a class="tr-set" style="display:block; text-decoration:none; color:inherit" data-vkey="pv_1:{{ s.number }}" data-total="{{ s.count }}" href="{{ url('/visualize/play?pack=pv_1&set=' ~ s.number) }}">
+          <div class="tr-flex" style="margin-bottom:6px">
+            <b>{{ s.label }}</b>
+            <span class="badge tr-set-badge">Start</span>
+          </div>
+          <div class="tr-meter" style="margin-bottom:6px"><div class="tr-bar"><span style="width:0%"></span></div><span class="tr-pct">0/{{ s.count }}</span></div>
+          <small>1–7 plies</small>
+        </a>
+        {% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+    {% if not overview.has_v1 %}
+    <div class="panel-box"><p class="muted">Run <code>python -m scripts.build_phase_v</code> to build V.1 puzzles.</p></div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="panel-box">
+    <div class="tr-flex">
+      <div>
+        <span class="tr-code tone-3">V.2</span>
+        <b style="margin-left:8px">Advanced Visualization</b>
+        <small style="margin-top:6px">TBD — deferred until V.0 and V.1 are playtested.</small>
+      </div>
+      <span class="badge">TBD</span>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{{ url('/static/js/visualize_hub.js') }}?v={{ asset_v }}"></script>
+{% endblock %}

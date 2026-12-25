@@ -76,6 +76,10 @@ def visualize_overview() -> dict:
                 "count": sum(s["count"] for s in sets_out),
             })
 
+    totals_map = {
+        **{f"pv_0:{t['key']}": t["count"] for t in v0_tracks},
+        **{f"pv_1:{s['number']}": s["count"] for b in v1_bands for s in b["sets"]},
+    }
     return {
         "has_v0": bool(v0_tracks),
         "has_v1": bool(v1_bands),
@@ -84,6 +88,7 @@ def visualize_overview() -> dict:
         "v1_bands": v1_bands,
         "v1_total": sum(b["count"] for b in v1_bands),
         "v1_plies": list(PV_1_PLIES),
+        "totals_map": totals_map,
         "proto_count": 65,
     }
 
@@ -150,7 +155,7 @@ def visualize_play_payload(pack: str, track: str | None = None, set_no: int | No
             "track": selected_track,
             "set": None,
             "title": title,
-            "subtitle": "Unrated · Tags shown · 0–3 plies before the tactic.",
+            "subtitle": "How to play: click the piece's square, then its destination square (no helper dots). Repeat until solved.",
             "show_tags": True,
             "can_show_tag": False,
             "lock_depth": True,
@@ -168,7 +173,7 @@ def visualize_play_payload(pack: str, track: str | None = None, set_no: int | No
             "track": None,
             "set": set_num,
             "title": f"V.1 · {band} · Set {bidx}",
-            "subtitle": "Unrated · Shuffled ratings · 0–8 plies before the tactic.",
+            "subtitle": "How to play: click the piece's square, then its destination square (no helper dots). Repeat until solved.",
             "show_tags": False,
             "can_show_tag": True,
             "lock_depth": True,

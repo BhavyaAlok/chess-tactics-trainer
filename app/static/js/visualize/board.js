@@ -3,7 +3,7 @@ import { createBoard, MARKER_TYPE, showPromotionDialog } from "../board_utils.js
 
 // Own the board and its listeners for exactly one session. The host controls
 // navigation, feedback and how (or whether) results are recorded.
-export function mountVisualizeBoard({ host, promotionDialog, session, settings, onAttempt, onFrame }) {
+export function mountVisualizeBoard({ host, promotionDialog, session, settings, onAttempt, onFrame, onStart, onInteract }) {
   const board = createBoard(host, {
     position: session.displayFen ?? FEN.empty,
     orientation: session.side,
@@ -30,7 +30,15 @@ export function mountVisualizeBoard({ host, promotionDialog, session, settings, 
   }
 
   function selectSquare({ square }) {
-    if (!square || session.phase !== "solve" || promotion) return;
+    if (!square || session.phase === "review" || promotion) return;
+    onInteract?.();
+    if (session.phase === "study") {
+      session.start();
+      if (session.remaining && session.mode === "blind") {
+        board.setPosition(FEN.empty, false);
+      }
+      onStart?.();
+    }
     if (!source) {
       source = square;
       board.addMarker(MARKER_TYPE.framePrimary, source);

@@ -1,10 +1,11 @@
 # Chess Tactics Player
 
-[Open the trainer](https://bhavyaalok.github.io/chess-tactics-trainer/) · [Changelog](CHANGELOG.md) · [Training requirements](TRAINING_README.md) · [Visualize (Phase V)](VisualizeReadme.md)
+[Open the trainer](https://bhavyaalok.github.io/chess-tactics-trainer/) · [Changelog](CHANGELOG.md) · [Training rules](#training-rules-and-progress) · [Visualize (Phase V)](#visualize-phase-v)
 
-Practice **4,518 positions** across lessons, thematic drills and mixed sets.
-The trainer uses Lichess puzzles and saves progress on your device. There are
-no accounts, telemetry or cloud sync.
+Practice **4,518 positions** across lessons, thematic drills and mixed sets,
+plus **374** optional visualization puzzles (**Phase V**) and **60** optional
+timed **Pre-alignment** puzzles. The trainer uses Lichess puzzles and saves
+progress on your device. There are no accounts, telemetry or cloud sync.
 
 | How to play | Progress storage | What you need |
 | --- | --- | --- |
@@ -28,25 +29,30 @@ python run.py
 ```
 
 On macOS or Linux, replace the activation line with `source .venv/bin/activate`.
-Open [the local trainer](http://127.0.0.1:8000).
+Open [the local trainer](http://127.0.0.1:8000). Use `127.0.0.1` (rather than
+`localhost`) on Windows to avoid IPv6 `::1` lookup delays on fresh connections.
 
 ## Find your next puzzle
 
 - **Your training path** shows lifetime coverage for Learning, Practice and
   Apply. **Continue training** lists the most recent unfinished run in each
   subphase and highlights the last one played.
+- **Try visualization** sits beside Mistake Notebook and Progress on Home (when
+  `visualize` is enabled) and opens **Phase V**.
 - **Try the trainer** opens four short trial sets. Use it to learn the board
   controls without changing your progress.
 - **Mistake Notebook** groups open puzzles by phase or motif. Choose a **to fix**
   link anywhere to work on that selection, or clear the filter to practice all
   open mistakes.
-- **Progress** shows rating and training time in Overview. Use **By phase &
-  sets** for run history, **By motif** to choose a drill, and **Accuracy &
-  speed** to compare results across puzzle ratings.
+- **Progress** (`/stats`) shows rating and training time in Overview. Use
+  **By phase & sets** for run history, **By motif** to choose a drill, and
+  **Accuracy & speed** to compare results across puzzle ratings.
 
-## Three phases of training
+## Curriculum and phases
 
-The home page offers three main phases (`1.1–1.3`, `2.1`, and `3.1–3.3`):
+The home page offers three main phases (`1.1–1.3`, `2.1`, and `3.1–3.3`), with
+**Visualize (`V.0–V.1`)** and **Pre-alignment** controlled by
+[feature switches](#feature-switches):
 
 | Phase / Section | Puzzles | Range | Structure & Visibility |
 | --- | ---: | --- | --- |
@@ -55,11 +61,11 @@ The home page offers three main phases (`1.1–1.3`, `2.1`, and `3.1–3.3`):
 | **3.1 Daily Mixed Sets** *(rated)* | 1,101 | 1200–2500 | 180 sets (random 5–7 puzzles/set), ascending per set, 13-track+subtag pool, themes hidden |
 | **3.2 Mixed Ladder** *(rated)* | 1,101 | 1500–2400 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, themes hidden |
 | **3.3 Final Practice Test** *(rated)* | 1,101 | 1700–2700 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, ratings & themes hidden during play |
-| **V.0–V.1 Visualize** *(unrated, `visualize` flag)* | 374 | 1000–2100 | `V.0` 50 trial puzzles (10 motifs × 5, `0–3` plies, tags shown), `V.1` 324 elementary puzzles (9 bands × 4 shuffled sets × 9, `0–8` plies, **Show tag**), `V.2` TBD |
-| Pre-alignment *(footer, off by default)* | 60 | 949–2671 | 10 timed sets of 6 (`pre`), ratings and tags hidden until tried |
+| **V.0–V.1 Visualize** *(unrated, `visualize` flag)* | 374 | 1000–2100 | `V.0` 50 trial puzzles (10 motifs × 5, `1–3` plies, tags shown), `V.1` 324 elementary puzzles (9 bands × 4 shuffled sets × 9, `1–7` plies, **Show tag**), `V.2` TBD |
+| **Pre-alignment** *(rated, footer, off by default)* | 60 | 949–2671 | 10 timed sets of 6 (`pre`), ratings and tags hidden until tried |
 
-All puzzles across Phases 1–3 and Pre-alignment are unique by Lichess puzzle ID
-**and** by normalised start position; no position appears twice.
+All puzzles across Phases 1–3, Pre-alignment and Phase V are unique by Lichess
+puzzle ID **and** by normalised start position; no position appears twice.
 
 ### Phase 1 · Learning (`1.1–1.3`, *unrated*)
 
@@ -76,38 +82,6 @@ The Learning hub (`/phase1`) offers three stages before rated practice:
   and pasted screenshots). Use `/admin/phase1` to review diagrams side-by-side,
   edit FEN/moves/arrows (UCI or SAN validated via `python-chess`), and mark
   concepts `Approved`.
-
-### Pre-alignment *(rated, timed, footer, off by default)*
-
-Pre-alignment sits in the sidebar footer behind a feature switch (see
-[Feature switches](#feature-switches)): `features.toml` ships with
-`prealignment = false`, so the page, its API, its puzzle pack, its footer link
-and its static-site pages are all absent by default. Enable it locally with
-`CTART_FEATURES=prealignment python run.py`.
-
-- **60 puzzles in 10 sets of 6.** Sets are shuffled, not laddered, so each one
-  mixes easy and hard positions.
-- **Ratings and tags stay hidden until you try a puzzle.** The hub shows no
-  rating ranges, and the board shows no rating, themes or mate-in hint. Once a
-  puzzle has been solved, missed or revealed, its rating and tags appear (and
-  stay visible when you revisit it).
-- **Ratings 800–3000.** Target ratings are drawn from a normal distribution
-  (mean 1900, standard deviation 420) and matched to the closest available
-  Lichess puzzle; the pool caps actual ratings at 2800, so the built pack spans
-  roughly 950–2670.
-- **Coverage.** Every one of the 13 Thematic Practice tracks appears, along with
-  every expanded subtag: pins, skewers, x-ray attacks, discovered checks and
-  attacks, deflection, attraction, removal of defence, clearance, interference,
-  f7/f2 and h7/g7 sacrifices, kingside/queenside attacks, exposed king, drawing
-  tricks, defensive moves, zugzwang, and quiet moves.
-- **Timer.** Each puzzle has a 10:00 countdown (600 seconds); six puzzles make a
-  one-hour set. When time runs out the solution is revealed, the puzzle is marked
-  as failed in the Mistake Notebook, and the Next button appears.
-- **Rated.** The pack key is `pre` (not `p0_*`), so first completions update your
-  Elo with `K = 24` just like Phase 3.
-- **Rebuilding:** `python -m scripts.build_prealignment` samples from
-  `data/candidates.db`, excludes every existing pack and lesson puzzle, and
-  writes `data/packs/prealignment.json` plus manifest entries.
 
 ### Phase 2 · Thematic Practice tracks (`2.1`, `/phase2`)
 
@@ -149,9 +123,10 @@ using the first matching category in the table. A puzzle tagged with both
 priority totals can differ from the assigned Practice quotas.
 
 The 4,303 rated positions include all 1,000 Practice puzzles and all three
-Apply packs. Learning adds 215 positions, bringing the curriculum to 4,518.
-Optional Pre-alignment is separate. Progress and Notebook use a puzzle's
-assigned track where available and fall back to this priority order.
+Apply packs. Learning adds 215 positions, bringing the main curriculum to 4,518.
+Phase V Visualize and optional Pre-alignment are separate. Progress and
+Notebook use a puzzle's assigned track where available and fall back to this
+priority order.
 
 | Priority | Category | Practice quota | Practice by priority | Phases 2–3 (4,303) | 100k Sample | 400k Pool (384,725) |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -171,14 +146,180 @@ assigned track where available and fall back to this priority order.
 | — | Other / uncategorised | 0 | 0 | 799 | 27,758 | 115,699 |
 | | **Total** | **1,000** | **1,000** | **4,303** | **100,000** | **384,725** |
 
+### Pre-alignment *(rated, timed, footer, off by default)*
+
+Pre-alignment sits in the sidebar footer behind a feature switch (see
+[Feature switches](#feature-switches)): `features.toml` ships with
+`prealignment = false`, so the page, its API, its puzzle pack, its footer link
+and its static-site pages are all absent by default. Enable it locally with
+`CTART_FEATURES=prealignment python run.py`.
+
+- **60 puzzles in 10 sets of 6.** Sets are shuffled, not laddered, so each one
+  mixes easy and hard positions.
+- **Ratings and tags stay hidden until you try a puzzle.** The hub shows no
+  rating ranges, and the board shows no rating, themes or mate-in hint. Once a
+  puzzle has been solved, missed or revealed, its rating and tags appear (and
+  stay visible when you revisit it).
+- **Ratings 800–3000.** Target ratings are drawn from a normal distribution
+  (mean 1900, standard deviation 420) and matched to the closest available
+  Lichess puzzle; the pool caps actual ratings at 2800, so the built pack spans
+  roughly 950–2670.
+- **Coverage.** Every one of the 13 Thematic Practice tracks appears, along with
+  every expanded subtag: pins, skewers, x-ray attacks, discovered checks and
+  attacks, deflection, attraction, removal of defence, clearance, interference,
+  f7/f2 and h7/g7 sacrifices, kingside/queenside attacks, exposed king, drawing
+  tricks, defensive moves, zugzwang, and quiet moves.
+- **Timer.** Each puzzle has a 10:00 countdown (600 seconds); six puzzles make a
+  one-hour set. When time runs out the solution is revealed, the puzzle is marked
+  as failed in the Mistake Notebook, and the Next button appears.
+- **Rated.** The pack key is `pre` (not `p0_*`), so first completions update your
+  Elo with `K = 24` just like Phase 3.
+- **Rebuilding:** `python -m scripts.build_prealignment` samples from
+  `data/candidates.db`, excludes every existing pack and lesson puzzle, and
+  writes `data/packs/prealignment.json` plus manifest entries.
+
+## Visualize (Phase V)
+
+Practice calculating from an earlier game position. Read the next `1–7` plies,
+imagine the resulting position and solve the tactic without seeing it. Phase V
+is gated by the `visualize` feature switch (`visualize = true` in
+`features.toml`; override with `CTART_FEATURES=visualize=off`) and is linked
+from both the sidebar (**Visualize**) and Home (**Try visualization**). Each
+stage opens on its own subpage (`/visualize/0`, `/visualize/1`, `/visualize/2`).
+
+### Subphases
+
+| Subphase | Purpose | Count | Rating | Tags | Ply offsets (before asked move) |
+| --- | --- | ---: | --- | --- | --- |
+| **V.0** (`pv_0`) | Understanding Visualization / Trial | 50 (10 themes × 5) | 1000–1500 | Shown by default | `1, 1, 2, 2, 3` per theme |
+| **V.1** (`pv_1`) | Elementary Problems | 324 (9 bands × 4 sets × 9) | 1200–2100 | Hidden; **Show tag** reveals category | `1, 1, 2, 2, 3, 4, 5, 6, 7` per set |
+| **V.2** | Advanced | — | — | — | TBD (deferred until V.0 and V.1 are playtested) |
+
+Each ply is one player's half-move, counting backward from the puzzle's solving
+position (`start_fen`):
+
+- **`0` plies before:** Show `start_fen` directly on the live board (normal tactic; 0 moves to visualize).
+- **`1` ply before:** Show `puzzle["fen"]` (before the opponent's setup move) and list the 1 setup move in notation.
+- **`k` plies before (`2–8`):** Show the board `k` half-moves earlier and list all `k` moves (including the opponent's setup move) ending at `start_fen`.
+
+#### V.0 — Trial (`pv_0`, 50 puzzles)
+
+Covers the first 10 chapters from `PART1_TRACKS`, 5 puzzles each, sampled from
+`data/candidates.db` in `1000–1500` (since `clearance_interference` in Phase 2
+starts at 1500). Theme tags stay visible during solving and ply depth climbs
+`1, 1, 2, 2, 3` within each theme. The intro mentions `1000–1500` once with no
+per-row rating ranges.
+
+1. Mate in 1 (`mate_in_1`)
+2. Mate in 2 (`mate_in_2`)
+3. Double attack / fork (`fork`)
+4. Pin / Skewer / X-ray (`pin_skewer_xray`)
+5. Discovered attack / check (`discovered`)
+6. Deflection / Attraction / Removal of defence (`deflection`)
+7. Trapped piece (`trapped_piece`)
+8. Zwischenzug (`zwischenzug`)
+9. Clearance / Interference (`clearance_interference`)
+10. Sacrifices (Fun) (`sacrifice`)
+
+#### V.1 — Elementary (`pv_1`, 324 puzzles)
+
+Covers 9 rating bands (`1200–1300` through `2000–2100`), with **4 sets of 9
+puzzles per band** (36 sets total). Puzzles inside each set are randomly
+shuffled (not sorted by ascending rating), while ply depth climbs `1, 1, 2, 2, 3, 4, 5, 6, 7` across
+positions 1–9. Clicking **Show tag** reveals the motif for free. The hub shows
+only band headers with no per-set or post-solve ratings.
+
+All 374 Phase V puzzles are unique against Phases 1–3 and Pre-alignment by
+Lichess ID and normalised FEN, and require source games with enough lead-in
+plies (`>= 3` for V.0, `>= 8` for V.1).
+
+#### Prototype (dev only)
+
+The original 65-example prototype (using the Phase 1 Learning examples at `2–6`
+plies, unrecorded) remains available locally at `/visualize/play?pack=proto`
+and is excluded from static GitHub Pages (`main`) builds.
+
+### Try it and rules
+
+Open [Visualize](http://127.0.0.1:8000/visualize) or use the sidebar:
+
+- **Modes:** Choose **Frozen board** (earlier position stays visible while
+  solving) or **Blindfold** (pieces hidden once solving starts). Notation stays
+  visible; click or tap two squares to move, including visibly empty origins
+  (select the same square twice to cancel).
+- **Flow:** Click or tap directly on the board to solve (no separate **Start
+  solving** button). In **Frozen board** mode the position stays visible; in
+  **Blindfold** mode the pieces hide on your first click. The timer starts on
+  your first click and updates every second (saving checkpoints every 5s). The
+  turn banner reads **White/Black to play AFTER** with the lead-in moves
+  centered on the next line.
+- **Interactive tutorial (`? How to`):** Available on the `/visualize` hub
+  (collapsed disclosure) and beside the prompt on `/visualize/play`. Uses two
+  large side-by-side boards (actual live board on the left, frozen clickable
+  board on the right) for a guided 2-ply Mate in 2 (`40. Rd1 Rac2` →
+  `41. f6+ Kh8 42. Rd8#`) with pulsing yellow targets.
+- **Analysis links (`Analyze ↗`):** Opens the displayed starting position
+  without lead-in moves, and Lichess-with-moves includes lead-in moves up until
+  the solving position (never including the solution).
+- **Controls layout:** Run state, restarts, `Browse set`, `Analyze ↗`, flip
+  board, and sound controls sit in a clean row directly beneath the right panel
+  on both `/play` and `/visualize/play`.
+- **Scoring & progress:** Both V.0 and V.1 are **unrated** and **untimed**
+  (active time is checkpointed like Phases 1–3). They reuse v2 `puzzle_state`
+  and `collections` (`pv_0:<track>`, `pv_1:<set>`) with **no DB schema
+  migration**, keeping one shared run across Frozen board and Blindfold.
+- **Assists & Mistake Notebook:** Wrong legal moves, **Reveal 1 ply**,
+  **Reveal position**, and **Solution** record a failure once for that visit.
+  **Show tag** is a free learning aid. Restarting, changing depth or changing
+  mode in the dev prototype resets the attempt. Phase V failure history is kept
+  in the Mistake Notebook, while replaying Visualize failures inside the
+  Notebook is **TBD** (excluded from normal non-Visualize drills).
+
+### Reusing Visualize
+
+The Visualize engine is decoupled from Learning and can be embedded in other
+trainers without loading chapter metadata or decks:
+
+- `tactics/visualize.py` — `extract_history(puzzle, game)` for build time and
+  `exercise(puzzle, history)` at runtime to combine verified history with a
+  canonical puzzle.
+- `app/static/js/visualize/session.js` — exports `VisualizeSession`, taking
+  `{fen, moves, solution}` and `{depth, mode}` (`frozen` or `blind`). Handles
+  `depth = 0` directly on the live board and never records progress itself.
+- `app/static/js/visualize/board.js` — exports `mountVisualizeBoard`. Supply a
+  board host, promotion dialog, session, settings and callbacks for attempts
+  and replay frames. Call `render()` after starting or revealing moves and
+  `destroy()` before switching exercises or returning to normal play.
+- `app/static/js/visualize.js` — owns the Visualize play page's controls,
+  assists, `Analyze ↗` links, and navigation.
+- `app/static/js/visualize_demo.js` — reusable interactive 2-board, 2-ply Mate
+  in 2 tutorial used on `/visualize` and `/visualize/play`.
+
+### Building Visualize data
+
+Games are fetched only at build time and shipped as verified JSON for offline
+use (excluding local Admin swaps):
+
+```bash
+# Build Phase V packs (50 V.0 + 324 V.1) and data/visualize_phase_v.json
+python -m scripts.build_phase_v
+
+# Rebuild the dev-only 65-example prototype history (data/visualize.json)
+python -m scripts.build_visualize
+# Optional: reuse a local Lichess NDJSON export
+python -m scripts.build_visualize --games path/to/games.ndjson
+```
+
+Each game URL fragment identifies the ply ending at the tactic. The script
+replays every game to verify the FEN before and after that ply and checks its
+UCI move before writing output.
+
 ## How solving works
 
 - The local server validates moves with `python-chess`. GitHub Pages uses
-  `chess.js` in the browser. Your move lands immediately on the board while the opponent reply animates
-  after a brief beat. The stored Lichess line is checked move by move, and any
-  legal checkmate also counts as a solve.
-- Use `http://127.0.0.1:8000` (rather than `localhost`) on Windows to avoid IPv6
-  `::1` lookup delays on fresh connections.
+  `chess.js` in the browser. Your move lands immediately on the board while the
+  opponent reply animates after a brief beat. The stored Lichess line is checked
+  move by move, and any legal checkmate also counts as a solve.
 - Wrong legal moves can be retried. A wrong move never ends the puzzle.
 - **Turn & move review:** a large banner above the board with a white square /
   black triangle shows whose move it is; step arrows (`⏮ ◀ ▶ ⏭` or `←`/`→`)
@@ -194,47 +335,134 @@ assigned track where available and fall back to this priority order.
 - **Interface themes:** modular CSS (`app/static/css/base.css` + `themes/*.css`)
   supports **Retro Pastel** (default), **Windows XP**, **Dark**, **Light**, and
   **Classic 90s** from **Settings** (applied immediately without refresh).
-- **Hint** draws the next move. **Solution** plays the remaining line. Either action, a wrong legal move or a timeout records a failure once for that visit. You can continue to play afterwards.
+- **Hint** draws the next move. **Solution** plays the remaining line. Either
+  action, a wrong legal move or a timeout records a failure once for that visit.
+  You can continue to play afterwards.
 - **Admin notes** show cues before solving and takeaways afterwards.
 
-### Training runs and free practice
+## Training rules and progress
 
-A run ends when every puzzle has a result. A failure counts toward finishing
-the run. Only a clean solve counts toward accuracy. For example, eight clean
-solves and two failures finish a ten-puzzle run at 80%.
+This training model is shared by the local FastAPI app and the static GitHub
+Pages site.
 
-- **Resume** returns to the same puzzle with the clock carried over. The line
-  starts from the initial position. Hidden tabs pause the clock. The trainer
-  saves time every five seconds and when navigating.
-- **Skip** leaves the puzzle open. **Next** wraps to unfinished puzzles.
-  Replaying a scored puzzle leaves its first result and time fixed for that run.
-- **Restart** requires confirmation and keeps lifetime results. After finishing
-  a collection, choose free practice or another scored run.
-- **Average time** uses clean solves only. A dash means there are no clean
-  solves or the historical timing is unknown. Total training time includes
-  failures and replays.
-- **Mistakes** enter the notebook immediately. Two consecutive clean solves
-  clear a mistake, even on the same day. A later failure reopens it.
-  Choose **Practice random mistake** to shuffle the current selection.
-- **Elo** changes only on the first lifetime result for a rated puzzle.
-  Learning is unrated. Practice uses K = 2. Apply and Pre-alignment use K = 24.
+### What counts as progress
 
-Each drill, Practice track and Apply set has its own run. All Thematic Practice
-is independent of the 13 individual tracks. In Apply, expand a range of 20
-sets to pick one. Mixed Ladder and Final Practice Test also have overall
-cycles. The first cycle begins automatically. The first completion of each
-set counts, and unfinished sets show provisional progress. After the cycle
-ends, select **Start overall cycle** to begin another. An independent set
-already underway stays separate until restarted.
+| Measure | Rule |
+| --- | --- |
+| Coverage | Count distinct attempted IDs still in the curriculum. Include completed lesson examples in Learning coverage. |
+| Clean solve | Finish without a wrong legal move, hint, solution or timeout on that visit. |
+| Run completion | Record one result for every puzzle ID in the collection. A failure counts, a skip does not. |
+| Solve percentage | Divide clean solves by scored puzzles. Exclude pending visits and replays. |
+| Average time per correct response | Divide total clean solve time by clean solves. Combine times and counts across sets before dividing. Show a dash when timing is unknown or there are no clean solves. |
+| Lifetime training time | Include active time on unfinished puzzles, failures, replays and notebook practice. Exclude trials and time in hidden tabs. |
+| Elo | Only the first lifetime result on a rated puzzle changes Elo. Learning and Phase V (Visualize) are unrated. Practice uses K = 2 and rated mixed sets and Pre-alignment use K = 24. |
+| Notebook recovery | A failure opens or reopens a mistake. Two consecutive independent clean solves clear it, even on the same day. Phase V (Visualize) failures are kept in history, while replaying them inside the Mistake Notebook is TBD (excluded from normal-board drills). |
+
+For example, eight clean solves and two failures complete a ten-puzzle run at
+80%. If the eight clean solves took 96 seconds, the average is 12 seconds.
+Retrying either failure can help notebook recovery while the run stays at 80%.
+
+### Training runs, resume and replay
+
+- Each drill (`1.2`, `1.3`), Practice track (13 individual tracks plus All
+  Thematic Practice), Apply set, Visualize theme/set (`pv_0:<track>`,
+  `pv_1:<set>`) and optional Pre-alignment set has its own independent run.
+  Phase `1.1` tracks lesson examples.
+- Allow one active run per collection. Navigate in any order. **Skip** leaves
+  an unscored puzzle open. **Next** wraps to unfinished puzzles. **Restart**
+  requires confirmation and keeps lifetime results. After finishing a
+  collection, choose free practice or another scored run.
+- Checkpoint active time every five seconds and on navigation. **Resume**
+  returns to the same puzzle with the clock carried over and the initial board
+  position (partial boards, arrows and orientation are not saved). Hidden tabs
+  pause the clock. A scored ID is free practice for the rest of that run.
+- Keep the first three and latest four completed summaries, lifetime count,
+  best accuracy and best time per correct response. Reconcile changed IDs when
+  reopening active collections. Preserve archived summaries, retired results
+  and earned Elo. Exclude retired IDs from live coverage and practice.
+
+### Cycles, trial sets and timing limits
+
+- **Overall cycles (3.2 & 3.3):** The first cycle begins automatically. The
+  pack dashboard combines frozen first set summaries with partial activity from
+  eligible unfinished sets. Replaying a counted set contributes nothing further.
+  After the cycle ends, sets stay independent until you choose **Start overall
+  cycle**. An independent set already underway stays separate until restarted
+  (or another set run starts). Completed summaries survive replacements.
+- **Trial sets:** Draws nine random IDs without replacement per set from four
+  sources: `1.2` below 1200, `2.1` at 1200–1599, `3.1` at 1600–1999 and `3.2` at
+  2000+. IDs persist through replays and backups. Trial reset clears them.
+  Earlier fixed draws already in progress stay playable until reset.
+- **Historical timing:** Existing v2 summaries with mixed outcomes cannot
+  reveal how long just the correct solves took. Keep their solve percentages,
+  show a dash where unknown, and store `correct_ms` on new summaries. A
+  zero-failure historical run has usable time.
+- **Reliability:** A forced browser exit can lose the interval since the last
+  checkpoint. Browser data stays on the same device, profile and site.
+  Clearing site data removes progress. Keep one active training tab for a given
+  collection. Export regularly; Settings shows a reminder 30 days after the last
+  download request. Import and reset clear the reminder timestamp.
+
+### Navigation and reporting
+
+| Screen | Expected behavior |
+| --- | --- |
+| Home | Show the three phase cards first. Link to Notebook with the open count, Progress with Elo, and **Try visualization** (when `visualize` is enabled). Below the cards, show the newest unfinished run per subphase, most recent first. Highlight Last played and hide Continue training when empty. Keep the four trial sets in a disclosure with a separate reset. |
+| Learning | Show chapters and examples, tagged practice and untagged practice. For drills show active run progress or lifetime coverage when idle. |
+| Practice | Show All Thematic and 13 aligned track rows. A track that has only been played through All Thematic still offers Start. Show Resume on active runs and Rerun after completion. |
+| Apply | Keep the three named sections. Group sets in ranges of 20 with a shorter final range. Preserve Starter Set for set 1 in 3.2 and 3.3. Show completed sets, partial progress and the next action. |
+| Visualize | Shared hub card layout for V.0 (10 themes), V.1 (9 rating bands × 4 sets), and V.2 TBD. Redundant per-set and in-trainer ratings are omitted. |
+| Mistake Notebook | Group by phase or motif without raw IDs. Each **to fix** link preserves its scope. Allow clearing the filter, drilling a group or shuffling all open mistakes in the selection. Phase V failures stay in history; their Notebook replay is TBD and excluded from normal drills. |
+| Progress | Route `/stats`. Overview shows coverage, Elo, clean rate, time, mistakes and repeat gains. By phase & sets exposes histories. By motif sorts by weakness, misses, time or gains. Accuracy & speed compares rating bands and first versus latest outcomes (for puzzles with known first outcomes). |
+
+Use the assigned track for motif reporting. If absent, classify the puzzle's
+themes using the [category priority order](#category-priority-analysis). Apply
+the same rule to review decks.
+
+The local `/api/training` endpoint returns a read-only snapshot with metadata
+for attempted puzzles. Pages combines an IndexedDB snapshot with the generated
+`data/training.json` catalog. Both use the same aggregation and view code.
+
+### Storage contract
+
+Both runtimes use the same run engine in `app/static/js/runs.js`. The board
+controller in `training.js` proposes a change, sends it with the puzzle action,
+and adopts the new revision only on commit. A correct intermediate move commits
+nothing. The first legal mistake or hint records a failure before the next move;
+additional mistakes and the eventual finish on the same visit cannot score
+twice.
+
+- `puzzle_state` uses puzzle ID as key: pack, track, status, first result,
+  first and latest milliseconds, failure count, recovery count, last played and
+  last solved timestamps. `solved` means the latest visit was clean. A solved
+  puzzle with recovery 1 is still in the notebook.
+- `collections` stores one revisioned document per track, drill, set,
+  aggregate, trial or notebook timer (e.g. `p2_1:mate_in_2`, `p2_1:all`,
+  `p3_2:1`, `p3_2`, `pv_0:fork`, `pv_1:1`, `trial:1`, `notebook`). Co-locating
+  the active run, bounded summaries, bests and lifetime time makes each update
+  atomic. Active results retain the first outcome and duration per ID; pending
+  times retain unfinished visits; the archive discards the maps.
+- `rating_history`, `meta` and `phase0_learn_progress` preserve Elo, legacy time
+  and lesson completions. Run retention never prunes personal bests. Adding or
+  replacing puzzles can grow lifetime state.
+- Local SQLite commits a validated move, its outcome, Elo and projected run
+  changes in one transaction. Browser play uses IndexedDB with per-record
+  writes on Pages. A revision mismatch asks the user to reload. Preferences stay
+  in `localStorage`. On page exit, the static app also writes one short-lived
+  timer delta under `ctp.exit:<basePath>`, applied on next load only if the
+  IndexedDB revision has not advanced, then removed (it cannot score a puzzle).
+- v2 JSON contains the same five tables in either runtime.
 
 ### Progress and upgrades
 
 1. **Export before upgrading** if the old version is still available. The first
-   v2 launch migrates known results, time, Elo and lesson progress. Scattered
-   old visits cannot establish completed runs.
-2. **Keep the old backup.** Older versions cannot read v2 databases. The local
-   app creates a sibling `progress.db-v1-*.bak` before converting a standard
-   v1 database. Reset leaves this backup in place.
+   v2 launch migrates known results, time, Elo and lesson progress. Where old
+   data cannot establish the first result, it stays unknown. Legacy sessions
+   are discarded because they cannot establish completed runs.
+2. **Keep the old backup.** Older versions cannot read v2 databases. Before
+   conversion, the local app creates a sibling `progress.db-v1-*.bak` copy
+   (including committed WAL data). Keep it private; Reset leaves this backup in
+   place. The browser removes `ctp.progress.v1` only after successful conversion.
 3. **Use Settings to move progress.** Export a v2 JSON file from either version
    and import it into the other. Import replaces the destination's progress.
    Export regularly, especially before clearing site data or switching profiles.
@@ -244,10 +472,21 @@ already underway stays separate until restarted.
 
 The repository supports two modes from the same codebase:
 
-- **Development (`dev` branch / local `python run.py`):** Full FastAPI app + SQLite (`data/progress.db`) + `/admin` and `/admin/phase1` curation tools. Install development dependencies with `pip install -r requirements-dev.txt`. Set `ENABLE_ADMIN=false` if you want to run FastAPI locally without exposing Admin routes.
-- **Production (`main` branch / GitHub Pages static site):** Pushing to `main` triggers `.github/workflows/pages.yml`, which runs `python -m scripts.build_static --out dist --base-path ...` (using only lightweight `requirements.txt`, no `pyarrow` or test dependencies) and deploys `dist/` to GitHub Pages.
-  - Excludes `/admin` and `/admin/phase1` completely.
-  - Runs 100% statically with client-side `chess.js` move/hint/solution/analysis checking and IndexedDB progress storage. Preferences remain in localStorage. No account or cloud sync.
+- **Development (`dev` branch / local `python run.py`):** Full FastAPI app +
+  SQLite (`data/progress.db`) + `/admin` and `/admin/phase1` curation tools +
+  dev-only Visualize prototype (`/visualize/play?pack=proto`). Install
+  development dependencies with `pip install -r requirements-dev.txt`. Set
+  `ENABLE_ADMIN=false` if you want to run FastAPI locally without exposing Admin
+  routes.
+- **Production (`main` branch / GitHub Pages static site):** Pushing to `main`
+  triggers `.github/workflows/pages.yml`, which runs
+  `python -m scripts.build_static --out dist --base-path ...` (using only
+  lightweight `requirements.txt`, no `pyarrow` or test dependencies) and deploys
+  `dist/` to GitHub Pages.
+  - Excludes `/admin`, `/admin/phase1`, and the Visualize prototype completely.
+  - Runs 100% statically with client-side `chess.js` move/hint/solution/analysis
+    checking and IndexedDB progress storage. Preferences remain in `localStorage`.
+    No account or cloud sync.
 
 Build and inspect the static bundle locally anytime:
 
@@ -262,18 +501,19 @@ can be pushed without being exposed. A disabled feature is gone everywhere: its
 pages and API return 404, its puzzle pack is not loaded, it is left out of the
 sidebar and home page, and the GitHub Pages build does not include it.
 
-Resolution order (later wins): built-in default, `features.toml` in the
-repository root, then the `CTART_FEATURES` environment variable.
+Resolution order (later wins): built-in default (`app/features.py`),
+`features.toml` in the repository root, then the `CTART_FEATURES` environment
+variable.
 
 ```bash
 CTART_FEATURES=prealignment python run.py          # force on (PowerShell: $env:CTART_FEATURES="prealignment")
-CTART_FEATURES=prealignment=off python run.py      # force off
+CTART_FEATURES=visualize=off python run.py         # force off
 ```
 
 | Feature | Default | Controls |
 | --- | --- | --- |
-| `prealignment` | off | `/prealignment`, `/play?pack=pre`, the `pre` puzzle pack, its nav link and home card, and its static pages |
-| `visualize` | on (`feature/visualize`) | `/visualize`, `/visualize/play`, `pv_0` (50) & `pv_1` (324) packs, sidebar **Visualize** link, Home **Try visualization** button, and static pages (Prototype stays `dev` only) |
+| `prealignment` | off (`features.toml`: `false`) | `/prealignment`, `/play?pack=pre`, the `pre` puzzle pack, its nav link and home card, and its static pages |
+| `visualize` | code `false` / `features.toml`: `true` | `/visualize`, `/visualize/play`, `pv_0` (50) & `pv_1` (324) packs, sidebar **Visualize** link, Home **Try visualization** button, and static pages (Prototype stays `dev` only) |
 
 To add one, give it a default in `app/features.py`, gate its routes with
 `Depends(require_feature(...))`, and check `features.<name>` in templates.
@@ -283,8 +523,8 @@ To add one, give it a default in `app/features.py`, gate its routes with
 Open **Admin** in the sidebar (or `/admin`). This is a local curation tool, not a
 separate mode with its own progress: your training history is unchanged.
 
-- **Browse** every puzzle across Phases 1–3 (`p2_1`, `p3_1`, `p3_2`, `p3_3`, `p1_tagged`,
-  and `p1_mixed`) with pack, track, rating, text, and status filters
+- **Browse** every puzzle across Phases 1–3 (`p2_1`, `p3_1`, `p3_2`, `p3_3`,
+  `p1_tagged`, and `p1_mixed`) with pack, track, rating, text, and status filters
   (`pending`, `swapped`, `solved`, `unsolved`, `mistakes`).
 - **Lesson exercises:** open `/admin/phase1/<chapter>` to see the 5 exercises of
   a Thematic Learning chapter as board thumbnails. **Review / replace** opens the
@@ -301,7 +541,8 @@ separate mode with its own progress: your training history is unchanged.
   click away.
 - **Custom FEN** replaces a slot with any legal position plus a solution line.
   The line alternates solver and opponent moves and must end on a solver move.
-- **Notes** lets you write before-solve cues and after-solve takeaways that appear on the normal training screen.
+- **Notes** lets you write before-solve cues and after-solve takeaways that
+  appear on the normal training screen.
 - **Restore** puts the original puzzle back at any time.
 
 Edits are stored in `data/admin.json`, not in the committed pack JSON. The packs
@@ -393,6 +634,9 @@ quota cannot be met at the requested ratings, the rating band is relaxed while
 the count is preserved — but for this sample every Part 1 track filled at the
 strict bar.
 
+For Phase V Visualize and the prototype histories, see
+[Building Visualize data](#building-visualize-data).
+
 ### Parser detail
 
 Lichess `Moves` is a full line whose first entry is the opponent’s setup move.
@@ -402,7 +646,8 @@ the solver-only moves.
 
 ## Tests
 
-Run these commands in the activated environment. The default suite excludes browser tests.
+Run these commands in the activated environment. The default suite excludes
+browser tests.
 
 ```bash
 python -m pip install -r requirements-dev.txt
@@ -418,11 +663,26 @@ python -m pytest -q -m "browser or not browser"
 ```
 
 | Path | What it covers |
-|---|---|
-| `tests/test_core.py` | Core functionality : pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo and two-solve recovery, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, and static bundle build. |
-| `tests/browser/` | Playwright Chromium end-to-end tests (excluded by default in `pytest.ini`): board renders, pieces load, moves capture on the board, hints, Phase 1 boards, runs, replays, trial, rollback and cross-mode import. |
+| --- | --- |
+| `tests/test_core.py` | Pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo and two-solve recovery, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, and static bundle build. |
+| `tests/test_visualize_data.py` | Phase V (`pv_0`/`pv_1`) uniqueness, rating bands, ply schedules, shuffled sets, and full replay legality of every lead-in history. |
+| `tests/browser/` | Playwright Chromium tests (`test_browser_smoke.py`, `test_runs.py`, `test_visualize.py`, excluded by default in `pytest.ini`) across FastAPI and a static site mounted under `/tactics`: board rendering, moves, hints, Phase 1 boards, runs, replays, migration, cross-mode imports, failed import rollback, stale writes, recovery, trial isolation, filtered review, grouped sets, Visualize modes/assists/`depth = 0`/tag reveal, and theme layouts. |
 
-Every fixture that boots the app points the progress database and admin state at temporary files (see `tests/conftest.py`), so tests never modify `data/progress.db` or `data/admin.json`. CI runs `python -m pytest -q` (`.github/workflows/tests.yml`).
+Every fixture that boots the app points the progress database and admin state at
+temporary files (see `tests/conftest.py`), so tests never modify
+`data/progress.db` or `data/admin.json`. CI runs `python -m pytest -q`
+(`.github/workflows/tests.yml`). Avoid running the live app on a real profile
+just to test migration.
+
+### Verification notes
+
+The 2026-12-25 release (including Phase V Visualize) passed **67 tests** (30
+core tests and 37 Chromium tests) across FastAPI and static `/tactics` subpath
+builds. A separate layout check exercised 185 collections at 320, 390, 1024 and
+1280 pixels. During earlier prototype testing, a Chromium sweep completed all
+65 × 5 × 2 (650) prototype configurations. Full-profile performance
+benchmarking remains deferred, and the suite does not play through all 4,518
+positions or verify Firefox and Safari.
 
 ## Project layout
 
@@ -433,7 +693,7 @@ app/                 FastAPI app, templates, static assets
   features.py        feature switches (features.toml + CTART_FEATURES)
   templating.py      shared Jinja2 templates & content-hashed asset version
   routes/            HTTP layer, one router per area
-    pages.py           home, Pre-alignment hub, Phase 2, Phase 3 (3.1–3.3), play, review, stats, analysis, settings
+    pages.py           home, Pre-alignment hub, Phase 2, Phase 3 (3.1–3.3), Visualize, play, review, stats, analysis, settings
     puzzles.py         /api deck, puzzle, attempt, finish, hint, solution, analysis
     learner.py         /api training snapshot, collections, export, import, reset
     phase1.py          Phase 1 (1.1–1.3) hub, lessons, example API
@@ -441,7 +701,7 @@ app/                 FastAPI app, templates, static assets
     admin_phase1.py    Admin Phase 1 theory & diagram review/editor
   services/          application logic shared by routes
     deck.py            deck building, filters, titles
-    views.py           page view-models (home cards, Pre-alignment, Phase 2 & Phase 3 sets)
+    views.py           page view-models (home cards, Pre-alignment, Phase 2, Phase 3 & Phase V sets)
     completion.py      recording solves, skips and reveals
     admin_catalog.py   Admin listing/paging, solution steps, candidate search
     custom_puzzles.py  validation of hand-written FEN puzzles
@@ -456,22 +716,31 @@ app/                 FastAPI app, templates, static assets
     dashboard.py       aggregated stats and Phase 1 summary
     portability.py     export / import / reset
   content/           data loaded from disk
-    store.py           pack loading, Phase 1 chapters, deck/set ordering, swaps
+    store.py           pack loading, Phase 1 chapters, Phase V histories, deck/set ordering, swaps
     admin_state.py     persistent swaps, pending flags, custom FENs, audit
     candidates.py      read-only queries against the replacement pool
-  static/css/training.css  responsive training and dashboard layouts
+  static/css/
+    base.css           shared styles and layout
+    training.css       responsive training and dashboard layouts
+    themes/            dark, light, pastel, retro90s, xp
   static/js/
-    backend.js       dual FastAPI / static-browser API + Elo adapter
-    database.js      IndexedDB transactions and migration
-    runs.js          shared collection scoring, history and pack aggregation
-    training.js      play controller for checkpoints and run choices
-    dashboard.js     home, trial, notebook, stats and collection cards
-    board_utils.js   shared cm-chessboard creation, arrows/markers, stepping
-    play.js          trainer board controller (incl. legal-move hints)
-    phase1_lesson.js Phase 1.1 scrollable diagram + example boards
-    static_hydrate.js updates sidebar rating, chapter and Pre-alignment progress
-    admin.js         Admin puzzle viewer & swap controls
-    admin_phase1.js  Admin Phase 1 diagram editor
+    backend.js         dual FastAPI / static-browser API + Elo adapter
+    database.js        IndexedDB transactions and migration
+    runs.js            shared collection scoring, history and pack aggregation
+    training.js        play controller for checkpoints and run choices
+    dashboard.js       home, trial, notebook, stats and collection cards
+    board_utils.js     shared cm-chessboard creation, arrows/markers, stepping
+    play.js            trainer board controller (incl. legal-move hints)
+    phase1_lesson.js   Phase 1.1 scrollable diagram + example boards
+    visualize.js       Visualize play page controls and navigation
+    visualize_hub.js   Visualize hub card and stage-page progress hydration
+    visualize_demo.js  interactive 2-board, 2-ply Mate in 2 tutorial
+    visualize/
+      session.js       reusable Visualize rules (0–8 plies, frozen/blind)
+      board.js         reusable Visualize board input and replay
+    static_hydrate.js  updates sidebar rating, chapter and Pre-alignment progress
+    admin.js           Admin puzzle viewer & swap controls
+    admin_phase1.js    Admin Phase 1 diagram editor
 tactics/             dataset pipeline & chess helpers
   analysis.py        category priority analysis
   bake_admin.py      bake Admin swaps/custom FENs/notes into committed pack JSONs
@@ -486,14 +755,17 @@ tactics/             dataset pipeline & chess helpers
   phase3.py          Phase 3.1 (400k 13-tag daily sets) & 3.2/3.3 set arrangement
   prealignment.py    Pre-alignment 10×6 rated set sampler
   sampling.py        quota selection with fallbacks
-scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, build_phase3, build_prealignment, bake_admin, validate_packs, build_candidates, build_static
-data/packs/          committed puzzle packs (Phase 1.1–1.3, 2.1, 3.1–3.3, Pre-alignment) + manifest
+  visualize.py       0–8 ply lead-in extraction and exercise helpers
+scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, build_phase3, build_phase_v, build_prealignment, build_visualize, bake_admin, validate_packs, build_candidates, build_static
+data/packs/          committed puzzle packs (Phase 1.1–1.3, 2.1, 3.1–3.3, Phase V.0–V.1, Pre-alignment) + manifest
+data/visualize.json  dev-only 65-example Visualize prototype histories
+data/visualize_phase_v.json  verified 0–8 ply Phase V lead-in histories
 data/phase1/chapters/ per-chapter Phase 1.1 theory (`lesson.json`), `notes.md`, screenshots
 data/progress.db     created on first run (gitignored)
 data/candidates.db   optional Admin replacement pool (gitignored)
 data/admin.json      local Admin swaps/pending/custom FENs (gitignored)
-features.toml        feature switches (Pre-alignment is off by default)
-tests/               core functional suite (`test_core.py`) + optional `browser/` Playwright smoke tests + `conftest.py`
+features.toml        feature switches (prealignment off, visualize on)
+tests/               test_core.py, test_visualize_data.py, optional browser/ Playwright suite, conftest.py
 ```
 
 Vendored front-end dependencies (no build step, no CDN):
@@ -503,9 +775,9 @@ Vendored front-end dependencies (no build step, no CDN):
 
 ## Notes
 
-- Local play uses `127.0.0.1` and makes no external requests.
-  Analysis links only leave the machine when you click them. You can verify by
-  disconnecting the network after launch and using the trainer normally.
+- Local play uses `127.0.0.1` and makes no external requests. Analysis links
+  only leave the machine when you click them. You can verify by disconnecting
+  the network after launch and using the trainer normally.
 - The progress database lives at `data/progress.db`. Export/import JSON is on
   the Settings page; erasing progress requires typing `RESET`. Set
   `CTART_PROGRESS_DB` / `CTART_ADMIN_STATE` to use other state files (the

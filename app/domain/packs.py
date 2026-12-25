@@ -81,8 +81,8 @@ PACK_SUBTITLES = {
     P3_1: "Daily mixed sets.",
     P3_2: "Mixed ladder.",
     P3_3: "Final practice test.",
-    PV_0: "First 10 motifs at 0–3 plies before the tactic (unrated, tags shown).",
-    PV_1: "9 rating bands × 4 sets of 9 puzzles at 0–8 plies (unrated, Show tag available).",
+    PV_0: "First 10 motifs at 1–3 plies before the tactic (unrated, tags shown).",
+    PV_1: "9 rating bands × 4 sets of 9 puzzles at 1–7 plies (unrated, Show tag available).",
 }
 MODE_TITLES = {"mistakes": "Mistake Notebook"}
 MODE_SUBTITLES = {"mistakes": "Solve independently twice to resolve a failure."}

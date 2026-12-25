@@ -4,6 +4,51 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-25
 
+### UI overhaul, Visualize tutorial & README consolidation
+
+- **Separate hub → subpage navigation for Phase 3 and Visualize.**
+  - `/phase3` now displays only the 3 stage cards (`3.1`, `3.2`, `3.3`), and
+    `/phase3/1`–`3` are standalone pages (`phase3_sets.html`) with a
+    `← Apply the Concepts` back link and no repeated 3-card switcher above sets.
+  - `/visualize` now displays only the 3 stage cards linking to dedicated
+    `/visualize/0`, `/visualize/1`, and `/visualize/2` subpages
+    (`visualize_stage.html`), emitted in both FastAPI and static GitHub Pages
+    builds. Back links from `/visualize/play` return directly to the stage.
+- **Direct solving & cleaner Visualize/Play UX.**
+  - Removed the **Start solving** button: click directly on the board to solve
+    (Blindfold hides pieces on the first click). The timer stays at `0:00` until
+    first click and ticks every **1 second** (checkpoints stay every 5s).
+  - Removed duplicate ply badges/labels on Visualize (`#depth-badge`, `· Xp` in
+    the jump dropdown, and `Game history` box on `0`-ply live boards).
+  - Added a mode-aware instruction under the Visualize title visible above the
+    fold on mobile, and a centered **`White/Black to play AFTER`** turn banner
+    showing the lead-in moves on the second line.
+  - Moved run/action controls (`Run ...`, restarts, `Browse set`, `Analyze ↗`,
+    `Flip board`, `Sound`) directly beneath the right panel on both `/play`
+    and `/visualize/play`.
+  - Added the **`Analyze ↗`** menu to `/visualize/play` (position without
+    lead-in moves, and Lichess-with-moves including lead-in up to—never
+    including—the solution).
+  - Trimmed the verbose Play `.help` text down to the concise arrow shortcut
+    hint (`Right-click drag (+ Shift/Alt) for arrows · C to clear.`).
+- **Interactive 2-board Visualize tutorial (`visualize_demo.js`).** Added a
+  guided, playable 2-ply Mate in 2 tutorial (`40. Rd1 Rac2` →
+  `41. f6+ Kh8 42. Rd8#`) in an enlarged modal (`? How to` beside the prompt)
+  and as a collapsed disclosure on `/visualize`, with live actual board on the
+  left, clickable frozen board on the right, pulsing yellow targets, and
+  teaching feedback if clicking `c1` instead of empty `d1`.
+- **Smooth Phase V ply schedules starting at `1`.** Updated `PV_0_PLIES` to
+  `(1, 1, 2, 2, 3)` (`1–3 plies`) and `PV_1_PLIES` to
+  `(1, 1, 2, 2, 3, 4, 5, 6, 7)` (`1–7 plies`) across `tactics/config.py`,
+  `data/packs/phase_v_0.json` (50), `data/packs/phase_v_1.json` (324), and UI
+  labels (reusing existing verified Lichess histories).
+- **Consolidated documentation.** Merged `README.md`, `TRAINING_README.md`, and
+  `VisualizeReadme.md` into a single `README.md` and removed the two extra
+  README files.
+- **Verification.** Updated `test_visualize_data.py`, `test_visualize.py`, and
+  `test_runs.py`; all **67** core + Chromium browser tests pass across FastAPI
+  and static subpath builds.
+
 ### Phase V · Visualize
 
 - **Added Phase V (`V.0`, `V.1`, and `V.2 TBD`) behind the `visualize` feature switch** (`visualize = true` on `feature/visualize`; override with `CTART_FEATURES=visualize=off`). Accessible from both the sidebar (**Visualize**) and Home (**Try visualization** beside Mistake Notebook and Progress).

@@ -1,2 +1,23 @@
-{% extends "phase3.html" %}
-{% block title %}{{ title }}{% endblock %}
+{% extends "base.html" %}
+{% block title %}3.{{ sub }} {{ title }}{% endblock %}
+{% block content %}
+<div class="training" id="training-view" data-pack="{{ pack }}">
+  <header class="tr-flex">
+    <div>
+      <a class="btn sm ghost" style="margin-bottom:10px" href="{{ url('/phase3') }}">← Apply the Concepts</a>
+      <h1>3.{{ sub }} {{ title }}</h1>
+    </div>
+    <a class="btn sm" href="{{ url('/stats') }}">Progress</a>
+  </header>
+  <div id="tr-content" aria-live="polite">
+    {% for group in sets | default([]) | batch(20) %}
+    <details>
+      <summary>Sets {{ group[0].number }}–{{ group[-1].number }}</summary>
+      {% for s in group %}
+      <a href="{{ url('/play?pack=' ~ pack ~ '&set=' ~ s.number) }}" data-p3-set="{{ s.number }}" data-count="{{ s.count }}"><span>{{ s.label }}</span></a>
+      {% endfor %}
+    </details>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

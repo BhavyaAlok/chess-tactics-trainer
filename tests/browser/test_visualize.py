@@ -1,5 +1,6 @@
 """Exercise Phase V hub, V.0, V.1, and prototype modes on FastAPI and static subpath."""
 import http.server
+import re
 import threading
 from functools import partial
 
@@ -103,15 +104,18 @@ def test_visualize_modes(live_server):
 
         page.select_option("#jump", "5")
         page.select_option("#depth", "6")
+        api.expect(page.locator("#start")).to_have_count(0)
         for mode in ("frozen", "blind"):
             page.select_option("#mode", mode)
             pieces.first.wait_for()
-            page.click("#start")
             if mode == "blind":
+                # Clicking the first square hides pieces and starts solving directly.
+                page.locator('#board [data-square="a1"]').first.click()
                 api.expect(pieces).to_have_count(0)
+                page.locator('#board [data-square="a5"]').first.click()
             else:
                 pieces.first.wait_for()
-            move("a1a5")
+                move("a1a5")
             assert page.inner_text("#feedback") == "Try again."
             before = pieces.evaluate_all("xs => xs.map(x => x.outerHTML)")
             move("f5f6")  # f5 is empty six plies earlier.
@@ -149,38 +153,87 @@ def test_phase_v_hub_and_play(visualize_base):
         hub_path = "/visualize/" if mode_name == "static" else "/visualize"
         play_path = "/visualize/play/" if mode_name == "static" else "/visualize/play"
 
+        # Hub shows only the 3 stage links (no inline stage tables/bands).
         page.goto(base + hub_path)
-        api.expect(page.locator("[data-vtab='v0']")).to_be_visible()
-        api.expect(page.locator("[data-vtab='v1']")).to_be_visible()
-        api.expect(page.locator("[data-vtab='v2']")).to_be_visible()
-        api.expect(page.locator("[data-vkey^='pv_0:']")).to_have_count(10)
-        api.expect(page.locator("#vtab-v1")).to_be_hidden()
-        page.click("[data-vtab='v1']")
-        api.expect(page.locator("#vtab-v1")).to_be_visible()
-        api.expect(page.locator("[data-band]")).to_have_count(9)
-        api.expect(page.locator("[data-vkey^='pv_1:']")).to_have_count(36)
+        api.expect(page.locator("[data-vcard='v0']")).to_be_visible()
+        api.expect(page.locator("[data-vcard='v1']")).to_be_visible()
+        api.expect(page.locator("[data-vcard='v2']")).to_be_visible()
+        api.expect(page.locator("[data-vkey]")).to_have_count(0)
+        api.expect(page.locator("[data-band]")).to_have_count(0)
+        # How-to tutorial stays collapsed by default and lets the user play the 2-ply Mate in 2.
+        api.expect(page.locator("#v-howto")).not_to_have_attribute("open", "")
+        page.locator("#v-howto summary").click()
+        api.expect(page.locator("#v-hub-demo .vdemo-actual svg")).to_be_visible()
+        api.expect(page.locator("#v-hub-demo .vdemo-frozen svg")).to_be_visible()
+        api.expect(page.locator("#v-hub-demo .vdemo-step")).to_contain_text("Step 1 / 2")
+        page.locator('#v-hub-demo .vdemo-frozen [data-square="f5"]').first.click()
+        page.locator('#v-hub-demo .vdemo-frozen [data-square="f6"]').first.click()
+        api.expect(page.locator("#v-hub-demo .vdemo-step")).to_contain_text("Step 2 / 2", timeout=5000)
+        page.locator('#v-hub-demo .vdemo-frozen [data-square="c1"]').first.click()
+        api.expect(page.locator("#v-hub-demo .vdemo-caption")).to_contain_text("BEFORE 40. Rd1")
+        page.locator('#v-hub-demo .vdemo-frozen [data-square="d1"]').first.click()
+        page.locator('#v-hub-demo .vdemo-frozen [data-square="d8"]').first.click()
+        api.expect(page.locator("#v-hub-demo .vdemo-step")).to_contain_text("Solved!")
         if mode_name == "static":
             api.expect(page.locator("a[href*='pack=proto']")).to_have_count(0)
 
-        # V.0 starts at depth 0 on the live board with the tag visible.
+        # V.0 is its own subpage with 10 tracks and no hub stage cards.
+        page.click("[data-vcard='v0']")
+        api.expect(page).to_have_url(re.compile(r"/visualize/0/?$"))
+        api.expect(page.locator("[data-vcard]")).to_have_count(0)
+        api.expect(page.locator("[data-vkey^='pv_0:']")).to_have_count(10)
+        api.expect(page.locator("#visualize-stage a[href$='/visualize'], #visualize-stage a[href$='/visualize/']")).to_be_visible()
+
+        # V.1 is its own subpage with 9 bands and 36 sets.
+        page.goto(base + hub_path)
+        page.click("[data-vcard='v1']")
+        api.expect(page.locator("[data-vcard]")).to_have_count(0)
+        api.expect(page.locator("[data-band]")).to_have_count(9)
+        api.expect(page.locator("[data-vkey^='pv_1:']")).to_have_count(36)
+
+        # V.2 is its own TBD subpage.
+        page.goto(base + hub_path)
+        page.click("[data-vcard='v2']")
+        api.expect(page.locator("[data-vcard]")).to_have_count(0)
+        api.expect(page.locator("#visualize-stage")).to_contain_text("TBD")
+
+        # V.0 starts at depth 1 with lead-in moves shown, tag visible, and no duplicate ply UI.
         page.goto(base + play_path + "?pack=pv_0&track=mate_in_1")
-        api.expect(page.locator("#depth-badge")).to_contain_text("0 plies")
+        api.expect(page.locator("#depth-badge")).to_have_count(0)
+        api.expect(page.locator("#start")).to_have_count(0)
+        api.expect(page.locator("#badge")).to_contain_text("1 PLY")
+        api.expect(page.locator("#history-box")).to_be_visible()
+        api.expect(page.locator("#turn")).to_contain_text("AFTER")
         api.expect(page.locator("#tag-badge")).to_be_visible()
-        api.expect(page.locator("#start")).to_be_hidden()
         api.expect(page.locator("#run-state")).to_contain_text("Run 1")
+        api.expect(page.locator("#visualize-back-link")).to_contain_text("V.0 Trial")
         # Rating stays unchanged (unrated).
         assert page.inner_text("#sidebar-rating-value").strip() == "1500"
 
-        # V.1 hides tag until Show tag is clicked, and puzzle 9 uses 8 plies.
+        # V.1 hides tag until Show tag is clicked, dropdown omits ply suffix, and plies climb 1,1,2,2,3,4,5,6,7.
         page.goto(base + play_path + "?pack=pv_1&set=1")
-        api.expect(page.locator("#depth-badge")).to_contain_text("0 plies")
+        api.expect(page.locator("#badge")).to_contain_text("1 PLY")
+        api.expect(page.locator("#history-box")).to_be_visible()
+        api.expect(page.locator("#jump option").first).to_have_text("Puzzle 1")
         api.expect(page.locator("#tag-badge")).to_be_hidden()
         api.expect(page.locator("#show-tag")).to_be_visible()
+        api.expect(page.locator("#visualize-back-link")).to_contain_text("V.1 Elementary")
+        # Timer stays at 0:00 before clicking, then starts on first board click.
+        page.wait_for_timeout(1150)
+        assert page.inner_text("#timer").strip() == "0:00"
+        page.locator('#board [data-square="e4"]').first.click()
+        page.wait_for_timeout(1150)
+        assert page.inner_text("#timer").strip() != "0:00"
         page.click("#show-tag")
         api.expect(page.locator("#tag-badge")).to_be_visible()
         page.select_option("#jump", "8")
-        api.expect(page.locator("#depth-badge")).to_contain_text("8 plies")
-        api.expect(page.locator("#start")).to_be_visible()
+        api.expect(page.locator("#badge")).to_contain_text("7 PLIES")
+        api.expect(page.locator("#history-box")).to_be_visible()
+        api.expect(page.locator("#turn")).to_contain_text("AFTER")
+        api.expect(page.locator("#turn-after")).to_be_visible()
+        page.click("#analysis-btn")
+        api.expect(page.locator("#analysis-panel")).to_be_visible()
+        api.expect(page.locator("#analysis-lichess-pgn")).to_have_attribute("href", re.compile(r"lichess\.org/analysis/pgn/"))
         assert page.inner_text("#sidebar-rating-value").strip() == "1500"
         assert not errors
         browser.close()

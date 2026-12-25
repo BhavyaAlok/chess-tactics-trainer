@@ -513,10 +513,10 @@ PV_HISTORIES_FILE = DATA_DIR / "visualize_phase_v.json"
 PV_0_TRACKS = tuple(t.key for t in PART1_TRACKS[:10])
 PV_0_RATING_LO = 1000
 PV_0_RATING_HI = 1500
-PV_0_PLIES = (0, 1, 2, 2, 3)
+PV_0_PLIES = (1, 1, 2, 2, 3)
 PV_1_BANDS = tuple((lo, lo + 100) for lo in range(1200, 2100, 100))
 PV_1_SETS_PER_BAND = 4
 PV_1_SET_SIZE = 9
-PV_1_PLIES = (0, 1, 2, 3, 4, 5, 6, 7, 8)
+PV_1_PLIES = (1, 1, 2, 2, 3, 4, 5, 6, 7)
 
 MANIFEST_PATH = PACK_DIR / "manifest.json"

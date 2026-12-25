@@ -1,7 +1,9 @@
+import { Chess } from "../vendor/chess.js";
 import { apiJson, appUrl, isStaticMode } from "./backend.js";
 import { readSettings } from "./settings.js";
 import { VisualizeSession, notation } from "./visualize/session.js";
 import { mountVisualizeBoard } from "./visualize/board.js";
+import { mountVisualizeDemo } from "./visualize_demo.js";
 import { Training } from "./training.js";
 
 const $ = id => document.getElementById(id);
@@ -11,7 +13,7 @@ let payload = JSON.parse($("visualize-payload").textContent);
 let deck = payload.items || [];
 let board, session, index = 0, cursor = 0;
 let training = null;
-let failed = false, assisted = false, startedAt = 0, baseElapsed = 0, tickTimer = null;
+let failed = false, assisted = false, startedAt = 0, baseElapsed = 0, tickTimer = null, timerStarted = false;
 
 const fmtTime = ms => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -30,18 +32,29 @@ function stopTimer() {
   tickTimer = null;
 }
 
-function startTimer(initialMs = 0) {
+function resetTimer(initialMs = 0) {
   stopTimer();
+  timerStarted = false;
+  baseElapsed = initialMs;
+  $("timer").textContent = fmtTime(initialMs);
+}
+
+function startTimer(initialMs = baseElapsed) {
+  if (timerStarted) return;
+  stopTimer();
+  timerStarted = true;
   baseElapsed = initialMs;
   startedAt = document.hidden ? 0 : Date.now();
   $("timer").textContent = fmtTime(currentElapsed());
+  let ticks = 0;
   tickTimer = setInterval(() => {
     const ms = currentElapsed();
     $("timer").textContent = fmtTime(ms);
-    if (training && !training.replay && !training.recorded && session?.phase !== "review") {
+    ticks += 1;
+    if (ticks % 5 === 0 && training && !training.replay && !training.recorded && session?.phase !== "review") {
       training.checkpoint(ms).catch(() => {});
     }
-  }, 5000);
+  }, 1000);
 }
 
 function feedback(message, kind = "info") {
@@ -49,10 +62,46 @@ function feedback(message, kind = "info") {
   $("feedback").textContent = message;
 }
 
-function banner(color, text) {
-  $("turn-bar").className = "turn-banner turn-bar turn-" + color;
+function banner(color, text, afterMoves = "") {
+  const bar = $("turn-bar");
+  const after = $("turn-after");
+  bar.className = "turn-banner turn-bar turn-" + color + (afterMoves ? " has-after" : "");
   $("shape").className = "turn-shape " + (color === "w" ? "white-sq" : "black-tri");
   $("turn").textContent = text;
+  if (after) {
+    after.textContent = afterMoves;
+    after.hidden = !afterMoves;
+  }
+}
+
+function buildVisualizeAnalysisLinks() {
+  if (!session?.history?.length) return null;
+  const startFen = session.history[0].fen;
+  const pgnGame = new Chess(startFen);
+  pgnGame.setHeader("Event", "Chess Tactics");
+  pgnGame.setHeader("Site", "Offline trainer");
+  // Include lead-in moves up until the solving position (never including the solution).
+  for (let i = 1; i < session.history.length; i++) {
+    pgnGame.move(session.history[i].label);
+  }
+  const pgn = pgnGame.pgn();
+  return {
+    fen: startFen,
+    lichess_position: `https://lichess.org/analysis/${startFen.replace(/ /g, "_")}`,
+    lichess_pgn: `https://lichess.org/analysis/pgn/${encodeURIComponent(pgn)}`,
+    chesscom: `https://www.chess.com/analysis?fen=${encodeURIComponent(startFen)}`,
+  };
+}
+
+function refreshAnalysisLinks() {
+  const links = buildVisualizeAnalysisLinks();
+  if (!links) return;
+  const lichess = $("analysis-lichess");
+  const lichessPgn = $("analysis-lichess-pgn");
+  const chesscom = $("analysis-chesscom");
+  if (lichess) lichess.href = links.lichess_position;
+  if (lichessPgn) lichessPgn.href = links.lichess_pgn;
+  if (chesscom) chesscom.href = links.chesscom;
 }
 
 function puzzleDepth(item) {
@@ -95,7 +144,7 @@ async function resolveStaticPayload() {
     return {
       pack: "pv_0", track: selected, set: null,
       title,
-      subtitle: "Unrated · Tags shown · 0–3 plies before the tactic.",
+      subtitle: "How to play: click the piece's square, then its destination square (no helper dots). Repeat until solved.",
       show_tags: true, can_show_tag: false, lock_depth: true, tracked: true,
       items,
     };
@@ -106,7 +155,7 @@ async function resolveStaticPayload() {
   return {
     pack: "pv_1", track: null, set: num,
     title: `V.1 · ${band} · Set ${items[0] ? ((num - 1) % 4) + 1 : num}`,
-    subtitle: "Unrated · Shuffled ratings · 0–8 plies before the tactic.",
+    subtitle: "Unrated · Visualize the moves in your head, then play the winning move.",
     show_tags: false, can_show_tag: true, lock_depth: true, tracked: true,
     items,
   };
@@ -114,10 +163,7 @@ async function resolveStaticPayload() {
 
 function populateJump() {
   const sel = $("jump");
-  sel.innerHTML = deck.map((item, i) => {
-    const d = payload.lock_depth && Number.isInteger(item.depth) ? ` · ${item.depth}p` : "";
-    return `<option value="${i}">Puzzle ${i + 1}${d}</option>`;
-  }).join("");
+  sel.innerHTML = deck.map((_, i) => `<option value="${i}">Puzzle ${i + 1}</option>`).join("");
 }
 
 function recordFailure(ply = 0) {
@@ -152,63 +198,80 @@ function load(n = index) {
     settings,
     onAttempt: handleAttempt,
     onFrame: showFrame,
+    onInteract: () => { if (training) startTimer(); },
+    onStart: () => updateCopy(false),
   });
 
   $("page-title").textContent = payload.title || "Visualize";
-  $("depth-badge").hidden = !payload.lock_depth;
   $("depth").hidden = Boolean(payload.lock_depth);
-  $("depth-badge").textContent = depth === 0 ? "0 plies · Live board" : `${depth} ${depth === 1 ? "ply" : "plies"} before`;
   $("jump").value = index;
   $("prev").disabled = index === 0;
   $("next").disabled = index === deck.length - 1;
   $("advance").hidden = true;
   $("count").textContent = (index + 1) + " / " + deck.length;
   $("deck-bar").style.width = ((index + 1) / deck.length) * 100 + "%";
-  $("badge").textContent = `PUZZLE ${index + 1}` + (depth === 0 ? " · LIVE" : "");
+  $("badge").textContent = depth === 0
+    ? `PUZZLE ${index + 1} · LIVE`
+    : `PUZZLE ${index + 1} · ${depth} ${depth === 1 ? "PLY" : "PLIES"}`;
   $("deck-label").textContent = payload.pack === "proto" ? "Learning examples" : "Set progress";
   $("line").hidden = true;
   $("solution").textContent = "Solution";
-  $("subtitle").textContent = payload.subtitle || (session.mode === "blind"
-    ? "Study the board. The pieces disappear when you start solving."
-    : "The board stays frozen while you play the tactic.");
+  const modeHint = depth === 0
+    ? "Click the piece's square, then its destination square (no helper dots). Keep going until solved."
+    : session.mode === "blind"
+      ? "Study the board, then click the piece's square (pieces hide) and its destination square — no helper dots. Keep going until solved."
+      : "Click the piece's square (even if it looks empty), then its destination square — no helper dots. Keep going until solved.";
+  $("subtitle").textContent = modeHint;
   updateTagUI(item, false);
   for (const button of document.querySelectorAll(".move-nav button")) button.disabled = true;
 
   if (training) {
     const savedMs = training.begin(item.id);
     $("timer").hidden = false;
-    startTimer(savedMs);
+    resetTimer(savedMs);
   } else {
     $("timer").hidden = true;
-    stopTimer();
+    resetTimer(0);
   }
   render();
 }
 
-function render() {
+function updateCopy(redrawBoard = true) {
   const { history, offset, remaining, side, phase } = session;
-  board.render();
-  $("history").textContent = remaining === 0 && history.length === 1
-    ? "0 plies — solve directly on the live board."
-    : (notation(history, offset) || "All moves revealed");
+  if (redrawBoard) board.render();
+  const isLive = history.length === 1;
+  $("history-box").hidden = isLive;
+  if (!isLive) {
+    $("history").textContent = notation(history, offset) || "All moves revealed";
+  }
+  refreshAnalysisLinks();
+  $("one").hidden = $("reveal").hidden = isLive;
   $("one").disabled = $("reveal").disabled = !remaining;
-  $("start").hidden = phase === "solve";
   const color = side === "w" ? "White" : "Black";
+  const leadMoves = remaining > 0 ? notation(history, offset) : "";
   if (phase === "study") {
     $("heading").textContent = "Visualize the moves";
-    $("position").textContent = remaining + (remaining === 1 ? " ply" : " plies") + " before the tactic";
-    banner(side, color + " to solve");
-    feedback("Play these moves in your head, then start solving.");
+    $("position").textContent = offset > 0
+      ? `${remaining} ${remaining === 1 ? "ply" : "plies"} left`
+      : (session.mode === "blind" ? "Study · Blindfold" : "Study · Frozen board");
+    banner(side, color + " to play AFTER", leadMoves);
+    feedback(session.mode === "blind"
+      ? "Study the board. Click a square to start (pieces will hide)."
+      : "Visualize the moves, then click to play directly.");
   } else {
     $("heading").textContent = "Find the tactic";
-    banner(side, color + " to play");
-    if (!remaining) $("position").textContent = history.length === 1 ? "Live board" : "Position revealed";
+    banner(side, leadMoves ? color + " to play AFTER" : color + " to play", leadMoves);
+    if (!remaining) $("position").textContent = isLive ? "Live board" : "Position revealed";
     else if (session.mode === "blind") $("position").textContent = "Blindfold";
     else $("position").textContent = "Frozen board";
     feedback(remaining
       ? "Select the origin and destination squares, even if they look empty."
       : "Make the best move on the board.");
   }
+}
+
+function render() {
+  updateCopy(true);
 }
 
 function showLine(frames, label) {
@@ -244,9 +307,11 @@ function finish(result) {
       "solved",
     ).catch(() => {});
   }
-  $("history").textContent = session.history.length > 1 ? notation(session.history) : "Live start position";
+  if (session.history.length > 1) {
+    $("history-box").hidden = false;
+    $("history").textContent = notation(session.history);
+  }
   showLine(session.line, "Tactic");
-  $("start").hidden = true;
   $("one").disabled = $("reveal").disabled = true;
   $("advance").hidden = index === deck.length - 1;
   $("solution").textContent = "Replay";
@@ -268,15 +333,60 @@ function showFrame(n, frame) {
   cursor = n;
 }
 
-$("start").onclick = () => { session.start(); render(); };
 $("show-tag").onclick = () => updateTagUI(deck[index], true);
+const howtoBtn = $("v-howto-btn");
+const howtoDialog = $("v-howto-dialog");
+if (howtoBtn && howtoDialog) {
+  let demo = null;
+  howtoBtn.onclick = () => {
+    if (!demo) demo = mountVisualizeDemo($("v-play-demo"));
+    else demo.reset();
+    howtoDialog.showModal();
+    demo?.play();
+  };
+  howtoDialog.addEventListener("close", () => demo?.pause());
+}
+const analysisBtn = $("analysis-btn");
+const analysisPanel = $("analysis-panel");
+if (analysisBtn && analysisPanel) {
+  const closeAnalysis = () => {
+    analysisPanel.classList.add("hidden");
+    analysisBtn.setAttribute("aria-expanded", "false");
+  };
+  analysisBtn.onclick = event => {
+    event.stopPropagation();
+    const open = analysisPanel.classList.contains("hidden");
+    if (open) refreshAnalysisLinks();
+    analysisPanel.classList.toggle("hidden", !open);
+    analysisBtn.setAttribute("aria-expanded", String(open));
+  };
+  document.addEventListener("click", event => {
+    if (!event.target.closest(".analysis")) closeAnalysis();
+  });
+  const copyFenBtn = $("analysis-copy-fen");
+  if (copyFenBtn) {
+    copyFenBtn.onclick = async () => {
+      const links = buildVisualizeAnalysisLinks();
+      if (!links) return;
+      try {
+        await navigator.clipboard.writeText(links.fen);
+        window.toast("FEN copied.");
+      } catch {
+        window.toast(links.fen);
+      }
+      closeAnalysis();
+    };
+  }
+}
 $("one").onclick = () => {
+  if (training) startTimer();
   assisted = true;
   recordFailure();
   session.reveal(1);
   render();
 };
 $("reveal").onclick = () => {
+  if (training) startTimer();
   assisted = true;
   recordFailure();
   session.reveal();
@@ -284,6 +394,7 @@ $("reveal").onclick = () => {
 };
 $("solution").onclick = () => {
   if (session.phase === "review") return board.replay();
+  if (training) startTimer();
   assisted = true;
   recordFailure();
   session.showSolution();
@@ -299,7 +410,7 @@ $("jump").onchange = () => load(Number($("jump").value));
 $("prev").onclick = () => load(index - 1);
 $("advance").onclick = $("next").onclick = () => load(index + 1);
 document.addEventListener("visibilitychange", () => {
-  if (!training || session?.phase === "review") return;
+  if (!training || !timerStarted || session?.phase === "review") return;
   if (document.hidden) {
     const ms = currentElapsed();
     stopTimer();
@@ -320,6 +431,19 @@ async function boot() {
     payload = await resolveStaticPayload();
     deck = payload.items || [];
     $("examples").textContent = JSON.stringify(deck);
+  }
+  const backLink = $("visualize-back-link");
+  if (backLink) {
+    if (payload.pack === "pv_0") {
+      backLink.href = appUrl("/visualize/0");
+      backLink.textContent = "← V.0 Trial";
+    } else if (payload.pack === "pv_1") {
+      backLink.href = appUrl("/visualize/1");
+      backLink.textContent = "← V.1 Elementary";
+    } else {
+      backLink.href = appUrl("/visualize");
+      backLink.textContent = "← Visualize";
+    }
   }
   if (!deck.length) {
     feedback("No visualization puzzles found for this selection.", "bad");

@@ -17,13 +17,12 @@
   <div class="play-head">
     <div>
       <div class="btn-row" style="margin-bottom:10px">
-        <a class="btn sm ghost" href="{{ url('/visualize') }}">← Phase V</a>
+        <a class="btn sm ghost" id="visualize-back-link" href="{{ url('/visualize/0' if payload.pack == 'pv_0' else ('/visualize/1' if payload.pack == 'pv_1' else '/visualize')) }}">{% if payload.pack == 'pv_0' %}← V.0 Trial{% elif payload.pack == 'pv_1' %}← V.1 Elementary{% else %}← Visualize{% endif %}</a>
         <span class="badge green">UNRATED</span>
         <select class="badge filter-select" id="mode" aria-label="Board mode">
           <option value="frozen">Frozen board</option>
           <option value="blind">Blindfold</option>
         </select>
-        <span class="badge blue" id="depth-badge" {% if not payload.lock_depth %}hidden{% endif %}></span>
         <select class="badge filter-select" id="depth" aria-label="Visualization depth" {% if payload.lock_depth %}hidden{% endif %}>
           {% for k in range(2,7) %}<option value="{{ k }}" {% if k == 4 %}selected{% endif %}>{{ k }} plies</option>{% endfor %}
         </select>
@@ -31,17 +30,12 @@
       <h1 id="page-title">{{ payload.title or "Visualize" }}</h1>
       <p class="sub" id="subtitle">{{ payload.subtitle or "" }}</p>
     </div>
-    <div class="btn-row">
-      <span class="badge blue" id="run-state" aria-live="polite" hidden></span>
-      <button class="btn sm ghost" id="restart-run" hidden>Restart run</button>
-      <button class="btn sm" id="restart">Restart puzzle</button>
-      <button class="btn sm" id="flip">⇅ Flip board</button>
-    </div>
   </div>
   <div class="trainer">
     <div class="board-column">
       <div class="turn-banner turn-bar" id="turn-bar">
         <span class="turn-label"><span id="shape"></span><span id="turn"></span></span>
+        <div class="turn-after mono" id="turn-after" hidden></div>
         <button class="btn sm primary turn-next" id="advance" hidden>Next →</button>
       </div>
       <div class="board-shell">
@@ -61,6 +55,7 @@
         </div>
       </div>
     </div>
+    <div class="trainer-side">
     <aside class="trainer-panel">
       <div class="panel-head">
         <div>
@@ -73,7 +68,7 @@
         </div>
         <div class="timer" id="timer" hidden>0:00</div>
       </div>
-      <div class="puzzle-note before">
+      <div class="puzzle-note before" id="history-box">
         <span class="note-label">Game history</span>
         <strong class="mono" style="font-size:16px" id="history"></strong>
       </div>
@@ -81,9 +76,11 @@
         <span class="note-label" id="line-label"></span>
         <strong class="mono" style="font-size:16px" id="played"></strong>
       </div>
-      <div class="feedback info" id="feedback" role="status"></div>
+      <div class="v-feedback-row">
+        <div class="feedback info" id="feedback" role="status"></div>
+        <button class="btn sm v-howto-btn" id="v-howto-btn" type="button" title="Play a quick 2-ply Mate in 2 tutorial">? How to</button>
+      </div>
       <div class="panel-actions">
-        <button class="btn primary wide" id="start">Start solving</button>
         <button class="btn" id="one">Reveal 1 ply</button>
         <button class="btn" id="reveal">Reveal position</button>
         <button class="btn wide" id="solution">Solution</button>
@@ -104,8 +101,36 @@
         <span>Failed <b id="s-missed">0</b></span>
       </div>
     </aside>
+    <div class="trainer-controls btn-row">
+      <span class="badge blue" id="run-state" aria-live="polite" hidden></span>
+      <button class="btn sm" id="restart-run" hidden>Restart run</button>
+      <button class="btn sm" id="restart">Restart puzzle</button>
+      <div class="analysis">
+        <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
+        <div class="analysis-panel hidden" id="analysis-panel">
+          <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
+          <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
+          <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
+          <button type="button" id="analysis-copy-fen">Copy FEN</button>
+          <span class="hint-line">Opens position before lead-in moves (with lead-in up to the solution, never including the solution).</span>
+        </div>
+      </div>
+      <button class="btn sm" id="flip">⇅ Flip board</button>
+    </div>
+    </div>
   </div>
 </div>
+<dialog id="v-howto-dialog" class="vdemo-dialog">
+  <div class="tr-flex">
+    <div>
+      <p class="eyebrow" style="margin:0">Interactive tutorial</p>
+      <h2 style="margin:2px 0 0">Try a 2-ply Mate in 2</h2>
+    </div>
+    <form method="dialog"><button class="btn sm">Close</button></form>
+  </div>
+  <p class="vdemo-lead">Left board shows the <strong>actual</strong> position. Follow the glowing yellow target on the <strong>right</strong> (frozen) board — in real puzzles there are no helper dots!</p>
+  <div id="v-play-demo"></div>
+</dialog>
 <script id="visualize-payload" type="application/json">{{ payload | tojson }}</script>
 <script id="examples" type="application/json">{{ examples | tojson }}</script>
 {% endblock %}

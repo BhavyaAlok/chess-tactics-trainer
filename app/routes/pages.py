@@ -44,6 +44,13 @@ def home(request: Request):
     return render(request, "home.html", d=dash, cards=cards, active="home")
 
 
+VISUALIZE_STAGE_TITLES = {
+    0: "Trial",
+    1: "Elementary",
+    2: "Advanced",
+}
+
+
 @router.get("/visualize", response_class=HTMLResponse,
             dependencies=[Depends(require_feature("visualize"))])
 def visualize_hub(request: Request):
@@ -74,6 +81,23 @@ def visualize_play(
         d=_dashboard(request),
         payload=payload,
         examples=payload["items"],
+    )
+
+
+@router.get("/visualize/{sub}", response_class=HTMLResponse,
+            dependencies=[Depends(require_feature("visualize"))])
+def visualize_stage(request: Request, sub: int):
+    stage_title = VISUALIZE_STAGE_TITLES.get(sub)
+    if stage_title is None:
+        raise HTTPException(404, "unknown Visualize stage")
+    return render(
+        request,
+        "visualize_stage.html",
+        active="visualize",
+        d=_dashboard(request),
+        sub=sub,
+        stage_title=stage_title,
+        overview=views.visualize_overview(),
     )
 
 

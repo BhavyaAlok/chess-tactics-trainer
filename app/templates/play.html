@@ -31,23 +31,6 @@
       <h1 id="play-title">{{ title }}</h1>
       <p class="sub" id="play-subtitle">{{ subtitle }}</p>
     </div>
-    <div class="btn-row">
-      <span class="badge blue" id="run-state" aria-live="polite"></span>
-      <button class="btn sm ghost" id="restart-run" hidden>Restart run</button>
-      <button class="btn sm" id="browse-deck-head-btn" type="button">Browse set</button>
-      <div class="analysis">
-        <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
-        <div class="analysis-panel hidden" id="analysis-panel">
-          <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
-          <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
-          <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
-          <button type="button" id="analysis-copy-fen">Copy FEN</button>
-          <span class="hint-line">Opens an external site. No data leaves the app until you click.</span>
-        </div>
-      </div>
-      <button class="btn sm" id="flip-btn" type="button">⇅ Flip board</button>
-      <button class="btn sm" id="sound-btn" type="button">♪ Sound</button>
-    </div>
   </div>
 
   <div
@@ -92,6 +75,7 @@
       </div>
     </div>
 
+    <div class="trainer-side">
     <aside class="trainer-panel">
       <div class="panel-head">
         <div>
@@ -139,11 +123,27 @@
 
       </div>
       <p class="help">
-        Drag or click a piece to move. Wrong moves can be retried.
-        Use ◀ ▶ (or Left/Right arrows) to inspect played moves.
-        Right-click drag to draw arrows (Shift/Alt for colors); right-click a square to mark; press C to clear.
+        Right-click drag (+ Shift/Alt) for arrows · C to clear.
       </p>
     </aside>
+    <div class="trainer-controls btn-row">
+      <span class="badge blue" id="run-state" aria-live="polite"></span>
+      <button class="btn sm" id="restart-run" hidden>Restart run</button>
+      <button class="btn sm" id="browse-deck-head-btn" type="button">Browse set</button>
+      <div class="analysis">
+        <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
+        <div class="analysis-panel hidden" id="analysis-panel">
+          <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
+          <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
+          <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
+          <button type="button" id="analysis-copy-fen">Copy FEN</button>
+          <span class="hint-line">Opens an external site. No data leaves the app until you click.</span>
+        </div>
+      </div>
+      <button class="btn sm" id="flip-btn" type="button">⇅ Flip board</button>
+      <button class="btn sm" id="sound-btn" type="button">♪ Sound</button>
+    </div>
+    </div>
   </div>
 </div>
 

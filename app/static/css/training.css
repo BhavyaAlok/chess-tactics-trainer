@@ -177,3 +177,47 @@
 @media (max-width:380px) {
   .app:has(.training) .sidebar-foot { display:none; }
 }
+.trainer-side { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.trainer-controls { gap:8px; flex-wrap:wrap; align-items:center; }
+.trainer-controls .analysis-panel { bottom:calc(100% + 6px); top:auto; }
+.turn-banner.turn-bar.has-after { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; padding-block:9px; }
+.turn-banner.turn-bar .turn-after { font-size:15px; font-weight:700; text-align:center; letter-spacing:.01em; opacity:.95; width:100%; }
+/* Visualize interactive 2-board 2-ply Mate in 2 tutorial */
+.vdemo { display:flex; flex-direction:column; gap:12px; margin-top:12px; }
+.vdemo-boards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.vdemo-pane { display:flex; flex-direction:column; gap:5px; min-width:0; justify-content:space-between; }
+.vdemo-pane-label { font:700 13px var(--sans); color:var(--text); display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; margin-bottom:auto; }
+.vdemo-pane-label span { font-weight:500; font-size:12px; color:var(--muted); }
+.vdemo-shell { position:relative; aspect-ratio:1/1; overflow:hidden; border-radius:var(--radius-sm); }
+.vdemo-shell-play { outline:2px solid color-mix(in srgb,var(--accent) 65%,var(--line)); outline-offset:0; cursor:pointer; }
+.vdemo-board { width:100%; height:100%; }
+.vdemo-tap { position:absolute; width:12.5%; height:12.5%; transform:translate(-50%,-50%); pointer-events:none; z-index:5; display:grid; place-items:center; }
+.vdemo-tap span { width:58%; height:58%; border-radius:50%; background:rgba(242,193,78,.9); border:2px solid #1c1a17; box-shadow:0 0 0 0 rgba(242,193,78,.75); }
+.vdemo-tap.is-pulse span { animation:vdemoPulse 1.15s ease-out infinite; }
+@keyframes vdemoPulse {
+  0% { transform:scale(.75); box-shadow:0 0 0 0 rgba(242,193,78,.85); }
+  70% { transform:scale(1.05); box-shadow:0 0 0 14px rgba(242,193,78,0); }
+  100% { transform:scale(.75); box-shadow:0 0 0 0 rgba(242,193,78,0); }
+}
+.vdemo-info { display:flex; flex-direction:column; gap:8px; }
+.vdemo-notes { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.vdemo-notes .puzzle-note strong { font-size:14px; min-height:1.3em; display:block; }
+.vdemo-caption { min-height:56px; font-size:14px; display:flex; align-items:center; margin:0; line-height:1.45; }
+.vdemo-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--line-soft); }
+.vdemo-controls { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.vdemo-meta { display:flex; align-items:center; gap:8px; }
+.vdemo-dialog { color:var(--text); background:var(--panel); border:2px solid var(--line); border-radius:var(--radius); width:min(1020px,96vw); max-height:95vh; padding:22px; overflow:auto; }
+.vdemo-dialog::backdrop { background:#16141b80; }
+.vdemo-lead { font-size:15px; line-height:1.45; color:var(--text); margin:8px 0 0; }
+.v-feedback-row { display:flex; gap:8px; align-items:stretch; }
+.v-feedback-row .feedback { flex:1; min-width:0; display:flex; align-items:center; margin:0; }
+.v-feedback-row .v-howto-btn { flex:none; white-space:nowrap; }
+@media (max-width:680px) {
+  .vdemo-boards { gap:8px; }
+  .vdemo-pane-label { font-size:11px; }
+  .vdemo-pane-label span { font-size:10px; }
+  .vdemo-notes { grid-template-columns:1fr; gap:6px; }
+  .vdemo-caption { min-height:68px; font-size:13px; }
+  .vdemo-footer { justify-content:center; gap:8px; }
+  .vdemo-dialog { padding:12px; }
+}

@@ -329,11 +329,19 @@ def test_mobile_dashboard_and_launches(site):
     page, base = site
     page.set_viewport_size({"width":390, "height":844})
     for path, selector in [("/", "#trial"), ("/phase1", "[data-p1-stage]"),
-                           ("/phase2", "[data-p2-track]"), ("/phase3/1", ".tr-band summary"),
+                           ("/phase2", "[data-p2-track]"), ("/phase3", ".tr-path"),
+                           ("/phase3/1", ".tr-band summary"),
                            ("/review", "#nb-list p"), ("/stats", "#overview .stat")]:
         page.goto(base + path)
         page.locator(selector).first.wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), path
+    page.goto(base + "/phase3")
+    page.locator(".tr-path").first.wait_for()
+    assert page.locator(".tr-path").count() == 3
+    assert page.locator(".tr-band").count() == 0
+    page.locator(".tr-path").first.click()
+    page.locator(".tr-band summary").first.wait_for()
+    assert page.locator(".tr-path").count() == 0
     for suffix in ("p1_mixed","p2_1&track=all","p3_1&set=2","pre&set=1"):
         open_board(page,base+"/play?pack="+suffix)
         assert page.locator("#board svg.cm-chessboard").first.is_visible()

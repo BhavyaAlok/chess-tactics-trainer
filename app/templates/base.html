@@ -31,7 +31,7 @@
   <script type="importmap">
     {% set modules = ['board_utils', 'database', 'runs', 'training', 'backend', 'settings'] %}
     {% if features.visualize %}
-      {% set modules = modules + ['visualize/session', 'visualize/board'] %}
+      {% set modules = modules + ['visualize/session', 'visualize/board', 'visualize_demo'] %}
     {% endif %}
     {% set imports = {} %}
     {% for module in modules %}

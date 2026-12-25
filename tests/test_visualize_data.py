@@ -114,6 +114,9 @@ def test_phase_v_packs_and_histories():
 def test_visualize_switch(client, monkeypatch):
     monkeypatch.setenv("CTART_FEATURES", "visualize=off")
     assert client.get("/visualize").status_code == 404
+    assert client.get("/visualize/0").status_code == 404
+    assert client.get("/visualize/1").status_code == 404
+    assert client.get("/visualize/2").status_code == 404
     assert client.get("/visualize/play?pack=pv_0").status_code == 404
     assert 'href="/visualize"' not in client.get("/").text
     monkeypatch.setenv("CTART_FEATURES", "visualize")
@@ -122,12 +125,22 @@ def test_visualize_switch(client, monkeypatch):
     assert "Try visualization" in home
     hub = client.get("/visualize").text
     assert "Stage V.0" in hub and "Stage V.1" in hub and "Stage V.2" in hub
-    assert "1200-1300" in hub and "2000-2100" in hub
+    assert 'href="/visualize/0"' in hub and 'href="/visualize/1"' in hub and 'href="/visualize/2"' in hub
+    assert "1200-1300" not in hub and "2000-2100" not in hub
     assert "Prototype (dev)" in hub
-    # No per-row / per-set rating bloat in the hub HTML.
+    v0_page = client.get("/visualize/0").text
+    assert "data-vkey=\"pv_0:mate_in_1\"" in v0_page
+    assert "data-vcard=" not in v0_page
+    # No per-row / per-set rating bloat in the stage HTML.
     pv0 = json.loads(PV_0_FILE.read_text(encoding="utf-8"))["puzzles"]
     sample_r = f"{min(e['rating'] for e in pv0[:5])}–{max(e['rating'] for e in pv0[:5])}"
-    assert sample_r not in hub
+    assert sample_r not in v0_page
+    v1_page = client.get("/visualize/1").text
+    assert "1200-1300" in v1_page and "2000-2100" in v1_page
+    assert "data-vcard=" not in v1_page
+    v2_page = client.get("/visualize/2").text
+    assert "TBD" in v2_page
+    assert client.get("/visualize/9").status_code == 404
     bundle = visualize_bundle()
     assert "proto" not in bundle and len(bundle["pv_0"]) == 50 and len(bundle["pv_1"]) == 324
     assert 'id="examples"' in client.get("/visualize/play?pack=proto").text

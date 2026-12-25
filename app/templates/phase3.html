@@ -1,17 +1,23 @@
 {% extends "base.html" %}
 {% block title %}3. Apply the Concepts{% endblock %}
 {% block content %}
-<div class="training" id="training-view" data-pack="{{ pack | default('p3_1') }}">
-  <header class="tr-flex"><h1>3. Apply the Concepts</h1><a class="btn sm" href="{{ url('/stats') }}">Progress</a></header>
+<div class="training" id="training-view">
+  <header class="tr-flex">
+    <h1>3. Apply the Concepts</h1>
+    <a class="btn sm" href="{{ url('/stats') }}">Progress</a>
+  </header>
   <div id="tr-content" aria-live="polite">
-    {% for group in sets | default([]) | batch(20) %}
-    <details>
-      <summary>Sets {{ group[0].number }}–{{ group[-1].number }}</summary>
-      {% for s in group %}
-      <a href="{{ url('/play?pack=' ~ pack ~ '&set=' ~ s.number) }}" data-p3-set="{{ s.number }}" data-count="{{ s.count }}"><span>{{ s.label }}</span></a>
+    <div class="tr-grid">
+      {% for s in sections | default([]) %}
+      <a class="tr-path panel-box tone-{{ loop.index }}" href="{{ url(s.href) }}">
+        <span class="tr-kicker">Stage 3.{{ loop.index }}</span>
+        <h3>{{ s.title }}</h3>
+        <div class="tr-flex"><strong>0%</strong><small>0 / {{ s.sets_count }} sets</small></div>
+        <div class="tr-bar"><span style="width:0%"></span></div>
+        <div class="tr-flex"><small>{{ s.total }} puzzles</small><span>↗</span></div>
+      </a>
       {% endfor %}
-    </details>
-    {% endfor %}
+    </div>
   </div>
 </div>
 {% endblock %}
