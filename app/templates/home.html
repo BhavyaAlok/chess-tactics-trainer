@@ -1,75 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-{% set p1 = (cards | selectattr('key', 'equalto', 'phase1') | list | first) %}
-{% set p2 = (cards | selectattr('key', 'equalto', 'phase2') | list | first) %}
-{% set p3 = (cards | selectattr('key', 'equalto', 'phase3') | list | first) %}
-{% set p1_total = p1.progress.get('total', p1.meta.count) if p1 else 0 %}
-{% set p1_solved = p1.progress.get('solved', 0) if p1 else 0 %}
-{% set p2_total = p2.progress.get('total', pack_totals.get('p2_1', 0)) if p2 else 0 %}
-{% set p2_solved = p2.progress.get('solved', 0) if p2 else 0 %}
-{% set p3_total = p3.progress.get('total', p3.meta.count) if p3 else 0 %}
-{% set p3_solved = p3.progress.get('solved', 0) if p3 else 0 %}
-
-<section class="home-hero">
-  <p class="eyebrow">Chess tactics</p>
-  <h1>Choose your training.</h1>
-</section>
-
-<div class="home-choices">
-  <a class="choice" data-home-card="phase1" data-total="{{ p1_total }}" href="{{ url('/phase1') }}">
-    <div class="choice-top">
-      <span class="choice-label">Thematic Learning</span>
-      <span class="choice-arrow">→</span>
+<div class="training" id="training-view">
+  <header class="tr-flex">
+    <h1>Your training path</h1>
+    <div class="tr-shortcuts">
+      <a class="btn" href="{{ url('/review') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="16" height="20" rx="3"/><path d="M3 7h4M3 12h4M3 17h4M11 9l5 5m0-5-5 5"/></svg>
+        <span>Mistake Notebook<small id="home-stat-mistakes" class="tr-red">Open →</small></span>
+      </a>
+      <a class="btn" href="{{ url('/stats') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 15l5-6 4 3 6-8M15 4h6v6"/></svg>
+        <span>Progress<small id="home-rating-value">{{ d.rating }} Elo ↗</small></span>
+      </a>
     </div>
-    <div class="choice-title">Learn the motifs</div>
-    <div class="choice-sub">13 chapters and drills</div>
-    <div class="choice-progress">
-      <span data-card-solved>{{ p1_solved }} solved</span>
-      <span data-card-pct>{{ ((p1_solved / p1_total * 100) if p1_total else 0) | round(0) | int }}%</span>
-    </div>
-    <div class="bar"><span data-card-bar style="width: {{ ((p1_solved / p1_total * 100) if p1_total else 0) }}%"></span></div>
-  </a>
-
-  <a class="choice choice-practice" data-home-card="phase2" data-total="{{ p2_total }}" href="{{ url('/phase2') }}">
-    <div class="choice-top">
-      <span class="choice-label">Thematic Practice</span>
-      <span class="choice-arrow">→</span>
-    </div>
-    <div class="choice-title">Solve the tactics</div>
-    <div class="choice-sub">1000 puzzles · 13 tracks</div>
-    <div class="choice-progress">
-      <span data-card-solved>{{ p2_solved }} solved</span>
-      <span data-card-pct>{{ ((p2_solved / p2_total * 100) if p2_total else 0) | round(0) | int }}%</span>
-    </div>
-    <div class="bar"><span data-card-bar style="width: {{ ((p2_solved / p2_total * 100) if p2_total else 0) }}%"></span></div>
-  </a>
-
-  <a class="choice choice-pre" data-home-card="phase3" data-total="{{ p3_total }}" href="{{ url('/phase3') }}">
-    <div class="choice-top">
-      <span class="choice-label">Apply the Concepts</span>
-      <span class="choice-arrow">→</span>
-    </div>
-    <div class="choice-title">Apply the concepts</div>
-    <div class="choice-sub">3000+ puzzles</div>
-    <div class="choice-progress">
-      <span data-card-solved>{{ p3_solved }} solved</span>
-      <span data-card-pct>{{ ((p3_solved / p3_total * 100) if p3_total else 0) | round(0) | int }}%</span>
-    </div>
-    <div class="bar"><span data-card-bar style="width: {{ ((p3_solved / p3_total * 100) if p3_total else 0) }}%"></span></div>
-  </a>
-</div>
-
-<section class="home-stats">
-  <div class="stat"><div class="n green" id="home-rating-value">{{ d.rating }}</div><div class="l">Rating</div></div>
-  <div class="stat"><div class="n" id="home-stat-solved">{{ d.solved }}</div><div class="l">Solved</div></div>
-  <div class="stat"><div class="n blue" id="home-due-count">{{ d.due }}</div><div class="l">Due</div></div>
-  <div class="stat"><div class="n yellow" id="home-stat-accuracy">{% if d.accuracy is not none %}{{ (d.accuracy * 100) | round(0) | int }}%{% else %}—{% endif %}</div><div class="l">Accuracy</div></div>
-  <div class="stat"><div class="n red" id="home-stat-mistakes">{{ d.mistakes }}</div><div class="l">Mistakes</div></div>
-  <div class="stat"><div class="n purple" id="home-stat-mastered">{{ d.mastered }}</div><div class="l">Mastered</div></div>
-</section>
-
-<div class="home-review-row">
-  <a class="btn blue{% if not d.due %} hidden{% endif %}" id="home-due-btn" href="{{ url('/play?mode=due') }}">Review {{ d.due }} due</a>
+  </header>
+  <div id="journey" class="tr-grid"></div>
+  <section id="continue" hidden><h2>Continue training</h2><div class="tr-list panel-box"></div></section>
+<details id="trial" class="tr-trial">
+  <summary>Try the trainer <span id="trial-count" class="small muted"></span></summary>
+  <p>A set is a group of puzzles. One run covers every puzzle once, across as many visits as you need. Solve without a hint, a wrong move or the solution to score.</p>
+  <p>Revisit any puzzle freely. Only the first result counts toward your run. The four sets draw random puzzles from Learning, Practice and Apply. Difficulty rises with each set. Reset the trial to draw new puzzles. Your training record stays separate.</p>
+  <div class="btn-row">
+  {% for label in ['Board basics','Failures','Pause and resume','Replay a run'] %}
+    <a class="btn" data-trial="{{ loop.index }}" href="{{ url('/play?pack=p1_tagged&trial=' ~ loop.index) }}">{{ loop.index }}. {{ label }}</a>
+  {% endfor %}
+  <button class="btn sm ghost" id="reset-trial">Reset trial</button>
+  </div>
+</details>
 </div>
 {% endblock %}

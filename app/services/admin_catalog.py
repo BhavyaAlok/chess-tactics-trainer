@@ -55,7 +55,7 @@ def _sort_key(pack: str, entry: dict, track: str | None) -> tuple:
 
 
 def _matches_status(status: str, *, state: dict | None, pending: bool, swapped: bool) -> bool:
-    solved = bool(state and state["solved"])
+    solved = bool(state and state["status"] == "solved")
     if status == "pending":
         return pending
     if status == "swapped":
@@ -65,7 +65,7 @@ def _matches_status(status: str, *, state: dict | None, pending: bool, swapped: 
     if status == "unsolved":
         return not solved
     if status == "mistakes":
-        return bool(state and state["wrong"]) and not solved
+        return bool(state and state["times_failed"] and state["recovery_count"] < 2)
     return True
 
 

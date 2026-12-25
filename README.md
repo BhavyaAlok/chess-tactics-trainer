@@ -1,23 +1,48 @@
 # Chess Tactics Player
 
-A local, fully offline chess tactics trainer built from Lichess puzzle data. It
-runs entirely on your machine: a FastAPI server, a SQLite progress file, and
-static JSON puzzle packs. No accounts, no telemetry, and no network calls at
-runtime.
+[Open the trainer](https://bhavyaalok.github.io/chess-tactics-trainer/) · [Changelog](CHANGELOG.md) · [Training requirements](TRAINING_README.md)
 
-```
+Practice **4,518 positions** across lessons, thematic drills and mixed sets.
+The trainer uses Lichess puzzles and saves progress on your device. There are
+no accounts, telemetry or cloud sync.
+
+| How to play | Progress storage | What you need |
+| --- | --- | --- |
+| GitHub Pages | IndexedDB in this browser and profile | A modern browser with site storage enabled |
+| Local app | SQLite in `data/progress.db` | Python 3.11+ and the runtime dependencies below |
+
+**Upgrading from v1?** Export progress from Settings before opening the new
+version if possible. See [Progress and upgrades](#progress-and-upgrades) for
+backup, migration and rollback details.
+
+## Run locally
+
+The local app works offline after installation and includes optional Admin
+tools. The puzzle packs and front-end libraries are already in the repository.
+
+```powershell
 python -m venv .venv
-.venv\Scripts\activate            # Windows (bash: source .venv/bin/activate)
-pip install -r requirements.txt
-python run.py                     # http://127.0.0.1:8000
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python run.py
 ```
 
-Choose **1. Learning**, **2. Practice**, or **3. Apply the Concepts** from the
-home page (with optional **Pre-alignment** tucked into the sidebar footer when
-enabled). Progress is saved immediately; you can stop at any puzzle and resume
-later. An optional **Admin** page lets you browse every puzzle, swap in
-similar-rated replacements, flag positions as pending, and open the current
-position on Lichess or Chess.com.
+On macOS or Linux, replace the activation line with `source .venv/bin/activate`.
+Open [the local trainer](http://127.0.0.1:8000).
+
+## Find your next puzzle
+
+- **Your training path** shows lifetime coverage for Learning, Practice and
+  Apply. **Continue training** lists the most recent unfinished run in each
+  subphase and highlights the last one played.
+- **Try the trainer** opens four short trial sets. Use it to learn the board
+  controls without changing your progress.
+- **Mistake Notebook** groups open puzzles by phase or motif. Choose a **to fix**
+  link anywhere to work on that selection, or clear the filter to practice all
+  open mistakes.
+- **Progress** shows rating and training time in Overview. Use **By phase &
+  sets** for run history, **By motif** to choose a drill, and **Accuracy &
+  speed** to compare results across puzzle ratings.
 
 ## Three phases of training
 
@@ -29,7 +54,7 @@ The home page offers three main phases (`1.1–1.3`, `2.1`, and `3.1–3.3`):
 | **2. Practice** *(2.1, rated)* | 1,000 | 1200–2446 | 13 category ladders, plus an interleaved "All Thematic Practice" curriculum |
 | **3.1 Daily Mixed Sets** *(rated)* | 1,101 | 1200–2500 | 180 sets (random 5–7 puzzles/set), ascending per set, 13-track+subtag pool, themes hidden |
 | **3.2 Mixed Ladder** *(rated)* | 1,101 | 1500–2400 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, themes hidden |
-| **3.3 Final Practice Test** *(rated)* | 1,101 | 1700–2700 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, ratings & themes hidden until solved |
+| **3.3 Final Practice Test** *(rated)* | 1,101 | 1700–2700 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, ratings & themes hidden during play |
 | Pre-alignment *(footer, off by default)* | 60 | 949–2671 | 10 timed sets of 6 (`pre`), ratings and tags hidden until tried |
 
 All puzzles across Phases 1–3 and Pre-alignment are unique by Lichess puzzle ID
@@ -76,9 +101,9 @@ and its static-site pages are all absent by default. Enable it locally with
   tricks, defensive moves, zugzwang, and quiet moves.
 - **Timer.** Each puzzle has a 10:00 countdown (600 seconds); six puzzles make a
   one-hour set. When time runs out the solution is revealed, the puzzle is marked
-  as missed for review, and the Next button appears.
+  as failed in the Mistake Notebook, and the Next button appears.
 - **Rated.** The pack key is `pre` (not `p0_*`), so first completions update your
-  Elo with `K = 24` just like Parts 2–3.
+  Elo with `K = 24` just like Phase 3.
 - **Rebuilding:** `python -m scripts.build_prealignment` samples from
   `data/candidates.db`, excludes every existing pack and lesson puzzle, and
   writes `data/packs/prealignment.json` plus manifest entries.
@@ -117,35 +142,38 @@ Two mapping notes:
 
 ### Category priority analysis
 
-Every puzzle is counted **once** by priority order (`#1`–`#13` above, with
-**Attacking the king** merged into one category). When a puzzle carries multiple
-tags (for example `mateIn1` + `attraction`), it increments the higher-priority
-category (`Mate in 1`), keeping the total exact (`1,000` in Part 1, `3,202` across
-all packs, `100,000` in the sample). The same breakdown is also available as an
-HTML page at `/analysis` (linked from **Thematic Practice** and **Stats**).
+The Analysis page (`/analysis`) counts each puzzle once,
+using the first matching category in the table. A puzzle tagged with both
+`mateIn1` and `attraction` counts toward Mate in 1. This explains why the
+priority totals can differ from the assigned Practice quotas.
 
-| Priority | Category | Part 1 Quota | Part 1 (Priority) | All Packs (3,202) | 100k Sample | 400k Pool (384,725) |
+The 4,303 rated positions include all 1,000 Practice puzzles and all three
+Apply packs. Learning adds 215 positions, bringing the curriculum to 4,518.
+Optional Pre-alignment is separate. Progress and Notebook use a puzzle's
+assigned track where available and fall back to this priority order.
+
+| Priority | Category | Practice quota | Practice by priority | Phases 2–3 (4,303) | 100k Sample | 400k Pool (384,725) |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | Mate in 1 | 50 | 52 | 119 | 14,771 | 39,229 |
-| 2 | Mate in 2 | 150 | 158 | 247 | 13,123 | 44,966 |
-| 3 | Double attack / fork | 150 | 158 | 391 | 12,202 | 49,863 |
-| 4 | Pin / Skewer / X-ray | 100 | 102 | 264 | 7,143 | 30,031 |
-| 5 | Discovered attack / check | 50 | 56 | 181 | 4,345 | 18,304 |
-| 6 | Deflection / Attraction / Removal of defence | 150 | 160 | 304 | 4,516 | 19,490 |
-| 7 | Trapped piece | 25 | 26 | 52 | 1,007 | 4,375 |
-| 8 | Zwischenzug | 25 | 26 | 47 | 861 | 3,980 |
-| 9 | Clearance / Interference | 50 | 42 | 84 | 911 | 3,779 |
-| 10 | Sacrifices (Fun) | 50 | 70 | 136 | 2,204 | 9,345 |
-| 11 | Attacking the king *(merged)* | 100 | 50 | 163 | 3,145 | 12,508 |
-| 12 | Defensive | 50 | 53 | 255 | 4,939 | 20,959 |
-| 13 | Zugzwang / Quiet moves | 50 | 47 | 160 | 3,075 | 12,197 |
+| 1 | Mate in 1 | 50 | 52 | 173 | 14,771 | 39,229 |
+| 2 | Mate in 2 | 150 | 158 | 375 | 13,123 | 44,966 |
+| 3 | Double attack / fork | 150 | 158 | 590 | 12,202 | 49,863 |
+| 4 | Pin / Skewer / X-ray | 100 | 102 | 416 | 7,143 | 30,031 |
+| 5 | Discovered attack / check | 50 | 56 | 264 | 4,345 | 18,304 |
+| 6 | Deflection / Attraction / Removal of defence | 150 | 160 | 396 | 4,516 | 19,490 |
+| 7 | Trapped piece | 25 | 26 | 78 | 1,007 | 4,375 |
+| 8 | Zwischenzug | 25 | 26 | 73 | 861 | 3,980 |
+| 9 | Clearance / Interference | 50 | 42 | 115 | 911 | 3,779 |
+| 10 | Sacrifices (Fun) | 50 | 70 | 181 | 2,204 | 9,345 |
+| 11 | Attacking the king *(merged)* | 100 | 50 | 222 | 3,145 | 12,508 |
+| 12 | Defensive | 50 | 53 | 385 | 4,939 | 20,959 |
+| 13 | Zugzwang / Quiet moves | 50 | 47 | 236 | 3,075 | 12,197 |
 | — | Other / uncategorised | 0 | 0 | 799 | 27,758 | 115,699 |
-| | **Total** | **1,000** | **1,000** | **3,202** | **100,000** | **384,725** |
+| | **Total** | **1,000** | **1,000** | **4,303** | **100,000** | **384,725** |
 
 ## How solving works
 
-- Moves are validated on the server with `python-chess` (~0.3 ms per check);
-  your move lands immediately on the board while the opponent reply animates
+- The local server validates moves with `python-chess`. GitHub Pages uses
+  `chess.js` in the browser. Your move lands immediately on the board while the opponent reply animates
   after a brief beat. The stored Lichess line is checked move by move, and any
   legal checkmate also counts as a solve.
 - Use `http://127.0.0.1:8000` (rather than `localhost`) on Windows to avoid IPv6
@@ -165,48 +193,60 @@ HTML page at `/analysis` (linked from **Thematic Practice** and **Stats**).
 - **Interface themes:** modular CSS (`app/static/css/base.css` + `themes/*.css`)
   supports **Retro Pastel** (default), **Windows XP**, **Dark**, **Light**, and
   **Classic 90s** from **Settings** (applied immediately without refresh).
-- **Hint** draws the next move as an arrow; **Solution** plays the rest of the
-  line. Using a hint, making a wrong move, or revealing the solution marks the
-  puzzle as missed (not solved), queues it for review, and lowers your rating on
-  the first attempt.
-- **Admin notes:** optional before-solve cues and after-solve takeaways set in Admin
-  appear on the training screen.
-- The timer records time on the current puzzle and the session. Pre-alignment
-  sets run a 10:00 countdown per puzzle instead. The first *completion* is scored
-  — a replay never changes the rating.
+- **Hint** draws the next move. **Solution** plays the remaining line. Either action, a wrong legal move or a timeout records a failure once for that visit. You can continue to play afterwards.
+- **Admin notes** show cues before solving and takeaways afterwards.
 
-### Progress model
+### Training runs and free practice
 
-- Per-puzzle state: attempts, solved, revealed, wrong moves, hints, best/total
-  time, first solved date, last seen date, and a Leitner box.
-- Solved cleanly (no wrong moves or hints): box + 1, due in 1, 3, 7, 14, 30, or
-  60 days (boxes 1–6).
-- Missed (wrong move or hint) or revealed: marked as a mistake (not solved),
-  box 1, and due immediately until solved cleanly.
-- Rating: an Elo estimate starting at 1500 (`K = 2` for Thematic Practice `p2_1`,
-  `K = 24` for Apply the Concepts `p3_1`–`p3_3` and Pre-alignment; Phase 1 Learning is unrated), updated only on the first ever
-  completion of a puzzle (a clean solve scores 1; a wrong move, hint, or reveal
-  scores 0).
+A run ends when every puzzle has a result. A failure counts toward finishing
+the run. Only a clean solve counts toward accuracy. For example, eight clean
+solves and two failures finish a ten-puzzle run at 80%.
 
-Review modes are available from **Review**:
+- **Resume** returns to the same puzzle with the clock carried over. The line
+  starts from the initial position. Hidden tabs pause the clock. The trainer
+  saves time every five seconds and when navigating.
+- **Skip** leaves the puzzle open. **Next** wraps to unfinished puzzles.
+  Replaying a scored puzzle leaves its first result and time fixed for that run.
+- **Restart** requires confirmation and keeps lifetime results. After finishing
+  a collection, choose free practice or another scored run.
+- **Average time** uses clean solves only. A dash means there are no clean
+  solves or the historical timing is unknown. Total training time includes
+  failures and replays.
+- **Mistakes** enter the notebook immediately. Two consecutive clean solves
+  clear a mistake, even on the same day. A later failure reopens it.
+  Choose **Practice random mistake** to shuffle the current selection.
+- **Elo** changes only on the first lifetime result for a rated puzzle.
+  Learning is unrated. Practice uses K = 2. Apply and Pre-alignment use K = 24.
 
-- `mode=mistakes` — every puzzle with an unresolved wrong attempt or reveal.
-- `mode=due` — everything the Leitner schedule says is due, including solved
-  puzzles coming back for reinforcement.
-- `mode=solved` — every solved puzzle, so non-admin users can browse and replay
-  any solved position.
+Each drill, Practice track and Apply set has its own run. All Thematic Practice
+is independent of the 13 individual tracks. In Apply, expand a range of 20
+sets to pick one. Mixed Ladder and Final Practice Test also have overall
+cycles. The first cycle begins automatically. The first completion of each
+set counts, and unfinished sets show provisional progress. After the cycle
+ends, select **Start overall cycle** to begin another. An independent set
+already underway stays separate until restarted.
 
-Deck filters: `all`, `new`, `unsolved`, `wrong`, `revealed`, `solved`, and
-`due` (the dropdown on the play page switches between them).
+### Progress and upgrades
+
+1. **Export before upgrading** if the old version is still available. The first
+   v2 launch migrates known results, time, Elo and lesson progress. Scattered
+   old visits cannot establish completed runs.
+2. **Keep the old backup.** Older versions cannot read v2 databases. The local
+   app creates a sibling `progress.db-v1-*.bak` before converting a standard
+   v1 database. Reset leaves this backup in place.
+3. **Use Settings to move progress.** Export a v2 JSON file from either version
+   and import it into the other. Import replaces the destination's progress.
+   Export regularly, especially before clearing site data or switching profiles.
+   Settings shows a reminder 30 days after the last download request.
 
 ## Dev vs Prod (GitHub Pages)
 
 The repository supports two modes from the same codebase:
 
-- **Development (`dev` branch / local `python run.py`):** Full FastAPI app + SQLite (`data/progress.db`) + `/admin` and `/admin/phase1` curation tools. Install everything with `pip install -r requirements-dev.txt`. Set `ENABLE_ADMIN=false` if you want to run FastAPI locally without exposing Admin routes.
+- **Development (`dev` branch / local `python run.py`):** Full FastAPI app + SQLite (`data/progress.db`) + `/admin` and `/admin/phase1` curation tools. Install development dependencies with `pip install -r requirements-dev.txt`. Set `ENABLE_ADMIN=false` if you want to run FastAPI locally without exposing Admin routes.
 - **Production (`main` branch / GitHub Pages static site):** Pushing to `main` triggers `.github/workflows/pages.yml`, which runs `python -m scripts.build_static --out dist --base-path ...` (using only lightweight `requirements.txt`, no `pyarrow` or test dependencies) and deploys `dist/` to GitHub Pages.
   - Excludes `/admin` and `/admin/phase1` completely.
-  - Runs 100% statically with client-side `chess.js` move/hint/solution/analysis checking and `localStorage` persistence (`ctp.progress.v1`, using the same JSON schema so Settings Export/Import works cleanly across SQLite and GitHub Pages).
+  - Runs 100% statically with client-side `chess.js` move/hint/solution/analysis checking and IndexedDB progress storage. Preferences remain in localStorage. No account or cloud sync.
 
 Build and inspect the static bundle locally anytime:
 
@@ -360,17 +400,25 @@ the solver-only moves.
 
 ## Tests
 
-Install dev dependencies (`pip install -r requirements-dev.txt`), then run:
+Run these commands in the activated environment. The default suite excludes browser tests.
 
 ```bash
-.venv\Scripts\python -m pytest -q               # core suite (fast)
-.venv\Scripts\python -m pytest -q -m browser    # optional Playwright browser checks
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+
+# Optional end-to-end tests for both runtimes
+python -m pip install -r requirements-browser.txt
+python -m playwright install chromium --only-shell
+python -m pytest -q -m browser
+
+# All tests together
+python -m pytest -q -m "browser or not browser"
 ```
 
 | Path | What it covers |
 |---|---|
-| `tests/test_core.py` | Core functionality (~22 tests): pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo & Leitner SRS, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, and static bundle build. |
-| `tests/browser/` | Optional Playwright Chromium smoke tests (excluded by default in `pytest.ini`): board renders, pieces load, moves capture on the board, hints, and Phase 1 boards. |
+| `tests/test_core.py` | Core functionality : pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo and two-solve recovery, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, and static bundle build. |
+| `tests/browser/` | Playwright Chromium end-to-end tests (excluded by default in `pytest.ini`): board renders, pieces load, moves capture on the board, hints, Phase 1 boards, runs, replays, trial, rollback and cross-mode import. |
 
 Every fixture that boots the app points the progress database and admin state at temporary files (see `tests/conftest.py`), so tests never modify `data/progress.db` or `data/admin.json`. CI runs `python -m pytest -q` (`.github/workflows/tests.yml`).
 
@@ -385,13 +433,13 @@ app/                 FastAPI app, templates, static assets
   routes/            HTTP layer, one router per area
     pages.py           home, Pre-alignment hub, Phase 2, Phase 3 (3.1–3.3), play, review, stats, analysis, settings
     puzzles.py         /api deck, puzzle, attempt, finish, hint, solution, analysis
-    learner.py         /api session, export, import, reset
+    learner.py         /api training snapshot, collections, export, import, reset
     phase1.py          Phase 1 (1.1–1.3) hub, lessons, example API
     admin.py           Admin puzzle browser, swaps, pending, custom FENs, notes
     admin_phase1.py    Admin Phase 1 theory & diagram review/editor
   services/          application logic shared by routes
     deck.py            deck building, filters, titles
-    views.py           page view-models (home cards, Pre-alignment, Phase 2 & Phase 3 sets, review rows)
+    views.py           page view-models (home cards, Pre-alignment, Phase 2 & Phase 3 sets)
     completion.py      recording solves, skips and reveals
     admin_catalog.py   Admin listing/paging, solution steps, candidate search
     custom_puzzles.py  validation of hand-written FEN puzzles
@@ -402,20 +450,24 @@ app/                 FastAPI app, templates, static assets
   progress/          learner progress (SQLite)
     connection.py      schema, connection, transactions, legacy pack migration
     rating.py          Elo maths
-    srs.py             Leitner boxes and the per-puzzle state transition
-    repository.py      reads/writes: states, attempts, sessions, review queues
+    repository.py      reads/writes: puzzle results, collections, notebook and rating
     dashboard.py       aggregated stats and Phase 1 summary
     portability.py     export / import / reset
   content/           data loaded from disk
     store.py           pack loading, Phase 1 chapters, deck/set ordering, swaps
     admin_state.py     persistent swaps, pending flags, custom FENs, audit
     candidates.py      read-only queries against the replacement pool
+  static/css/training.css  responsive training and dashboard layouts
   static/js/
-    backend.js       dual FastAPI / static-browser API + Elo/Leitner adapter
+    backend.js       dual FastAPI / static-browser API + Elo adapter
+    database.js      IndexedDB transactions and migration
+    runs.js          shared collection scoring, history and pack aggregation
+    training.js      play controller for checkpoints and run choices
+    dashboard.js     home, trial, notebook, stats and collection cards
     board_utils.js   shared cm-chessboard creation, arrows/markers, stepping
     play.js          trainer board controller (incl. legal-move hints)
     phase1_lesson.js Phase 1.1 scrollable diagram + example boards
-    static_hydrate.js hydrates pre-rendered static HTML pages from localStorage
+    static_hydrate.js updates sidebar rating, chapter and Pre-alignment progress
     admin.js         Admin puzzle viewer & swap controls
     admin_phase1.js  Admin Phase 1 diagram editor
 tactics/             dataset pipeline & chess helpers
@@ -449,7 +501,7 @@ Vendored front-end dependencies (no build step, no CDN):
 
 ## Notes
 
-- Everything is served from `127.0.0.1`; the app makes no external requests.
+- Local play uses `127.0.0.1` and makes no external requests.
   Analysis links only leave the machine when you click them. You can verify by
   disconnecting the network after launch and using the trainer normally.
 - The progress database lives at `data/progress.db`. Export/import JSON is on
@@ -459,7 +511,7 @@ Vendored front-end dependencies (no build step, no CDN):
 - Python 3.11+ is supported. On Python 3.14 the standard-library
   `compression.zstd` module is used; older versions need the `zstandard`
   package from `requirements-dev.txt` for the dataset build scripts.
-- `requirements.txt` contains only the minimal runtime and static-build
-  dependencies (`fastapi`, `uvicorn`, `jinja2`, `python-chess`) so GitHub Pages
-  CI builds stay fast. `requirements-dev.txt` adds `pytest`, `httpx`,
-    `pyarrow`, and `zstandard`.
+- `requirements.txt` covers FastAPI, Uvicorn, Jinja2, python-chess and an
+  OpenTelemetry compatibility constraint for local use and static builds.
+  `requirements-dev.txt` adds pytest, HTTPX and data preparation tools.
+  `requirements-browser.txt` adds Playwright for the optional Chromium suite.

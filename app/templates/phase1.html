@@ -1,61 +1,9 @@
 {% extends "base.html" %}
 {% block title %}1. Learning{% endblock %}
 {% block content %}
-<div class="page-head simple">
-  <div>
-    <p class="eyebrow">Thematic Learning</p>
-    <h1>Learn the motifs.</h1>
-  </div>
-</div>
-
-<div class="choice-grid">
-  <a class="choice" data-p1-stage="learn" data-total="{{ learn_total }}" href="{{ url('/phase1/chapters') }}">
-    <div class="choice-top">
-      <span class="choice-label">Learn</span>
-      <span class="choice-arrow">→</span>
-    </div>
-    <div class="choice-title">Browse chapters</div>
-    <div class="choice-sub">{{ chapters | length }} short lessons</div>
-    <div class="choice-progress">
-      <span data-stage-count>{{ learn_completed }} / {{ learn_total }}</span>
-      <span>examples</span>
-    </div>
-    <div class="bar"><span data-stage-bar style="width: {{ ((learn_completed / learn_total * 100) if learn_total else 0) }}%"></span></div>
-    <span class="choice-cta" data-stage-cta>Browse</span>
-  </a>
-
-  <a class="choice" data-p1-stage="p1_tagged" data-total="{{ tagged.total }}" href="{{ url('/play?pack=p1_tagged') }}">
-    <div class="choice-top">
-      <span class="choice-label">Tagged Practice</span>
-      <span class="choice-arrow">→</span>
-    </div>
-    <div class="choice-title">{{ tagged.total }} puzzles</div>
-    <div class="choice-sub">Motif tags shown</div>
-    <div class="choice-progress">
-      <span data-stage-count>{{ tagged.solved }} / {{ tagged.total }}</span>
-      <span>solved</span>
-    </div>
-    <div class="bar blue"><span data-stage-bar style="width: {{ ((tagged.solved / tagged.total * 100) if tagged.total else 0) }}%"></span></div>
-    <span class="choice-cta" data-stage-cta>Start</span>
-  </a>
-
-  <a class="choice" data-p1-stage="p1_mixed" data-total="{{ mixed.total }}" href="{{ url('/play?pack=p1_mixed') }}">
-    <div class="choice-top">
-      <span class="choice-label">Untagged Practice</span>
-      <span class="choice-arrow">→</span>
-    </div>
-    <div class="choice-title">{{ mixed.total }} puzzles</div>
-    <div class="choice-sub">Mixed, tags hidden</div>
-    <div class="choice-progress">
-      <span data-stage-count>{{ mixed.solved }} / {{ mixed.total }}</span>
-      <span>solved</span>
-    </div>
-    <div class="bar purple"><span data-stage-bar style="width: {{ ((mixed.solved / mixed.total * 100) if mixed.total else 0) }}%"></span></div>
-    <span class="choice-cta" data-stage-cta>Start</span>
-  </a>
-</div>
-
-<div class="page-foot-link">
-  <a class="btn" href="{{ url('/phase2') }}">Go to Thematic Practice →</a>
+<div class="training" id="training-view">
+  <header class="tr-flex"><h1>1. Learning</h1></header>
+  <div id="tr-content" aria-live="polite">Loading…</div>
+  <div class="page-foot-link"><a class="btn" href="{{ url('/phase2') }}">Go to Thematic Practice →</a></div>
 </div>
 {% endblock %}

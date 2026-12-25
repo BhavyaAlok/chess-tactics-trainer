@@ -108,9 +108,9 @@
             <div class="btn-row">
               {% if row.pending %}<span class="badge yellow">pending</span>{% endif %}
               {% if row.swapped %}<span class="badge blue">swapped</span>{% endif %}
-              {% if row.state and row.state.solved %}<span class="badge green">solved</span>{% endif %}
-              {% if row.state and row.state.wrong and not row.state.solved %}<span class="badge red">mistake</span>{% endif %}
-              {% if not row.pending and not row.swapped and not (row.state and row.state.solved) and not (row.state and row.state.wrong) %}<span class="tiny muted">—</span>{% endif %}
+              {% if row.state and row.state.status == 'solved' %}<span class="badge green">solved</span>{% endif %}
+              {% if row.state and row.state.times_failed and row.state.recovery_count < 2 %}<span class="badge red">mistake</span>{% endif %}
+              {% if not row.pending and not row.swapped and not (row.state and row.state.status == 'solved') and not (row.state and row.state.times_failed) %}<span class="tiny muted">—</span>{% endif %}
             </div>
           </td>
           <td><a class="btn sm" href="/admin/puzzle/{{ e.id }}?back={{ current_url | urlencode }}">View</a></td>

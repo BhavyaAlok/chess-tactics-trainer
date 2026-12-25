@@ -1,5 +1,8 @@
 -r requirements.txt
+# Core tests and FastAPI test client. For Chromium, use requirements-browser.txt.
 pytest>=8.3
 httpx>=0.27
+
+# Dataset preparation only. Python 3.14+ provides compression.zstd.
 pyarrow>=17
 zstandard>=0.23; python_version < "3.14"

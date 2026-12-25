@@ -5,25 +5,19 @@ from collections.abc import Iterable
 
 from app.domain import packs
 
-from . import srs
-from .connection import fetch_all, now_iso
-from .repository import all_states, phase1_completed_map, user_rating
+from .connection import fetch_all
+from .repository import all_states, phase1_completed_map, user_rating, get_meta
 
 
 def _is_open_mistake(state: dict) -> bool:
-    return bool(state["wrong"]) and not state["solved"]
-
-
-def _is_open_reveal(state: dict) -> bool:
-    return bool(state["revealed"]) and not state["solved"]
+    return state["times_failed"] > 0 and state["recovery_count"] < 2
 
 
 def _counts(rows: Iterable[dict]) -> dict[str, int]:
     rows = list(rows)
     return {
         "attempted": len(rows),
-        "solved": sum(1 for s in rows if s["solved"]),
-        "revealed": sum(1 for s in rows if _is_open_reveal(s)),
+        "solved": sum(1 for s in rows if s["status"] == "solved"),
         "mistakes": sum(1 for s in rows if _is_open_mistake(s)),
     }
 
@@ -31,7 +25,6 @@ def _counts(rows: Iterable[dict]) -> dict[str, int]:
 def summarize_states(
     states: dict[str, dict],
     pack_totals: dict[str, int],
-    now: str,
     *,
     active_ids: set[str] | None = None,
 ) -> dict:
@@ -42,6 +35,7 @@ def summarize_states(
         if active_ids is None
         else [s for s in all_rows if s["puzzle_id"] in active_ids]
     )
+    known = [s for s in rows if s["first_result"]]
     per_pack = {
         pack: {"total": total, **_counts(s for s in rows if s["pack"] == pack)}
         for pack, total in pack_totals.items()
@@ -51,17 +45,15 @@ def summarize_states(
         if state["pack"] != packs.P2_1 or not state["track"]:
             continue
         bucket = per_track.setdefault(
-            state["track"], {"attempted": 0, "solved": 0, "revealed": 0, "mistakes": 0}
+            state["track"], {"attempted": 0, "solved": 0, "mistakes": 0}
         )
         bucket["attempted"] += 1
-        bucket["solved"] += int(bool(state["solved"]))
-        bucket["revealed"] += int(_is_open_reveal(state))
+        bucket["solved"] += int(bool(state["status"] == "solved"))
         bucket["mistakes"] += int(_is_open_mistake(state))
     return {
         **_counts(rows),
-        "due": sum(1 for s in rows if s["due_at"] and s["due_at"] <= now),
-        "mastered": sum(1 for s in rows if s["box"] >= srs.MASTERED_BOX),
-        "total_time_ms": sum(s["total_time_ms"] for s in all_rows),
+        "accuracy": sum(s["first_result"] == "solved" for s in known) / len(known) if known else None,
+        "resolved": sum(bool(s["times_failed"]) and s["recovery_count"] == 2 for s in rows),
         "per_pack": per_pack,
         "per_track": per_track,
     }
@@ -76,23 +68,19 @@ def dashboard(pack_totals: dict[str, int]) -> dict:
 
     active_ids = store.effective_ids() if store.packs else None
     summary = summarize_states(
-        all_states(), pack_totals, now_iso(), active_ids=active_ids
+        all_states(), pack_totals, active_ids=active_ids
     )
-    totals = fetch_all(
-        "SELECT COUNT(*) n, SUM(correct) correct, SUM(first_try) first_try FROM attempts"
-    )[0]
-    total_attempts = totals["n"] or 0
+    from .portability import collection_rows
+    records = [r["data"] for r in collection_rows()]
+    total = int(get_meta("extra_ms", "0")) + sum(r.get("lifetime_ms", 0) for r in records)
     return {
         "rating": user_rating(),
         **summary,
-        "accuracy": (totals["correct"] or 0) / total_attempts if total_attempts else None,
-        "first_try_rate": (totals["first_try"] or 0) / total_attempts if total_attempts else None,
-        "attempts": total_attempts,
-        "sessions": _dicts("SELECT * FROM sessions ORDER BY id DESC LIMIT 12"),
+        "total_time_ms": total,
         "rating_history": _dicts(
             "SELECT created_at, rating, delta FROM rating_history ORDER BY id DESC LIMIT 300"
         )[::-1],
-        "recent": _dicts("SELECT * FROM attempts ORDER BY id DESC LIMIT 25"),
+
     }
 
 

@@ -1,0 +1,4 @@
+# Optional end-to-end tests for FastAPI and GitHub Pages.
+# After installation run: python -m playwright install chromium --only-shell
+-r requirements-dev.txt
+playwright

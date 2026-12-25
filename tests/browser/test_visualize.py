@@ -40,7 +40,29 @@ def test_visualize_modes(visualize_url):
         page.goto(visualize_url)
         pieces = page.locator("#board .pieces use")
         api.expect(pieces).to_have_count(29)
-        saved = page.evaluate("localStorage.getItem('ctp.progress.v1')")
+        read_progress = """async () => {
+            const ls = localStorage.getItem('ctp.progress.v1');
+            const name = 'ctp.training' + (window.CTP?.basePath || '');
+            const dbs = await indexedDB.databases();
+            if (!dbs.some(d => d.name === name)) return { ls, idb: null };
+            return await new Promise((resolve, reject) => {
+                const req = indexedDB.open(name);
+                req.onerror = () => reject(req.error);
+                req.onsuccess = () => {
+                    const db = req.result;
+                    const stores = [...db.objectStoreNames];
+                    if (!stores.length) { db.close(); return resolve({ ls, idb: {} }); }
+                    const tx = db.transaction(stores, 'readonly');
+                    const out = {};
+                    for (const s of stores) {
+                        tx.objectStore(s).getAll().onsuccess = e => { out[s] = e.target.result; };
+                    }
+                    tx.oncomplete = () => { db.close(); resolve({ ls, idb: out }); };
+                    tx.onerror = () => { db.close(); reject(tx.error); };
+                };
+            });
+        }"""
+        saved = page.evaluate(read_progress)
 
         # The same session runs with just the three exercise fields and no page UI.
         completed = page.evaluate(r"""async () => {
@@ -105,6 +127,6 @@ def test_visualize_modes(visualize_url):
         assert "Position revealed" in page.inner_text("#position")
         page.click("#solution")
         assert "Solution revealed" in page.inner_text("#feedback")
-        assert saved == page.evaluate("localStorage.getItem('ctp.progress.v1')")
+        assert saved == page.evaluate(read_progress)
         assert not writes and not errors
         browser.close()

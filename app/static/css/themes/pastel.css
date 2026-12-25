@@ -242,3 +242,15 @@
   border: 2px solid var(--line);
   box-shadow: 4px 4px 0 var(--line);
 }
+
+:root[data-ui-theme="pastel"] .training { --progress-fill: #337960; }
+:root[data-ui-theme="pastel"] .tone-1 { --tone: #bedacf; }
+:root[data-ui-theme="pastel"] .tone-2 { --tone: #f7d58a; }
+:root[data-ui-theme="pastel"] .tone-3 { --tone: #cfc7ed; }
+:root[data-ui-theme="pastel"] .tr-path {
+  --progress-fill: var(--text);
+  --bar-bg: rgba(28,26,23,.14);
+  --muted: #443d34;
+}
+:root[data-ui-theme="pastel"] .tr-recent { background: #fff3cd; }
+:root[data-ui-theme="pastel"] .tr-recent small { color: #735008; }

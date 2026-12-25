@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
+<dialog id="run-choice" class="panel-box">
+  <form method="dialog">
+    <p class="eyebrow">Completed collection</p>
+    <h2 id="choice-title"></h2>
+    <p id="choice-last"></p>
+    <p id="choice-best"></p>
+    <p class="small muted" id="choice-parent"></p>
+    <p class="small">Free practice leaves run scores and times unchanged.</p>
+    <div class="btn-row"><button class="btn primary" value="start" id="start-run">New run</button>
+    <button class="btn" value="free" id="free-play">Free practice</button></div>
+  </form>
+</dialog>
 <div class="play-wrap">
   <div class="play-head">
     <div>
@@ -11,7 +23,7 @@
         </span>
         <span class="badge{% if not mode %} hidden{% endif %}" id="filter-badge">{{ filter }}</span>
         <select class="badge filter-select{% if mode %} hidden{% endif %}" id="filter-select" aria-label="Filter this deck">
-          {% for value, label in [('all','all puzzles'), ('new','new only'), ('unsolved','unsolved'), ('wrong','to fix'), ('revealed','revealed'), ('solved','solved'), ('due','due for review')] %}
+          {% for value, label in [('all','all puzzles'), ('new','new only'), ('unsolved','unsolved'), ('failed','failed'), ('solved','solved')] %}
           <option value="{{ value }}" {% if filter == value %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
@@ -20,6 +32,8 @@
       <p class="sub" id="play-subtitle">{{ subtitle }}</p>
     </div>
     <div class="btn-row">
+      <span class="badge blue" id="run-state" aria-live="polite"></span>
+      <button class="btn sm ghost" id="restart-run" hidden>Restart run</button>
       <button class="btn sm" id="browse-deck-head-btn" type="button">Browse set</button>
       <div class="analysis">
         <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
@@ -121,11 +135,11 @@
 
       <div class="session-stats">
         <span>Solved <b id="s-solved">0</b></span>
-        <span>Missed <b id="s-missed">0</b></span>
-        <span>Wrong moves <b id="s-wrong">0</b></span>
+        <span>Failed <b id="s-missed">0</b></span>
+
       </div>
       <p class="help">
-        Drag or click a piece to move. The server checks every move. Wrong moves can be retried.
+        Drag or click a piece to move. Wrong moves can be retried.
         Use ◀ ▶ (or Left/Right arrows) to inspect played moves.
         Right-click drag to draw arrows (Shift/Alt for colors); right-click a square to mark; press C to clear.
       </p>
@@ -140,14 +154,14 @@
     <p class="muted small" id="summary-sub"></p>
     <div class="summary-grid">
       <div class="stat"><div class="n green" id="sum-solved">0</div><div class="l">Solved</div></div>
-      <div class="stat"><div class="n red" id="sum-missed">0</div><div class="l">Missed</div></div>
-      <div class="stat"><div class="n blue" id="sum-accuracy">—</div><div class="l">Accuracy</div></div>
+      <div class="stat"><div class="n red" id="sum-missed">0</div><div class="l">Failed</div></div>
+      <div class="stat"><div class="n blue" id="sum-accuracy">—</div><div class="l">Solve %</div></div>
       <div class="stat"><div class="n purple" id="sum-rating">—</div><div class="l">Rating</div></div>
     </div>
     <ul class="summary-list" id="summary-list"></ul>
     <div class="btn-row" style="margin-top: 20px">
       <a class="btn primary" id="summary-next" href="{{ url('/') }}">Start another set</a>
-      <a class="btn" href="{{ url('/review') }}">Review mistakes</a>
+      <a id="summary-review" class="btn" href="{{ url('/review') }}">Mistake Notebook</a>
       <button class="btn ghost" type="button" id="summary-close">Close</button>
     </div>
   </div>
@@ -159,7 +173,7 @@
       <div>
         <p class="eyebrow" id="deck-browser-eyebrow">Set browser</p>
         <h2 id="deck-browser-title">Jump to any puzzle</h2>
-        <p class="muted small" id="deck-browser-sub">Green = solved · Red = mistake · Grey = unseen</p>
+        <p class="muted small" id="deck-browser-sub">Green = solved · Red = failed · Grey = unseen</p>
       </div>
       <button class="btn sm ghost" type="button" id="deck-browser-close">Close</button>
     </div>

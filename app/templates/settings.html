@@ -54,8 +54,10 @@
 
   <section class="panel-box">
     <h2>Progress data</h2>
+    <p id="backup-info" class="small"></p>
+    <p id="backup-date" class="small" role="status"></p>
     <p class="small muted" style="line-height:1.7; margin-bottom: 16px">
-      The database stores every puzzle state, attempt, session, and rating change.
+      The database stores puzzle results, runs, learning progress and rating history.
       Export before clearing the browser or moving to another machine.
     </p>
     <div class="btn-row" style="margin-bottom: 16px">
@@ -91,14 +93,14 @@
       <div>3.2 · Mixed Ladder: <b style="color:var(--text)">{{ pack_totals.get('p3_2', 0) }}</b> puzzles · {{ manifest.report.part2.min_rating if manifest.report else '—' }}–{{ manifest.report.part2.max_rating if manifest.report else '—' }}</div>
       <div>3.3 · Final Practice Test: <b style="color:var(--text)">{{ pack_totals.get('p3_3', 0) }}</b> puzzles · {{ manifest.report.part3.min_rating if manifest.report else '—' }}–{{ manifest.report.part3.max_rating if manifest.report else '—' }}</div>
       <div>Sample SHA-256: <span class="mono" style="font-size:10px; color:var(--muted)">{{ (manifest.sample_sha256 or '—')[:16] }}…</span></div>
-      <div>Runtime: {% if static_mode %}static browser app · progress saved in localStorage{% else %}local only · no network calls{% endif %}</div>
+      <div>Runtime: {% if static_mode %}static browser app · progress saved in IndexedDB{% else %}local only · no network calls{% endif %}</div>
     </div>
   </div>
 </section>
 
 <script type="module">
 import { readSettings, writeSettings } from "{{ url('/static/js/settings.js') }}?v={{ asset_v }}";
-import { apiJson, clientExportAll, isStaticMode } from "{{ url('/static/js/backend.js') }}?v={{ asset_v }}";
+import { apiJson } from "{{ url('/static/js/backend.js') }}?v={{ asset_v }}";
 
 const fields = {
   uiTheme: document.getElementById("ui-theme"),
@@ -136,11 +138,28 @@ function save() {
 load();
 Object.values(fields).forEach(el => el.addEventListener("change", save));
 
-const exportBtn = document.getElementById("export-btn");
-if (exportBtn && isStaticMode()) {
-  exportBtn.addEventListener("click", (e) => {
-    e.preventDefault();
-    const data = clientExportAll();
+const backupKey = "ctp.last-export:" + window.CTP.basePath;
+const backupDate = document.getElementById("backup-date");
+function showBackupDate() {
+  const time = Number(localStorage.getItem(backupKey));
+  const days = Math.floor((Date.now() - time) / 86400000);
+  backupDate.textContent = !time ? "No backup downloaded in this browser yet." :
+    "Last backup requested here on " + new Date(time).toLocaleDateString() +
+    (days >= 30 ? " · " + days + " days ago. Download a fresh copy." : "");
+  backupDate.style.color = time && days >= 30 ? "var(--red)" : "";
+}
+showBackupDate();
+apiJson("/api/export").then(({tables}) => {
+  const count = tables.collections.filter(r => !r.key.startsWith("trial:") && !["p3_2","p3_3"].includes(r.key))
+    .reduce((n,r) => n + r.data.count,0);
+  document.getElementById("backup-info").textContent =
+    tables.puzzle_state.length + " puzzle records · " + count + " finished collection runs";
+}).catch(err => window.toast(err.message,true));
+
+document.getElementById("export-btn").addEventListener("click", async e => {
+  e.preventDefault();
+  try {
+    const data = await apiJson("/api/export");
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -149,9 +168,11 @@ if (exportBtn && isStaticMode()) {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
-  });
-}
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    localStorage.setItem(backupKey,String(Date.now()));
+    showBackupDate();
+  } catch (err) { window.toast(err.message || "Export failed", true); }
+});
 
 document.getElementById("import-file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
@@ -163,6 +184,7 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    localStorage.removeItem(backupKey);
     window.toast("Progress imported");
     setTimeout(() => location.reload(), 700);
   } catch (err) {
@@ -178,7 +200,7 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
     window.toast("Type RESET to confirm", true);
     return;
   }
-  if (!confirm("Erase every attempt, session, and rating change?")) return;
+  if (!confirm("Erase all puzzle results, runs and ratings?")) return;
   try {
     await apiJson("/api/reset", {
       method: "POST",
@@ -189,6 +211,7 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
       const k = localStorage.key(i);
       if (k && k.startsWith("ctp.resume:")) localStorage.removeItem(k);
     }
+    localStorage.removeItem(backupKey);
     window.toast("Progress erased");
     setTimeout(() => location.reload(), 700);
   } catch (err) {

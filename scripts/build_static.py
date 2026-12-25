@@ -10,7 +10,7 @@ from app import features
 from app.content import admin_state
 from app.content.store import store
 from app.domain import packs
-from app.services import views
+from app.services import deck, views
 from app.templating import APP_DIR, render_html
 from tactics.analysis import build_report as build_category_analysis
 from tactics.config import PART1_TRACKS, ROOT
@@ -43,9 +43,7 @@ def _empty_dashboard(pack_totals: dict[str, int]) -> dict:
                 "total": total,
                 "attempted": 0,
                 "solved": 0,
-                "first_try": 0,
                 "mistakes": 0,
-                "revealed": 0,
             }
             for key, total in pack_totals.items()
         },
@@ -53,15 +51,10 @@ def _empty_dashboard(pack_totals: dict[str, int]) -> dict:
         "solved": 0,
         "attempted": 0,
         "mistakes": 0,
-        "due": 0,
-        "mastered": 0,
-        "attempts": 0,
+        "resolved": 0,
         "accuracy": None,
-        "first_try_rate": None,
         "total_time_ms": 0,
         "rating_history": [],
-        "sessions": [],
-        "recent": [],
     }
 
 
@@ -136,6 +129,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             {"pack": pack, "meta": store.meta(pack), "entries": entries},
         )
 
+    _write_json(data_dir / "trial-pools.json", deck.trial_pools())
     chapters = store.phase1_chapters()
     phase1_chapters_json = {}
     phase1_summary_meta = []
@@ -172,6 +166,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         )
         phase1_cards.append(info)
 
+    _write_json(data_dir / "training.json", deck.training_catalog())
     _write_json(data_dir / "phase1_chapters.json", phase1_chapters_json)
     _write_json(
         data_dir / "meta.json",
@@ -202,7 +197,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "title": "Thematic Learning",
             "subtitle": "13 chapters and drills",
             "href": "/phase1",
-            "progress": {"solved": 0, "total": p1_total},
+            "progress": {"attempted": 0, "total": p1_total},
             "meta": {"actual_lo": 800, "actual_hi": 1900, "count": p1_total},
         },
         {
@@ -218,7 +213,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
             "title": "Apply the Concepts",
             "subtitle": "3000+ puzzles",
             "href": "/phase3",
-            "progress": {"solved": 0, "total": p3_total},
+            "progress": {"attempted": 0, "total": p3_total},
             "meta": {"count": p3_total},
         },
     ]

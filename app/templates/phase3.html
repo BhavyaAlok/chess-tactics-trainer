@@ -1,34 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Apply the Concepts{% endblock %}
+{% block title %}3. Apply the Concepts{% endblock %}
 {% block content %}
-<div class="page-head simple">
-  <div>
-    <p class="eyebrow">Apply the Concepts</p>
-    <h1>Mixed drills &amp; tests.</h1>
+<div class="training" id="training-view" data-pack="{{ pack | default('p3_1') }}">
+  <header class="tr-flex"><h1>3. Apply the Concepts</h1><a class="btn sm" href="{{ url('/stats') }}">Progress</a></header>
+  <div id="tr-content" aria-live="polite">
+    {% for group in sets | default([]) | batch(20) %}
+    <details>
+      <summary>Sets {{ group[0].number }}–{{ group[-1].number }}</summary>
+      {% for s in group %}
+      <a href="{{ url('/play?pack=' ~ pack ~ '&set=' ~ s.number) }}" data-p3-set="{{ s.number }}" data-count="{{ s.count }}"><span>{{ s.label }}</span></a>
+      {% endfor %}
+    </details>
+    {% endfor %}
   </div>
-  <div class="btn-row">
-    <a class="btn sm ghost" href="{{ url('/stats') }}">Progress</a>
-    <a class="btn sm ghost" href="{{ url('/review') }}">Review</a>
-  </div>
-</div>
-
-<div class="choice-grid">
-  {% for s in sections %}
-  {% set pct = (s.solved / s.total * 100) if s.total else 0 %}
-  <a class="choice" data-p3-section="{{ s.pack }}" data-total="{{ s.total }}" href="{{ url(s.href) }}">
-    <div class="choice-top">
-      <span class="choice-label">{{ s.label }}</span>
-      <span class="choice-arrow">→</span>
-    </div>
-    <div class="choice-title">{{ s.title }}</div>
-    <div class="choice-sub">{{ s.sets_count }} sets · {{ s.total }} puzzles</div>
-    <div class="choice-progress">
-      <span data-p3-count>{{ s.solved }} / {{ s.total }}</span>
-      <span>solved</span>
-    </div>
-    <div class="bar {% if s.pack == 'p3_2' %}blue{% elif s.pack == 'p3_3' %}purple{% endif %}"><span data-p3-bar style="width: {{ pct }}%"></span></div>
-    <span class="choice-cta">Open</span>
-  </a>
-  {% endfor %}
 </div>
 {% endblock %}

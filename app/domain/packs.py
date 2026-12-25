@@ -43,7 +43,7 @@ def set_label(pack: str, number: int) -> str:
 # Review lists mix puzzles from every pack; they are shown after a puzzle was
 # attempted, so they behave like a pack that reveals everything.
 MIXED_VIEW = "mixed"
-REVIEW_MODES = ("mistakes", "due", "solved")
+REVIEW_MODES = ("mistakes",)
 
 ORDER_FIELD = {
     P2_1: "curriculum_index",
@@ -75,16 +75,8 @@ PACK_SUBTITLES = {
     P3_2: "Mixed ladder.",
     P3_3: "Final practice test.",
 }
-MODE_TITLES = {
-    "mistakes": "Mistake review",
-    "due": "Due review",
-    "solved": "Solved history",
-}
-MODE_SUBTITLES = {
-    "mistakes": "Puzzles you have missed or revealed.",
-    "due": "Puzzles scheduled by the spaced-repetition ladder.",
-    "solved": "Puzzles you have solved — replay any position anytime.",
-}
+MODE_TITLES = {"mistakes": "Mistake Notebook"}
+MODE_SUBTITLES = {"mistakes": "Solve independently twice to resolve a failure."}
 
 
 def normalize_pack(pack: str | None) -> str | None:

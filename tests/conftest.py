@@ -109,7 +109,7 @@ def live_server(tmp_path_factory):
                         + log_path.read_text(errors="replace")
                     )
                 try:
-                    if httpx.get(base_url + "/", timeout=2).status_code == 200:
+                    if httpx.get(base_url + "/", timeout=2).raise_for_status():
                         break
                 except httpx.TransportError:
                     pass

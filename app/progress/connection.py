@@ -19,57 +19,19 @@ CREATE TABLE IF NOT EXISTS puzzle_state (
     puzzle_id TEXT PRIMARY KEY,
     pack TEXT NOT NULL,
     track TEXT,
-    attempts INTEGER NOT NULL DEFAULT 0,
-    wrong INTEGER NOT NULL DEFAULT 0,
-    wrong_moves INTEGER NOT NULL DEFAULT 0,
-    solved INTEGER NOT NULL DEFAULT 0,
-    revealed INTEGER NOT NULL DEFAULT 0,
-    first_solved_at TEXT,
-    last_seen_at TEXT NOT NULL,
-    last_result TEXT,
-    best_time_ms INTEGER,
-    total_time_ms INTEGER NOT NULL DEFAULT 0,
-    hints INTEGER NOT NULL DEFAULT 0,
-    box INTEGER NOT NULL DEFAULT 0,
-    due_at TEXT,
-    streak INTEGER NOT NULL DEFAULT 0
+    status TEXT NOT NULL CHECK(status IN ('solved','failed')),
+    first_result TEXT CHECK(first_result IN ('solved','failed')),
+    first_time_ms INTEGER,
+    latest_time_ms INTEGER,
+    times_failed INTEGER NOT NULL DEFAULT 0,
+    last_solved_at TEXT,
+    last_played_at TEXT NOT NULL,
+    recovery_count INTEGER NOT NULL CHECK(recovery_count BETWEEN 0 AND 2)
 );
-CREATE INDEX IF NOT EXISTS idx_state_due ON puzzle_state(due_at);
-CREATE INDEX IF NOT EXISTS idx_state_pack ON puzzle_state(pack, track);
-
-CREATE TABLE IF NOT EXISTS attempts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    puzzle_id TEXT NOT NULL,
-    pack TEXT NOT NULL,
-    track TEXT,
-    created_at TEXT NOT NULL,
-    result TEXT NOT NULL,
-    correct INTEGER NOT NULL,
-    first_try INTEGER NOT NULL DEFAULT 0,
-    assisted INTEGER NOT NULL DEFAULT 0,
-    revealed INTEGER NOT NULL DEFAULT 0,
-    wrong_moves INTEGER NOT NULL DEFAULT 0,
-    hints INTEGER NOT NULL DEFAULT 0,
-    time_ms INTEGER,
-    ply INTEGER
-);
-CREATE INDEX IF NOT EXISTS idx_attempts_puzzle ON attempts(puzzle_id);
-CREATE INDEX IF NOT EXISTS idx_attempts_created ON attempts(created_at);
-
-CREATE TABLE IF NOT EXISTS sessions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    pack TEXT,
-    track TEXT,
-    mode TEXT,
-    started_at TEXT NOT NULL,
-    ended_at TEXT NOT NULL,
-    total INTEGER NOT NULL DEFAULT 0,
-    solved INTEGER NOT NULL DEFAULT 0,
-    first_try INTEGER NOT NULL DEFAULT 0,
-    assisted INTEGER NOT NULL DEFAULT 0,
-    elapsed_ms INTEGER NOT NULL DEFAULT 0,
-    rating_before INTEGER,
-    rating_after INTEGER
+CREATE TABLE IF NOT EXISTS collections (
+    key TEXT PRIMARY KEY,
+    revision INTEGER NOT NULL,
+    data TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS rating_history (
@@ -97,8 +59,7 @@ CREATE TABLE IF NOT EXISTS phase0_learn_progress (
 # Every table a learner export contains, in a stable order.
 TABLES = (
     "puzzle_state",
-    "attempts",
-    "sessions",
+    "collections",
     "rating_history",
     "meta",
     "phase0_learn_progress",
@@ -113,9 +74,8 @@ def migrate_legacy_packs(conn: sqlite3.Connection) -> None:
     """Idempotently rename legacy pack keys (p0_*, p1, p2, p3 -> p1_*, p2_1, p3_*)."""
     from app.domain.packs import LEGACY_PACK_MAP
 
-    for table in ("puzzle_state", "attempts", "sessions"):
-        for old, new in LEGACY_PACK_MAP.items():
-            conn.execute(f"UPDATE {table} SET pack = ? WHERE pack = ?", (new, old))
+    for old, new in LEGACY_PACK_MAP.items():
+        conn.execute("UPDATE puzzle_state SET pack = ? WHERE pack = ?", (new, old))
 
 
 def connect() -> sqlite3.Connection:
@@ -129,9 +89,22 @@ def connect() -> sqlite3.Connection:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
             conn.execute("PRAGMA foreign_keys=ON")
-            conn.executescript(SCHEMA)
-            migrate_legacy_packs(conn)
-            conn.commit()
+            # Keep a restorable pre-upgrade copy, including any committed WAL pages.
+            # A separate file lets the previous application read its original schema.
+            if "attempts" in {r["name"] for r in conn.execute("PRAGMA table_info(puzzle_state)")}:
+                from contextlib import closing
+                from uuid import uuid4
+                backup = DB_PATH.with_name(DB_PATH.name + "-v1-" + uuid4().hex + ".bak")
+                with closing(sqlite3.connect(backup)) as old:
+                    conn.backup(old)
+            from .portability import initialize
+            try:
+                with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    initialize(conn, SCHEMA)
+            except Exception:
+                conn.close()
+                raise
             _conn = conn
         return _conn
 

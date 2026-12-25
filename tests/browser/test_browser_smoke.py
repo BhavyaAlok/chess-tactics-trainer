@@ -149,6 +149,7 @@ def test_static_dist_bundle_renders_and_captures_move(browser_page, tmp_path):
         page.goto(f"{base}/")
         page.locator("[data-home-card='phase3']").wait_for(state="visible", timeout=10000)
         page.goto(f"{base}/phase3/2/")
+        page.locator(".tr-band summary").first.click()
         page.locator("[data-p3-set='1']").wait_for(state="visible", timeout=10000)
 
         page.goto(f"{base}/play/?pack=p2_1&track=mate_in_1")
@@ -172,7 +173,7 @@ def test_static_dist_bundle_renders_and_captures_move(browser_page, tmp_path):
         )
         page.goto(f"{base}/review/")
         assert page.locator("#rev-stat-mistakes").inner_text() == "0"
-        assert page.locator("#rev-stat-due").inner_text() == "0"
+        assert page.locator("#rev-stat-due").count() == 0
         assert not errors, errors
     finally:
         server.shutdown()

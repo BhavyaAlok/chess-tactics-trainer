@@ -1,18 +1,17 @@
-"""Reads and writes of learner progress: states, attempts, sessions, rating."""
+"""Reads and writes of learner progress: states, collections, rating."""
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+import json
 
 from app.domain import packs
 
-from . import rating, srs
+from . import rating
 from .connection import fetch_all, fetch_one, now_iso, transaction
 
 STATE_COLUMNS = (
-    "puzzle_id", "pack", "track", "attempts", "wrong", "wrong_moves", "solved",
-    "revealed", "first_solved_at", "last_seen_at", "last_result", "best_time_ms",
-    "total_time_ms", "hints", "box", "due_at", "streak",
+    "puzzle_id", "pack", "track", "status", "first_result", "first_time_ms",
+    "latest_time_ms", "times_failed", "last_solved_at", "last_played_at", "recovery_count",
 )  # fmt: skip
 
 
@@ -71,42 +70,6 @@ def _upsert_state(conn: sqlite3.Connection, state: dict) -> None:
     )
 
 
-def _insert_attempt(
-    conn: sqlite3.Connection,
-    *,
-    state: dict,
-    stored_result: str,
-    clean_solve: bool,
-    wrong_moves: int,
-    hints: int,
-    elapsed_ms: int,
-    ply: int,
-) -> None:
-    conn.execute(
-        """
-        INSERT INTO attempts (
-            puzzle_id, pack, track, created_at, result, correct, first_try,
-            assisted, revealed, wrong_moves, hints, time_ms, ply
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            state["puzzle_id"],
-            state["pack"],
-            state["track"],
-            state["last_seen_at"],
-            stored_result,
-            int(clean_solve),
-            int(clean_solve),
-            0,
-            int(stored_result == "revealed"),
-            max(0, wrong_moves),
-            max(0, hints),
-            max(0, elapsed_ms),
-            ply,
-        ),
-    )
-
-
 def _rate_first_completion(
     conn: sqlite3.Connection,
     *,
@@ -127,7 +90,7 @@ def _rate_first_completion(
     conn.execute(
         "INSERT INTO rating_history(created_at, rating, delta, puzzle_id, puzzle_rating) "
         "VALUES (?, ?, ?, ?, ?)",
-        (state["last_seen_at"], after, delta, state["puzzle_id"], puzzle_rating),
+        (state["last_played_at"], after, delta, state["puzzle_id"], puzzle_rating),
     )
     return before, after, delta
 
@@ -145,55 +108,34 @@ def record_completion(
     result: str,
     first_try: bool,
     elapsed_ms: int,
-    hints: int,
-    wrong_moves: int,
-    ply: int,
     puzzle_rating: int,
+    changes: list[dict] | None = None,
+    practice_only: bool = False,
 ) -> dict:
-    """Record one completed puzzle. Returns the new state and rating change.
-
-    A puzzle counts as solved only when completed cleanly (no wrong moves or
-    hints). Any wrong move, hint, or reveal records a mistake (box 1, due
-    immediately) and scores 0.0 in Elo on the first ever completion.
-    The user rating changes only on the first ever completion of a puzzle, so
-    replaying solved puzzles cannot inflate it. Phase 0 is never rated.
-    """
     clean_solve = result == "solved" and first_try
-    stored_result = "missed" if (result == "solved" and not first_try) else result
-
+    stored_result = "solved" if clean_solve else "failed"
     with transaction() as conn:
-        row = conn.execute(
-            "SELECT * FROM puzzle_state WHERE puzzle_id = ?", (puzzle_id,)
-        ).fetchone()
-        old = dict(row) if row else None
-
-        state = srs.next_state(
-            old,
-            puzzle_id=puzzle_id,
-            pack=pack,
-            track=track,
-            clean_solve=clean_solve,
-            stored_result=stored_result,
-            elapsed_ms=elapsed_ms,
-            hints=hints,
-            wrong_moves=wrong_moves,
-            now=datetime.now(timezone.utc),
+        apply_changes(conn, changes or [])
+        if practice_only:
+            return {}
+        old = get_state(puzzle_id) or {}
+        now = now_iso()
+        failures = old.get("times_failed", 0)
+        state = dict(
+            puzzle_id=puzzle_id, pack=pack, track=track, status=stored_result,
+            first_result=old.get("first_result", stored_result),
+            first_time_ms=old.get("first_time_ms", elapsed_ms), latest_time_ms=elapsed_ms,
+            times_failed=failures + int(not clean_solve),
+            last_solved_at=now if clean_solve else old.get("last_solved_at"),
+            last_played_at=now,
+            recovery_count=min(2, old.get("recovery_count", 0) + 1) if failures and clean_solve else 0,
         )
         _upsert_state(conn, state)
-        _insert_attempt(
-            conn,
-            state=state,
-            stored_result=stored_result,
-            clean_solve=clean_solve,
-            wrong_moves=wrong_moves,
-            hints=hints,
-            elapsed_ms=elapsed_ms,
-            ply=ply,
-        )
-
+        if not changes:
+            _put_meta(conn, "extra_ms", str(int(get_meta("extra_ms", "0")) + elapsed_ms))
         before = after = _current_rating(conn)
         delta = 0
-        first_completion = old is None or old["attempts"] == 0
+        first_completion = not old
         if first_completion and packs.is_rated(pack):
             before, after, delta = _rate_first_completion(
                 conn,
@@ -211,61 +153,28 @@ def record_completion(
     }
 
 
-# ----------------------------------------------------------------- sessions
+def apply_changes(conn, changes):
+    """Reject stale tabs before overwriting a collection. Called inside a transaction."""
+    from fastapi import HTTPException
+    from .portability import validate_collection
+    for change in changes:
+        try:
+            validate_collection(change)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        key, revision = change["key"], change["revision"]
+        row = conn.execute("SELECT revision FROM collections WHERE key=?", (key,)).fetchone()
+        if (row[0] if row else 0) != revision:
+            raise HTTPException(409, "Progress changed in another tab. Reload to continue.")
+        conn.execute("INSERT OR REPLACE INTO collections VALUES (?,?,?)",
+                     (key, revision + 1, json.dumps(change["data"], separators=(",", ":"))))
 
 
-def record_session(
-    *,
-    pack: str | None,
-    track: str | None,
-    mode: str,
-    started_at: str,
-    total: int,
-    solved: int,
-    first_try: int,
-    assisted: int,
-    elapsed_ms: int,
-) -> int:
-    current = user_rating()
-    with transaction() as conn:
-        cur = conn.execute(
-            """
-            INSERT INTO sessions (
-                pack, track, mode, started_at, ended_at, total, solved,
-                first_try, assisted, elapsed_ms, rating_before, rating_after
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                pack, track, mode, started_at, now_iso(), total, solved,
-                first_try, assisted, elapsed_ms, current, current,
-            ),
-        )  # fmt: skip
-        return int(cur.lastrowid)
-
-
-# ------------------------------------------------------------ review queues
-
-
-def _state_list(where: str, order: str, limit: int, args: tuple = ()) -> list[dict]:
-    rows = fetch_all(
-        f"SELECT * FROM puzzle_state WHERE {where} ORDER BY {order} LIMIT ?",
-        (*args, limit),
-    )
-    return [dict(r) for r in rows]
-
-
-def mistakes(limit: int = 500) -> list[dict]:
-    return _state_list("wrong > 0 AND solved = 0", "last_seen_at DESC", limit)
-
-
-def due_list(limit: int = 2000) -> list[dict]:
-    return _state_list(
-        "due_at IS NOT NULL AND due_at <= ?", "due_at ASC", limit, (now_iso(),)
-    )
-
-
-def solved_list(limit: int = 1000) -> list[dict]:
-    return _state_list("solved = 1", "last_seen_at DESC", limit)
+def mistakes(limit: int = 100000) -> list[dict]:
+    return [dict(r) for r in fetch_all(
+        "SELECT * FROM puzzle_state WHERE times_failed > 0 AND recovery_count < 2 "
+        "ORDER BY times_failed DESC, last_played_at DESC LIMIT ?", (limit,)
+    )]
 
 
 # ------------------------------------------------------------------ phase 1
