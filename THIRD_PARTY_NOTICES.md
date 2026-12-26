@@ -36,6 +36,53 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Additional 3D piece sets (`walnut`, `deco`)
+
+Compressed packed binary meshes and resized JPEG PBR textures under
+`app/static/vendor/chess3d/`, converted from:
+- *3D Chess Sets Pack 1* — Art Deco set (`deco`)
+- *3D Chess Pieces Pack (low-poly LOD)* — Boxwood & Walnut Staunton (`walnut`)
+
+Both generated with polyy.ai and released under **CC0 1.0 Universal**
+(Public Domain Dedication) — <https://creativecommons.org/publicdomain/zero/1.0/>
+
+## Three.js
+
+Vendored under `app/static/vendor/three/` (version 0.169.0).
+
+Copyright © 2010-2024 three.js authors (<https://threejs.org/>)
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+## Staunton 3D chess pieces
+
+Packed binary meshes at `app/static/vendor/staunton/` converted from
+`clarkerubber/Staunton-Pieces` (<https://github.com/clarkerubber/Staunton-Pieces>).
+
+Copyright (c) 2014 clarkerubber
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
 ## chess.js
 
 Vendored at `app/static/vendor/chess.js` (version 1.4.0).

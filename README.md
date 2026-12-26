@@ -335,6 +335,23 @@ UCI move before writing output.
 - **Interface themes:** modular CSS (`app/static/css/base.css` + `themes/*.css`)
   supports **Retro Pastel** (default), **Windows XP**, **Dark**, **Light**, and
   **Classic 90s** from **Settings** (applied immediately without refresh).
+- **Optional 3D board:** defaults to **2D** (zero 3D assets downloaded until
+  enabled). Toggle **3D board** on `/play`, `/visualize/play`, or in
+  **Settings** to use the lazy-loaded Three.js WebGL board everywhere except
+  learning chapters (`/phase1/<track>`), `/admin/phase1`, and the side-by-side
+  Visualize tutorial, which stay strictly 2D.
+  - **Board themes:** **Classic Wood** (mottled maple & walnut with Greek-key
+    inlaid frame) and **Tournament Green** (sage-cream & forest green).
+  - **Piece sets:** **Classic Staunton · Wood** (`1.0 MB`, MIT), **Boxwood &
+    Walnut · Inlay** (`1.5 MB`, CC0), and **Art Deco · Ivory & Onyx** (`2.8 MB`,
+    CC0), loaded individually on demand from `app/static/vendor/`.
+  - **Controls:** left-click a piece to move/drag (shows dots on empty squares
+    and blue capture rings around occupied targets); left-click drag empty space
+    or off-board to orbit; scroll to zoom; right-click drag for darker 3D arrows
+    (`Alt` blue, `Shift` red, `Shift+Alt` orange, plain green) and right-click
+    a square for circle markers; **`3D | Top | Low | My View ▾`** saves and
+    loads your custom angle (mirrored cleanly when flipping sides, and flipping
+    preserves your zoom/tilt).
 - **Hint** draws the next move. **Solution** plays the remaining line. Either
   action, a wrong legal move or a timeout records a failure once for that visit.
   You can continue to play afterwards.
@@ -666,7 +683,7 @@ python -m pytest -q -m "browser or not browser"
 | --- | --- |
 | `tests/test_core.py` | Pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo and two-solve recovery, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, and static bundle build. |
 | `tests/test_visualize_data.py` | Phase V (`pv_0`/`pv_1`) uniqueness, rating bands, ply schedules, shuffled sets, and full replay legality of every lead-in history. |
-| `tests/browser/` | Playwright Chromium tests (`test_browser_smoke.py`, `test_runs.py`, `test_visualize.py`, excluded by default in `pytest.ini`) across FastAPI and a static site mounted under `/tactics`: board rendering, moves, hints, Phase 1 boards, runs, replays, migration, cross-mode imports, failed import rollback, stale writes, recovery, trial isolation, filtered review, grouped sets, Visualize modes/assists/`depth = 0`/tag reveal, and theme layouts. |
+| `tests/browser/` | Playwright Chromium tests (`test_browser_smoke.py`, `test_runs.py`, `test_visualize.py`, `test_board3d.py`, excluded by default in `pytest.ini`) across FastAPI and a static site mounted under `/tactics`: board rendering, moves, hints, Phase 1 boards, runs, replays, migration, cross-mode imports, failed import rollback, stale writes, recovery, trial isolation, filtered review, grouped sets, Visualize modes/assists/`depth = 0`/tag reveal, theme layouts, and the opt-in 3D board (default 2D/sticky 3D, strict 2D learning chapters, piece sets & themes, orbit, `My View ▾` save/load/flip, capture rings, and arrows/circles). |
 
 Every fixture that boots the app points the progress database and admin state at
 temporary files (see `tests/conftest.py`), so tests never modify
@@ -676,6 +693,8 @@ just to test migration.
 
 ### Verification notes
 
+The 2026-12-26 `feat/3d-board` update (merged to `dev`) passed **70 tests**
+(30 core tests and 40 Chromium browser tests, including `test_board3d.py`).
 The 2026-12-25 release (including Phase V Visualize) passed **67 tests** (30
 core tests and 37 Chromium tests) across FastAPI and static `/tactics` subpath
 builds. A separate layout check exercised 185 collections at 320, 390, 1024 and

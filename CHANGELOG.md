@@ -2,6 +2,24 @@
 
 Notable changes to Chess Tactics Player, newest first.
 
+## 2026-12-26
+
+### Opt-in 3D chess board (`Three.js` + CC0/MIT piece sets)
+
+- **Added lazy-loaded WebGL 3D board across all trainers** (`app/static/js/board3d.js`, integrated via `Board3DProxy` inside `createBoard()` in `app/static/js/board_utils.js`). Zero bytes are fetched in default **2D** mode, and no new Python/Node runtime dependencies or build step are required.
+- **Default 2D, persistent 3D, learning stays strictly 2D.** Fresh browsers start in 2D; toggling **3D board** on `/play`, `/visualize/play`, or `/settings` persists `board3d: true` in `localStorage` so every non-learning trainer opens in 3D automatically. Learning chapters (`/phase1/<track>`), `/admin/phase1`, and the side-by-side Visualize tutorial (`visualize_demo.js`) stay locked to 2D (`force2d: true`).
+- **2 board themes & 3 selectable piece sets in Settings:**
+  - **Board themes (`board3dTheme`):** **Classic Wood** (mottled maple & dark walnut veneer with figured burl frame, Greek-key corner inlays, and inlaid coordinates) and **Tournament Green** (sage-cream & deep forest-green squares with matching slate-forest frame and backdrop).
+  - **Piece sets (`pieces3d`):** **Classic Staunton · Wood** (`staunton`, MIT, `1.0 MB`), **Boxwood & Walnut · Inlay** (`walnut`, CC0, `1.5 MB` — dead unused LOD vertices stripped from `7.0 MB`), and **Art Deco · Ivory & Onyx** (`deco`, CC0, `2.8 MB`). All assets vendored locally under `app/static/vendor/` with notices in `THIRD_PARTY_NOTICES.md`.
+- **Natural matte-satin lighting & controls:**
+  - Soft balanced studio lighting with ~10% oil-rubbed polish so both White and Black perspectives stay legible without glare.
+  - **Left-click on any piece** moves/drags (keeps orbit locked even during the brief checking/reply window so rapid holds never spin the board); **left-click drag on empty squares/off-board** orbits; **scroll** zooms.
+  - **Right-click annotations** matching 2D (`Shift` red, `Alt`/`Cmd` blue, `Shift+Alt` orange, plain green) draw bold, darker 3D arrows with live drag previews and toggle circle ring markers on single right-click.
+  - **Capture helper rings** (`marker-bevel`) wrap occupied/capture target squares while empty legal targets show `marker-dot`, matching 2D `Markers.js`.
+- **Camera presets & `My View ▾` dropdown:** compact top-right HUD (`3D | Top | Low | My View ▾`) lets you **Save current** / **Load saved** custom view in `localStorage` (`ctp.board3d.customView`, mirrored automatically by side). Flipping the board preserves the current zoom, tilt, and relative horizontal angle.
+- **Fixed last move rendering on solve in 3D:** `play.js` now always updates and animates `v.fen_after` on `/play` in 3D mode even when `previewFen === v.fen_after` before showing `"Solved!"`.
+- **Tests:** added `tests/browser/test_board3d.py` covering default 2D, sticky 3D, strict 2D learning chapters, Settings options & asset loading, left-drag orbit, `My View ▾` save/load/flip persistence, capture markers, arrows/circles, and `setPosition` on solve. Full suite passes (**30** core + **40** Chromium browser tests).
+
 ## 2026-12-25
 
 ### Visualize live move banner
