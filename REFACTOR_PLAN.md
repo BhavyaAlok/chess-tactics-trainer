@@ -1,0 +1,303 @@
+# Chess Tactics Player · Refactor plan
+
+**Decision** — JavaScript will be the sole gameplay engine in both the local app and the static site. Python will continue to prepare and serve content, run Admin tools and persist local progress in SQLite.
+
+**Scope** — This is a planning checkpoint on `maintainability-updates`. Every task in the new pass starts at `NotStarted`. The [refactor log](#refactor-log) records the earlier working tree and audit separately. This document does not implement the migration.
+
+## 1. What should remain
+
+A learner should get the same moves, feedback, timing, scoring, resume position and progress export from the same actions in either runtime. The engine must be usable without a browser DOM, FastAPI, a database or a running clock. The board presents a position and reports user input. It cannot decide whether a puzzle was solved.
+
+| Responsibility | Owner after migration | Boundary |
+| --- | --- | --- |
+| Chess rules | Browser JavaScript using vendored `chess.js` | Setup move, position replay, legal moves, promotions, alternative mates, replies, hints, solution and analysis links |
+| Training decisions | Shared JavaScript | Deck membership, visibility, visit outcome, Elo, mistake recovery, timers, run history, trials, set aggregation and progress summaries |
+| Interaction | Play, Learning and Visualize controllers | Controls, board rendering, gestures, annotations, feedback and mode-specific interactions |
+| Content access | Two thin readers with the same data contract | Local reads from the effective curated catalog. Static reads versioned JSON under the configured base path. |
+| Progress access | SQLite through FastAPI or browser IndexedDB | Read snapshots, compare revisions, commit a complete change atomically, import, export and reset |
+| Content quality | Python, `python-chess` and offline scripts | Validate authored positions and lines, prepare lessons and histories, administer replacements, generate packs and build Pages |
+| Preferences | Browser `localStorage` | Keep UI preferences separate from learner progress. Retain scoped exit recovery for timer deltas. |
+
+### Why this split
+
+This is an offline single-player trainer. There is no competitive score authority to protect. A learner can inspect the solution or change a local score. Accept that trade-off. Keep solutions out of the visible interface until allowed, and keep unpublished material, private Admin state and filesystem details out of learner payloads. Local delivery of solution data is an intentional change.
+
+Keep the persistence boundary strict. It must reject malformed writes, unsupported versions, invalid keys, stale revisions and incomplete transactions. It must never replay chess moves, decide whether a hint failed a visit, recalculate Elo or choose which puzzle comes next. Browser validation gives immediate feedback. SQLite must independently enforce storage integrity even when called directly.
+
+The costs are a JavaScript dependency for local gameplay, migration of Python gameplay tests, loading solution data locally and more browser work. Measure startup, payload size and interaction latency on mobile. Preserve offline operation without a CDN, a new runtime server or a mandatory frontend build chain. A future competitive product would need a separate trust decision.
+
+### Simplification rules
+
+- Delete unused paths before extracting shared code. Search imports, route registration, string lookups, templates, generated HTML, public URLs and tests before declaring code dead.
+- Keep one owner for each rule. A small amount of mode-specific presentation is preferable to a shared controller full of mode checks.
+- Prefer pure functions, ordinary data and explicit inputs. Add an interface only where two real implementations need it.
+- Preserve learner data, curated content, keyboard and mobile behaviour, accessibility, saved preferences and supported links. Preserve documented behaviour when the old implementations disagree.
+- Measure deleted production code separately from tests, documentation, generated data and vendored assets. The earlier 15–25% estimate is exploratory. Never trade correctness or clarity for a line count.
+
+## 2. Audit findings and regression work
+
+The four defects below were reproduced in isolated simulations of the current code. These are starting observations for regression tests. They do not establish that any real learner's database was damaged.
+
+### B01 · A delayed save marks the next puzzle as recorded — NotStarted
+
+**Impact** — A completed or failed puzzle can suppress the next puzzle's score and give it the previous visit's elapsed time.
+
+**Evidence** — `visualize.js` calls `training.send()` without waiting before navigation. `Training.begin()` replaces mutable visit fields. The previous request later sets `this.saved` and `this.recorded` in `training.js`. In the simulation, A failed at 12,000 ms. B opened before A's save resolved. B then had `recorded=true` and `saved=12000` even though only A had a result.
+
+**Work** — Give each visit a distinct identity, including repeat visits to the same ID. Capture the identity, elapsed time and intended action when enqueuing work. Serialize commits in revision order. Adopt committed collection updates without copying stale visit fields onto a new visit. Make navigation wait for pending outcomes or explicitly isolate them. On failure, keep the unsaved action visible and retryable.
+
+**Proof** — Hold A's save open, navigate to B, resolve A, then solve B. Assert two correctly attributed outcomes, correct deltas and no duplicate score. Repeat for a hint, rapid double navigation, A → B → A, a rejected save and a delayed timer checkpoint.
+
+### B02 · Visualize loses time on tab hide and stops checkpointing — NotStarted
+
+**Impact** — Active time can disappear, the displayed timer can freeze and later checkpoints may never fire.
+
+**Evidence** — `currentElapsed()` in `visualize.js` discards the running segment when `document.hidden` is already true. `stopTimer()` clears the interval. The visible handler restores the timestamp alone. In a fake-clock run, 12 visible seconds produced a zero checkpoint. After two hidden seconds and three more visible seconds the clock showed 3 seconds instead of 15, with no live interval.
+
+**Work** — Use one monotonic clock with accumulated milliseconds and a running timestamp. Pause by accumulating the current segment exactly once. Resume both display updates and persistence scheduling. Honor each mode's start trigger and stop at review. Guard repeated hide, page exit and page restoration.
+
+**Proof** — Reproduce the 12 + 2 hidden + 3 case. Assert 12 seconds persisted at hide, 15 displayed after return and another checkpoint after five active seconds. Repeat with prior saved time, multiple pauses, a cold hidden tab and a completed puzzle.
+
+### B03 · Static import accepts progress that loses results — NotStarted
+
+**Impact** — A malformed backup can replace usable progress and make later results disappear on serialization.
+
+**Evidence** — `database.js` accepts arrays as `active.results` and `active.pending` because they pass truthiness and `Object.values` checks. `app/progress/portability.py` rejects them. A result assigned to a puzzle ID on an array disappeared after a JSON round trip.
+
+**Work** — Require actual record objects for maps, arrays for sequences and valid values for each field. Validate before clearing any destination. Use a common fixture corpus for both stores, including `null`, missing fields, duplicate primary keys, unknown tables, invalid timestamps, negative durations, malformed histories and unsupported versions. Distinguish unknown historical time from zero.
+
+**Proof** — Seed progress, import each bad file and compare the complete before/after snapshots. Require a useful error and no partial replacement. Import a valid backup, play, export and re-import in the other runtime. Check that every result survives.
+
+### B04 · Different spellings of a set can complete a cycle early — NotStarted
+
+**Impact** — The same set can count twice while a different set is never played.
+
+**Evidence** — `play.js` retains the query string spelling. Deck lookup interprets a number, but `collectionKey()` and the parent results map in `runs.js` use the original value. Completing sets 1–122 and then `01` archived a Mixed Ladder cycle with 1,095 scored puzzles instead of 1,101.
+
+**Work** — Parse once at the navigation boundary. Canonicalize valid decimal aliases such as `01` to `1`. Reject partial numbers, zero, negative, fractional and out-of-catalog values. Use the canonical identity for links, resume, child rows, parent results and imports. Complete a cycle only when its required set identities are present. Do not trust a raw key count.
+
+**Existing saves** — Detect collisions before rewriting any key. Preserve the original backup. Merge only when the outcome is unambiguous. Flag conflicting frozen scores or already archived summaries that cannot be reconstructed. Never fabricate a missing score or silently overwrite either record.
+
+**Proof** — Test local and static deep links, reloads and imported aliases. Replaying `01` must leave set 123 outstanding. Finishing 123 must archive exactly once. Test both cycle packs and a smaller synthetic catalog.
+
+### Additional risks to verify
+
+| ID | Status | Investigation and acceptance condition |
+| --- | --- | --- |
+| B05 | NotStarted | Force `Training.open()` to reject in Visualize. The current catch logs and clears `training`. Show a persistent failure with retry or an explicit choice of untracked practice. Never imply that unsaved scores are durable. |
+| B06 | NotStarted | Navigate before a five-second checkpoint using Jump, Next, Previous, mode change, restart and exit. Check whether time is lost. Flush the outgoing visit before replacing it, including lifetime-only time on replay. Preserve Visualize's interaction-based timer start. |
+| B07 | NotStarted | Compare Python `round` and JS `Math.round` on representative ratings, positive and negative half values and both rating bounds. Identify reachable differences. Specify one rule in JS, test it and leave existing Elo history intact. |
+
+## 3. Execution order and work packages
+
+Start by pinning behaviour and reproducing defects. Fix progress hazards before broad deletion. Migrate one complete learner flow at a time. Keep the existing application runnable after each commit. Proposed module names below describe responsibilities and may be folded into existing files.
+
+### A. Baseline and test harness
+
+| ID | Status | Work and evidence |
+| --- | --- | --- |
+| A1 | NotStarted | Record the actual starting commit and working-tree changes before implementation. The earlier cleanup lives in the working tree when this plan is written. Keep its code and data changes separate from this planning commit. |
+| A2 | NotStarted | Inventory callers of `apiJson`, `staticRequest`, FastAPI learner routes, Python game and rating helpers, Jinja context fields and static JSON keys. Map each to a JS operation, a retained storage/content call or deletion. Include tests, redirects and Admin consumers. |
+| A3 | NotStarted | Add dependency-light JS unit tests using the Node test runner and ES modules where practical. Import production functions directly. Inject time, randomness and deferred storage promises. Avoid DOM mocks for pure rules. Keep browser tests for actual interaction and persistence. |
+| A4 | NotStarted | Capture small deterministic fixtures for all modes, old saves, changed catalog IDs, special chess moves, malformed backups and failures. Compare existing Python and JS outputs while both exist. Record intentional corrections separately from parity expectations. |
+| A5 | NotStarted | Establish baseline page count, asset sizes, requests per puzzle, startup reads, test counts and first-party LOC. Run against temporary progress, Admin state and build directories. Never use live learner data as test input. |
+
+### B. Stabilize visits and remove obvious waste
+
+| ID | Status | Work and evidence |
+| --- | --- | --- |
+| B8 | NotStarted | Land B01–B04 with failing-then-passing tests. Resolve B05–B07 with evidence. Keep fixes small enough to isolate from later architecture changes. |
+| B9 | NotStarted | Trace `home_cards()`, `phase2_overview()`, `phase1_summary()` and their exports. Remove uncalled branches and any inputs that become unused. Preserve the chapter progress map and Admin reporting where consumed. |
+| B10 | NotStarted | Check `pack_nav_url()`, `app.state.phase1_totals`, `app.state.track_meta`, `SQUARE_SIZE`, `MIN_SOLVER_MOVES` and `ATTACKING_THEMES`. Remove only confirmed orphans. Check dynamic registrations and script callers. |
+| B11 | NotStarted | Retire `pre_index` from Python public data, static serialization and JS projection after checking compatibility. Audit `active_ids`, track metadata, duplicated totals and hidden Visualize history/line elements. Replace tests that merely check hidden placeholders with assertions on the visible Moves table. Keep fields used by migrations or installed clients until their compatibility path is covered. |
+
+### C. One catalog, one pack registry
+
+| ID | Status | Work and evidence |
+| --- | --- | --- |
+| C1 | NotStarted | Define one declarative registry for canonical IDs, aliases, phase, title, code, badges, links, ordering, grouping, visible fields, rating policy and supported modes. Separate authored metadata from computed counts. Preserve the distinction between lesson examples, scored sets, trials, notebook and prototype. |
+| C2 | NotStarted | Have local and static content readers consume the same serialized catalog derived from the registry and effective packs. Resolve Admin swaps, custom positions and learner-visible notes before publishing. Keep draft concepts, private notes and local-only prototype histories out of Pages. |
+| C3 | NotStarted | Derive set IDs, counts, position ranges and band labels from the data. Remove repeated `123`, `180`, `36` and modulo assumptions. Centralize trial size, source bands, history retention and rating parameters in their owning rules. |
+| C4 | NotStarted | Replace regex checks of mirrored Python/JS constants with contract tests of actual generated data. Add a tiny synthetic standard pack and verify ordering, routing, filtering, badges, rating visibility, dashboard links and resume without a new branch in each consumer. |
+| C5 | NotStarted | Load only relevant catalogs, decks and histories. Test root and subpath URLs, disabled features, cache invalidation across updates, missing files and offline loading. Check that an old HTML page cannot silently combine incompatible catalog and JS versions. |
+
+### D. Extract the JavaScript gameplay engine
+
+| ID | Status | Work and evidence |
+| --- | --- | --- |
+| D1 | NotStarted | Extract the pure parts of `backend.js` before changing callers. Use the vendored chess library for FEN, orientation, move application, legality, SAN and checkmate. Keep engine code independent of `window`, fetch, DOM, SQLite, IndexedDB and browser storage. |
+| D2 | NotStarted | Specify the puzzle contract. Distinguish source FEN, opponent setup move, learner start FEN, solver ply, reply ply and review cursor. Test first and final ply, malformed input, castling, en passant, promotion, underpromotion, legal wrong moves, alternate mates and faster mates. A rejected move leaves the position unchanged. |
+| D3 | NotStarted | Expose direct operations such as `attempt(move)`, `hint()`, `reveal()` and `next()`. Return explicit results and proposed state changes. Generate hints, review frames and analysis links from one replay path. A correct intermediate move advances play without recording a completion. |
+| D4 | NotStarted | Centralize deck ordering, filter behaviour, learner-facing puzzle projection, hidden tags/ratings, mistake selection and stable trial draws. Apply filters to navigation without reducing the underlying run's required membership. Keep the IDs of unfinished trial draws through upgrades and backups. |
+| D5 | NotStarted | Move visit scoring and lifetime progress into JS. Record the first legal mistake, hint, solution or applicable timeout once. Subsequent help or a finish on that visit cannot score twice. Preserve skip, free practice, trial isolation and two independent clean solves for notebook recovery. Use the first lifetime rated outcome for Elo. |
+| D6 | NotStarted | Retain `runs.js` as the starting point for run projection. Preserve first three and latest four summaries, personal bests, first-vs-latest results, correct-only time, unknown mixed historical durations, changed puzzle IDs and independent replays. Do not average percentages when weighted counts are available. |
+| D7 | NotStarted | Keep Visualize's blind/frozen study, lead-in, assisted reveals and replay in `visualize/session.js`. Reuse chess position and outcome primitives where semantics agree. Learning remains unrated with independent example completion. The local prototype never writes progress. |
+
+### E. Separate storage and content from gameplay
+
+**Proposed call flow**
+
+1. Resolve a canonical selection against the catalog. Fetch the needed content and progress snapshot.
+2. Start a visit with its own identity and timing state. The engine takes a user action and produces feedback plus a proposed change.
+3. If persistence is required, submit a single change with expected revisions. Include affected puzzle state, collection rows, parent summary, rating metadata and history together where relevant.
+4. Commit all changes or none. On success adopt the committed version. On conflict retain the user's context and offer a reload. On an uncertain response, reconcile before retrying so the same action cannot apply twice.
+5. Render the result. Never attach late feedback, a saved timestamp or a completion flag to a different visit.
+
+| ID | Status | Work and evidence |
+| --- | --- | --- |
+| E1 | NotStarted | Define narrow content operations for catalog, pack, lesson and Visualize data. Local FastAPI serves effective content. Static Pages reads bundled files. Give both the same success, missing-content and unsupported-version behaviour. |
+| E2 | NotStarted | Specify progress operations for snapshot, atomic commit, lesson completion, export, validated import and confirmed reset. Select the runtime once at startup. Keep `apiJson` or fetch inside local transport and Admin code only where an HTTP call actually exists. |
+| E3 | NotStarted | Adapt `database.js` to accept prepared changes. Remove its outcome and Elo decisions after D5. Keep IndexedDB transactions, per-record writes, store selection, durable completion callbacks and handling of blocked upgrades, quota errors and aborted writes. |
+| E4 | NotStarted | Adapt `app/progress/repository.py`, `connection.py` and learner routes to persist prepared mutations in one SQLite transaction. Restrict accepted operations, tables, fields and types. Reject invalid record identities and conflicting revisions without recomputing gameplay. Do not expose a generic SQL or arbitrary table-write endpoint. |
+| E5 | NotStarted | Test simultaneous writes to different collections sharing a puzzle or the same rating. Collection revisions alone may miss those conflicts. Choose the smallest revision or compare-and-swap scheme that covers all affected records. Verify stale tabs, duplicate submissions, delayed responses, restart and reset while a save is pending. |
+| E6 | NotStarted | Maintain v2 interchange for `puzzle_state`, `collections`, `rating_history`, `meta` and `phase0_learn_progress`. Preserve nullable historical values, stable IDs, aliases, sample IDs and timestamps. Use common contract fixtures for both adapters. Keep unavoidable database schema checks separate from gameplay policy. |
+| E7 | NotStarted | Preserve v1 upgrades, SQLite backups including committed WAL data, and legacy browser progress until a successful commit. Make conversion idempotent. Keep physical database upgrades in Python. Route learner history interpretation through shared JS where feasible and document any transitional migration code and its retirement condition. |
+| E8 | NotStarted | Keep preferences independent from progress. Scope exit recovery to the site and revision. Clear stale exit records on reset or replacement. Recover only a timer delta, never a score. Preserve backup reminders and user confirmation before replacing progress. |
+
+### F. Unify trainer behaviour and migrate callers
+
+| ID | Status | Work and evidence |
+| --- | --- | --- |
+| F1 | NotStarted | Build on `training.js`, `runs.js`, `board_utils.js` and `trainer_chrome.js`. Share opening, beginning a visit, pausing, checkpointing, grading, leaving, resuming, restarting and disposing. Keep menus, layout and mode-specific moves outside the persistence queue. |
+| F2 | NotStarted | Use one timer implementation with explicit start policies. Play starts on puzzle load. Visualize starts on interaction. Count visible active time and replay/notebook lifetime time as documented. Exclude trials and hidden time. Pause on exit, reconcile on page restoration and prevent multiple intervals after remount. |
+| F3 | NotStarted | Migrate standard Play in both runtimes as one slice. Replace simulated HTTP attempts with engine calls. Verify wrong moves, hint, solution, promotion, filters, skip, jump, auto-next, score display and the full run-choice flow before removing its old branch. |
+| F4 | NotStarted | Migrate Learning and Visualize in both runtimes. Keep multiple lesson boards isolated. Reuse the Visualize board mount when switching 2D/3D without re-registering listeners, resetting time or recording another result. Test navigation during pending saves and assisted review. |
+| F5 | NotStarted | Move notebook, trial, settings, backup and progress callers onto the shared operations. Keep trial samples stable across replays, trial-only reset and four source bands. Preserve the current exclusion of Visualize failures from normal-board notebook drills. |
+| F6 | NotStarted | Remove the fake route dispatcher in `backend.js` once callers are migrated. A static gameplay action must never construct a pretend request, stringify an HTTP body or parse an internal URL just to call another JS function. Test the static site with all `/api/` requests blocked. |
+
+### G. Render progress once and retire the Python gameplay paths
+
+| ID | Status | Work and evidence |
+| --- | --- | --- |
+| G1 | NotStarted | Use one dashboard projection for home, drills, practice, Apply, notebook and stats. Reuse it in the Visualize hub when its progress meaning agrees. Compute active ID membership, motif assignment, coverage, mistake counts, lifetime time and set summaries once per snapshot. Load rating history only for the view that needs it. |
+| G2 | NotStarted | Replace the redundant Phase 3 progress work in `app/routes/pages.py`, `app/services/views.py` and `scripts/build_static.py`. Keep headings, useful fallback links, base paths and accessible loading/error states. Avoid SQLite reads and placeholder calculations whose results `dashboard.js` immediately overwrites. |
+| G3 | NotStarted | Trace `progress.dashboard()`, `summarize_states()`, `_empty_dashboard()` and test-only consumers again. Port tests of genuine requirements to the shared projection before deleting old functions. Keep data still required by Admin, reporting or migration. |
+| G4 | NotStarted | Retire learner attempt, finish, hint, solution and analysis handlers in `app/routes/puzzles.py` and equivalent lesson gameplay handlers in `app/routes/phase1.py`. Replace deck and puzzle queries with content reads. Retain learner page URLs, legacy redirects, Admin endpoints, content access and progress transport. Document any removed HTTP contract and identify external consumers before removal. |
+| G5 | NotStarted | Audit `app/domain/game.py`, `public.py`, `app/services/completion.py`, `deck.py` and `app/progress/rating.py` after the last caller moves. Remove redundant runtime decisions and obsolete request models. Keep Python chess helpers required by Admin authoring, validation, analysis or offline builders. |
+| G6 | NotStarted | Remove transitional adapters, unused imports, duplicated modules, template attributes, old endpoint references and stale build outputs. Verify no production fallback silently returns to Python scoring. Repeat the reachability audit after each deletion. |
+
+### H. Simplify 3D without changing the board
+
+| ID | Status | Work and evidence |
+| --- | --- | --- |
+| H1 | NotStarted | Profile `board3d.js` and identify repeated geometry, material, texture and interaction code. Keep genuinely different piece silhouettes, capture rings, themes and camera behaviour. Extract shared construction only when it removes repetition or isolates resource ownership. |
+| H2 | NotStarted | Separate rendering, piece creation, camera controls, pointer input and annotations where boundaries are clear. Keep the existing board adapter and lazy loading. A 2D session must not download Three.js or 3D assets. |
+| H3 | NotStarted | Verify repeated mount, flip, resize, theme switch and destruction. Check listener cleanup, animation cancellation, disposed geometries, textures and materials. Exercise orbit, saved My View, drag, click, promotion, annotation arrows, right-click circles and mobile touch input. Compare walnut bishop and pawn readability with the existing design. |
+
+## 4. Verification and release
+
+| ID | Status | Evidence required |
+| --- | --- | --- |
+| V1 | NotStarted | Run the JS rule suite in isolation. Cover B01–B07, chess edge cases, set aliases, deterministic draws, replay, retries, first-score Elo, retention, clock recovery, lossless export and invalid imports. Run it in CI without adding Node to the learner runtime. |
+| V2 | NotStarted | Run `.venv\Scripts\python.exe -m pytest -q`. Keep Python tests for content, Admin, persistence, transaction rollback, migration, feature gates, static packaging and data integrity. Explain any retired test and identify its replacement. |
+| V3 | NotStarted | Run `.venv\Scripts\python.exe -m pytest -q -m browser` against local FastAPI and Pages under a subpath. Compare the same scripted journeys and normalized exports. Normalize only clock-generated values where a fixed clock is unavailable. Keep IDs, outcomes, history order, durations and revisions observable. |
+| V4 | NotStarted | Run `.venv\Scripts\python.exe -m scripts.build_static --out <fresh-temporary-directory> --base-path /tactics` and `.venv\Scripts\python.exe -m scripts.validate_packs`. Test root hosting separately. Verify enabled and disabled Visualize builds, Admin exclusion, prototype exclusion, relative asset loading and no console or HTTP errors. |
+| V5 | NotStarted | Exercise SQLite → IndexedDB → SQLite and the reverse, including historical v1 inputs, v2 exports, damaged files, stale writes and interrupted upgrades. Compare all five tables. Confirm failure leaves the original progress readable and an old backup recoverable. |
+| V6 | NotStarted | Verify desktop and mobile layouts across themes, 2D/3D, keyboard navigation, focus, screen-reader feedback and multiple lesson boards. Compare startup cost, network requests, persistence writes, first-party LOC and remaining duplicate rules with A5. |
+| V7 | NotStarted | Run an independent final search for dead code and two implementations of the same rule. Update README, architecture notes, storage contract, test commands and changelog during implementation. Record the cutover, removed routes and known limitations. No documentation outside this file changes during planning. |
+
+### Commit and rollback policy for implementation
+
+Keep bug fixes, engine extraction, storage changes, caller migrations and deletions in independently reviewable commits. For each commit record the task IDs, behaviour affected, tests run, removed code, remaining callers and rollback instructions. Avoid combining a storage-format change with a UI rewrite. Preserve compatible data through the cutover. If a storage upgrade becomes necessary, verify backup and restore on copies before shipping it.
+
+For rollback, revert the affected application slice without discarding newer learner progress. If an older version cannot read newer data, preserve the current database and export first. Restore a verified compatible copy separately. Never automatically reset a learner's progress to recover from a failed upgrade.
+
+**Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
+
+## Refactor log
+
+### Planning checkpoint · JavaScript gameplay decision
+
+- Branch `maintainability-updates`. Starting HEAD `ada8b91`. This commit records the plan and prior work log only. The existing application edits, tests, README changes and pack changes are outside this commit.
+- The audit counted approximately 21,632 first-party lines across Python, JS, CSS and HTML, excluding vendor code, data and tests. The largest JS files were `board3d.js` (2,160), `play.js` (1,469), `visualize.js` (679), `backend.js` (603) and `dashboard.js` (518). Recount at implementation start.
+- Four defects were reproduced with isolated clocks, deferred writes, import checks and real set membership. Three additional risks need confirmation. No new gameplay fixes are claimed by this checkpoint.
+- Future log entries should include the commit ID, task IDs, reason, changed behaviour, deleted paths, verification results and outstanding risks. Keep the log descriptive so only the active checklist carries task statuses.
+
+### Earlier cleanup · Historical working-tree record
+
+The following entries describe the earlier pass and its verification at the time. They are historical, not a claim that every dependency was removed or that the next migration has begun. Later audit findings above supersede earlier assumptions, especially around timer recovery, remaining `pre_index` fields and redundant progress projections.
+
+#### 0. Branch, Plan & Pre-alignment Removal
+
+- Create `maintainability-updates` branch — Branched cleanly from `dev`
+- Add status-tracked plan in `README.md` & `REFACTOR_PLAN.md` — Updated with final verified statuses
+- Delete obsolete Pre-alignment files & pack — Removed `tactics/prealignment.py`, `scripts/build_prealignment.py`, `app/templates/prealignment.html`, `data/packs/prealignment.json`, cleaned `data/packs/manifest.json`
+- Remove Pre-alignment from `README.md`, `features.toml`, `app/features.py`, `base.html` — Kept `features.visualize` intact
+- Remove Pre-alignment from Python `app/` (`packs.py`, `store.py`, `pages.py`, `deck.py`, `views.py`, `build_static.py`) — Also removed `pre_sets()`, `prealignment_overview()`, and `REVEAL_WHEN_TRIED`
+- Remove Pre-alignment from `tactics/` & `scripts/` (`config.py`, `bake_admin.py`, `phase0.py`, `phase3.py`, `build_phase_v.py`) — Removed `PREALIGNMENT_*` constants
+- Remove Pre-alignment from `tests/` (`conftest.py`, `test_core.py`, `test_visualize_data.py`, `browser/test_runs.py`) — Fixed `conftest.py` `live_server` env var and removed prealignment tests
+- Remove Pre-alignment from `app/static/js/` (`packs.js`, `static_hydrate.js`, `backend.js`, `dashboard.js`, `play.js`), `base.css` & `play.html` — Zero stray `prealignment` references left in codebase
+
+#### 1. Single Source of Truth for Pack Metadata
+
+- Expand `app/domain/packs.py` with `PACK_META`, `PHASE3_PACK_BY_SUB`, `VISUALIZE_STAGE_TITLES`, `pack_back_url`, `pack_nav_url`, `pack_badge` — Single Python registry; preserves existing helpers
+- Mirror `PACK_META`, `PACK_SUBTITLES`, `MODE_TITLES`, `MODE_SUBTITLES`, `HISTORY_CAP`, `isRated`, `kFactorFor`, `packBackUrl`, `packNavUrl`, `packBadge` in `app/static/js/packs.js` — Keeps regex-compatible exports
+- Collapse ternary chains in `app/static/js/play.js` (`deckTitle`, `syncPlayHeader`, `badgeTone`, `badgeText`, `#play-subtitle`, stale `51` fallback) — Uses `PACK_META[cfg.pack]` / `packBadge()` / `packBackUrl()`
+- Fix label drift & hardcoded pack lists in `app/static/js/dashboard.js` (`names`, `mixed`, `phases`, `1500`, `isV`) — Reads canonical titles/constants from `packs.js`
+- Replace inline pack back routes & hardcoded set count in `app/static/js/visualize.js` — Uses `PACK_META` (`defaultSets`, `backUrl`)
+- Use `packs.js` helpers in `database.js`, `runs.js`, `training.js`, `backend.js` — Replaced inline `1500`, `isRated`, `K_FACTOR`, `HISTORY_CAP=7`, `"mixed"`, `"Mistake Notebook"`
+- Remove 7-branch Jinja pack ternaries from `play.html` — Uses `back_url`, `badge_tone`, `badge_text` from routes
+- Extend `test_js_packs_matches_python_packs` in `tests/test_core.py` — Verifies `K_FACTOR`, `K_FACTOR_P2`, `START_RATING`, `PACK_SUBTITLES`, `PACK_CODES` too
+- Replace `visualize.js` `resolveStaticPayload` inline objects & `admin*.html` badge maps — Static decks carry the server mode flags, default track and band indices. Admin badges use `pack_badge()`.
+
+#### 2. Dead Code Removal & Latent Bug Fixes
+
+- Remove dead `app/main.py` `app.state.templates`/`asset_v` & unused imports — Verified zero callers
+- Add `features.VISUALIZE` & `features.parse_bool()`, reuse in `templating.py` — Dropped unused `total_puzzles`, `track_count`, `1500` in `templating.py`
+- Remove dead `rating.py` `"skipped"` branch, `admin_state.get_note`, `candidates.reload_meta`, `repository.set_meta`, unused `progress/__init__.py` exports — Pure dead-code removal
+- Remove unused `FinishIn.ply`, dead `GET /api/active-ids`, inline imports in `learner.py` — Extracted `PuzzleStatsIn` base model in `puzzles.py`
+- Remove unused `proto_count: 65` in `app/services/views.py` — Zero readers
+- Clean dead imports/constants in `tactics/` (`config.py` dup `"mate"`, `phase0.py` shadowed `PIECE_VALUES`, `lichess.py`, `phase3.py`, `build.py`, `candidate_build.py`) — Preserved curve/selection behavior
+- Remove dead `visualize.js:showLine`, `backend.js:clientDashboard`/`clientExportAll`/unused `per_pack`, `board_utils.js` unreachable `else` — Verified zero callers
+- Remove dead `board3d.js` locals (`headLen`, orphaned `borderGeo`, redundant ternary) & reuse `PIECES_3D_SETS` — Also added `_resetDraggedPiece` & `_pointerDist`
+- Fix `play.js` `const training` placement, stale `51` fallback & remove dead countdown timer — Also fixed `closePlayMenu` & parent-menu close bug for `#analysis-panel`
+- Fix missing `pagehide` exit-timer recovery in `visualize.js` — Parity with `play.js`
+- Remove double-hydration on `/prealignment` — Deleted with Pre-alignment
+
+#### 3. Shared Trainer Chrome & Jinja Macros
+
+- Extract `app/static/js/trainer_chrome.js` (popovers, fullscreen, mobile drawer, responsive placement, 3D toggle, clipboard, clock, numbered move rows) — Wired into `base.html` importmap for cache busting
+- Update `play.js` and `visualize.js` to consume `trainer_chrome.js` — Removed ~250 lines of duplicate chrome/popover/drawer code
+- Extract `app/templates/_play_macros.html` (`run_choice_dialog`, `play_mobile_head`, `icon_fullscreen`, `icon_menu_btn`, `icon_settings_btn`, `analyze_menu`, `drawer_close_btn`, `move_nav`, `promotion_dialog`, `drawer_peek`) — Eliminates ~170 duplicate HTML lines & 6 duplicated inline SVGs
+- Extract `app/templates/_vdemo.html` for shared tutorial copy/mount — Used by `visualize.html` & `visualize_hub.html`
+- Update `play.html`, `visualize.html`, `visualize_hub.html`, `phase1_lesson.html` to use macros & `{% block scripts %}` — All DOM IDs & hidden compat hooks preserved
+- Share `bindChessInput` with `phase1_lesson.js` & `move_nav` in `admin_puzzle.html` — Play and lessons share hints, validation and promotion handling. Admin retains its play button and step label.
+
+#### 4. CSS Dead Rules, Duplicates & Theme Cleanup
+
+- Trim dead selectors in `app/static/css/base.css` (`.theme-switcher*`, `.hero*`, `.rating-card*`, `.card*`, `.bar.blue/.purple`, `.trainer-panel`, `.move-progress`/`.pip*`, `.panel-actions`, `.session-stats`, `.help`, `.phase0-stages`, `.stage-card*`, `.lesson-toc*`, `.home-hero*`, `.home-choices*`, `.choice*`, `.home-stats*`, `.choice-pre`) — ~212 dead lines removed; live `.board-solve-actions.panel-actions` preserved
+- Remove dead selectors in `app/static/css/training.css` — `.trainer-side`, `.trainer-controls*`, `.play-head-tools .timer`, `.v-feedback-row*`
+- Remove unused `--orange`, `--bg-glow-1`, `--bg-glow-2` & dead legacy selectors across all 5 `themes/*.css` — Identical visual appearance across all 5 themes
+- Consolidate duplicate `@media` blocks & remaining UI-refresh selector merges in `base.css` — Merged the 900px and 520px rules and folded final styles into the body, navigation, buttons, boards and panels.
+
+#### 5. Python `app/` Deduplication & `scripts/build_static.py` Convergence
+
+- Share `sort_key`, `lookup_replacement`, `_totals`, drop redundant `effective_by_id` loop in `store.py` — Reused in `admin_catalog.py` & `routes/admin.py`
+- Share `is_open_mistake()` from `progress/dashboard.py` — Reused in `admin_catalog.py` & `views.py`
+- Share `_chapter_images()`, `_phase1_dir()`, `game.orientation()` in `routes/admin_phase1.py` — Eliminated duplicate image listing & FEN orientation logic
+- Share `_proto_payload()`, `VISUALIZE_PLAY_SUBTITLE`, `phase1_chapter_cards()` in `views.py` — Reused in `routes/phase1.py` & `scripts/build_static.py`
+- Drop redundant `_dashboard(request)` & unused template context in `routes/pages.py`, `routes/phase1.py`, `scripts/build_static.py` — `home.html` uses global `{{ rating }}`; kept `progress.dashboard()` intact for `tests/test_core.py`
+- Extract `_insert_rows()` in `app/progress/portability.py` — Shared by `initialize()` and `import_all()`
+
+#### 6. `tactics/` & `scripts/` Consolidation
+
+- Share candidate queries, track matching, exclusions and quality thresholds — Admin, Learning, Apply, Visualize and analysis use common helpers
+- Extract shared `fetch_games_ndjson()` in `tactics/visualize.py` — Reused by `scripts/build_visualize.py` & `scripts/build_phase_v.py`
+- Simplify `tactics/analysis.py:build_report` with `_row()` helper — Deduplicates track rows and `"other"`
+- Consolidate Parquet sampling and file hashing — Both samplers use `tactics/hf_sample.py`. The 100k CSV matched the original SHA-256.
+- Repair legacy pack builders, audit and validator — Tested the full and practice-only rebuilds in a temporary directory. All four rated packs validated.
+
+#### 7. Internal Cleanups
+
+- `app/static/js/board3d.js`: extract `_resetDraggedPiece`, `_pointerDist`, remove dead code & reuse `PIECES_3D_SETS` — Public API & visuals unchanged
+- Extract `app/static/js/admin_utils.js` (`postJson`, `lichessEditorUrl`) & use in `admin.js` / `admin.html` — Excluded from static build via `ADMIN_STATIC_FILES`
+- Move inline scripts from `settings.html` (130 lines) & `admin.html` (18 lines) into JS modules — Created `app/static/js/settings_page.js`
+- Add `doneCount()` helper in `app/static/js/visualize_hub.js` — Replaced 3 inline copies
+- Adopt `admin_utils.js` in `admin_phase1.js`, collapse thin `hub.html` shells, simplify `analysis.html` row loop, deduplicate `tests/browser/` helpers — Four pages share `hub.html`. Analysis uses one row loop. Chromium suites share static serving, settings and move helpers.
+
+#### 8. Final Verification
+
+- Zero stray `prealignment` references — Verified via repo-wide search (only negative assertion in `tests/test_core.py`)
+- Run `.venv\Scripts\python.exe -m pytest -q` (core suite) — **34/34 passed**
+- Run `.venv\Scripts\python.exe -m pytest -q -m browser` (Playwright Chromium E2E) — **47 tests covered** across the 46-test run and the updated four-test smoke suite. The latter covers lesson reset, Admin navigation and a mocked theory save.
+- Verify `.venv\Scripts\python.exe -m scripts.build_static --out dist --base-path /tactics` — Built cleanly in a temporary directory (**31 pages**). Checked all four hubs and V.1 set numbers.
