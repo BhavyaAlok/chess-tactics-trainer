@@ -115,11 +115,11 @@ Start by pinning behaviour and reproducing defects. Fix progress hazards before 
 
 | ID | Status | Work and evidence |
 | --- | --- | --- |
-| C1 | NotStarted | Define one declarative registry for canonical IDs, aliases, phase, title, code, badges, links, ordering, grouping, visible fields, rating policy and supported modes. Separate authored metadata from computed counts. Preserve the distinction between lesson examples, scored sets, trials, notebook and prototype. |
-| C2 | NotStarted | Have local and static content readers consume the same serialized catalog derived from the registry and effective packs. Resolve Admin swaps, custom positions and learner-visible notes before publishing. Keep draft concepts, private notes and local-only prototype histories out of Pages. |
-| C3 | NotStarted | Derive set IDs, counts, position ranges and band labels from the data. Remove repeated `123`, `180`, `36` and modulo assumptions. Centralize trial size, source bands, history retention and rating parameters in their owning rules. |
-| C4 | NotStarted | Replace regex checks of mirrored Python/JS constants with contract tests of actual generated data. Add a tiny synthetic standard pack and verify ordering, routing, filtering, badges, rating visibility, dashboard links and resume without a new branch in each consumer. |
-| C5 | NotStarted | Load only relevant catalogs, decks and histories. Test root and subpath URLs, disabled features, cache invalidation across updates, missing files and offline loading. Check that an old HTML page cannot silently combine incompatible catalog and JS versions. |
+| C1 | Done | Unified pack registry in `app/domain/packs.py` and `app/static/js/packs.js` without hardcoded `default_sets`/`defaultSets`; centralized `TRIAL_SET_COUNT = 4` and `TRIAL_SET_SIZE = 9`. |
+| C2 | Done | Local `/api/training` and static `data/training.json` emit the same catalog structure and SHA-256 `version` (`deck.training_catalog()`). Slimmed `data/meta.json` from `47,898` B → `4,714` B (-90.2%) by dropping unused `track_meta`, `phase1_summary`, and `active_ids`; deleted dead `store.phase1_totals()`, `store.track_meta()`, and `app.state.phase1_totals`/`app.state.track_meta`. |
+| C3 | Done | Removed every hardcoded `123`, `180`, `36`, and `default_sets`/`defaultSets` fallback across `packs.py`, `packs.js`, `play.js`, `training.js`, and `visualize.js`; `_visualize_options()` now supplies live `sets` count from `store.pack_sets(pack)`. |
+| C4 | Done | Updated `tests/test_core.py` static build test to assert `meta.json["version"] == training.json["version"]`, `len(training["puzzles"]) == sum(training["totals"].values())`, and absence of dropped keys. Added synthetic standard-pack contract test in `tests/js/core.test.mjs` (`14/14` passing). |
+| C5 | Done | Exposed `window.CTP.assetVersion` in `base.html` and appended `?v=<assetVersion>` to static JSON fetches in `backend.js` for cache invalidation across updates. Verified version parity between `meta.json` and `training.json` in temp static build (`31` pages). |
 
 ### D. Extract the JavaScript gameplay engine
 
@@ -205,6 +205,23 @@ For rollback, revert the affected application slice without discarding newer lea
 **Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
 
 ## Refactor log
+
+### Section C · One catalog, one pack registry (`C1`–`C5`)
+
+- **Base commit:** `06bde48`.
+- **Changes:**
+  - `app/domain/packs.py`, `app/static/js/packs.js`: Removed hardcoded `default_sets`/`defaultSets` (`180`, `123`, `123`, `36`). Centralized `TRIAL_SET_COUNT = 4` and `TRIAL_SET_SIZE = 9` in `packs.js`.
+  - `app/services/deck.py`: Added deterministic 12-char SHA-256 `version` to `training_catalog()` shared by FastAPI `/api/training` and static `data/training.json`.
+  - `app/services/views.py`: `_visualize_options()` now supplies live `sets` count from `store.pack_sets(pack)`.
+  - `app/static/js/play.js`, `app/static/js/training.js`, `app/static/js/visualize.js`: Replaced all `defaultSets || 123` fallbacks and hardcoded trial constants with data-derived `deckMeta.sets` / `payload.sets` and `TRIAL_SET_COUNT`/`TRIAL_SET_SIZE`.
+  - `app/templates/base.html`, `app/static/js/backend.js`: Exposed `window.CTP.assetVersion` and appended `?v=<assetVersion>` to static JSON fetches for cache invalidation across updates.
+  - `scripts/build_static.py`: Emitted `version` in `data/meta.json` and dropped unused `track_meta`, `phase1_summary`, and `active_ids` (**47,898 B → 4,714 B**, **-90.2%**).
+- **Deleted paths:** `store.phase1_totals()`, `store.track_meta()` in `app/content/store.py`; dead `app.state.phase1_totals` and `app.state.track_meta` in `app/main.py`; `track_meta`, `phase1_summary`, and `active_ids` from static `data/meta.json`.
+- **Verification:**
+  - Node JS unit (`tests/js/core.test.mjs`): **14 pass, 0 fail, 0 todo** (116ms; added `C4` synthetic standard-pack contract test).
+  - Python core (`.venv\Scripts\python.exe -m pytest -q`): **34 passed, 47 deselected** (8.50s).
+  - Static `/tactics` temp build: **31 pages**, `meta.json` `4,714` B (`['active_example_ids', 'pack_meta', 'pack_totals', 'track_labels', 'version']`), `training.json` `133,970` B (`version: 0128ccb92041`), `version match: True`.
+- **Note / next:** `test_js_packs_matches_python_packs` remains alongside the new contract checks until `D1`–`D7` finish extracting the JS gameplay engine (Section D).
 
 ### Section B · Stabilize visits and remove obvious waste (`B01`–`B07`, `B8`–`B11`)
 

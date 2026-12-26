@@ -11,6 +11,7 @@ import {
   PACK_SUBTITLES,
   PACK_TITLES,
   SET_PACKS,
+  TRIAL_SET_COUNT,
   normalizePack,
   packBackUrl,
   packBadge,
@@ -627,8 +628,10 @@ function syncPlayHeader(data) {
       sub.textContent = MODE_SUBTITLES.mistakes;
       sub.classList.remove("hidden");
     } else if (SET_PACKS.has(cfg.pack)) {
-      const totalSets = deckMeta.sets || PACK_META[cfg.pack]?.defaultSets || 123;
-      sub.textContent = `Set ${cfg.set || 1} of ${totalSets} · ${deck.length} puzzles`;
+      const totalSets = deckMeta.sets;
+      sub.textContent = totalSets
+        ? `Set ${cfg.set || 1} of ${totalSets} · ${deck.length} puzzles`
+        : `Set ${cfg.set || 1} · ${deck.length} puzzles`;
     } else if (cfg.pack === "p2_1" && cfg.track === "all") {
       sub.textContent = "All tracks interleaved by ascending rating.";
     } else {
@@ -1199,15 +1202,15 @@ async function showSummary() {
   let nextLabel;
   if (cfg.trial) {
     $("summary-review").hidden = true;
-    nextHref = cfg.trial < 4 ? "/play?pack=p1_tagged&trial=" + (cfg.trial+1) : "/#trial";
-    nextLabel = cfg.trial < 4 ? "Next trial set" : "Finish trial";
+    nextHref = cfg.trial < TRIAL_SET_COUNT ? "/play?pack=p1_tagged&trial=" + (cfg.trial+1) : "/#trial";
+    nextLabel = cfg.trial < TRIAL_SET_COUNT ? "Next trial set" : "Finish trial";
   } else if (cfg.mode) {
     nextHref = "/review";
     nextLabel = "Back to review";
   } else if (SET_PACKS.has(cfg.pack)) {
-    const setCount = Number(deckMeta.sets || PACK_META[cfg.pack]?.defaultSets || 123);
+    const setCount = Number(deckMeta.sets || 0);
     const nextSet = Number(cfg.set || 1) + 1;
-    if (nextSet <= setCount) {
+    if (setCount && nextSet <= setCount) {
       nextHref = `/play?pack=${cfg.pack}&set=${nextSet}`;
       nextLabel = `Start set ${nextSet}`;
     } else {

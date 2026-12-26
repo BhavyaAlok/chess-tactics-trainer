@@ -1,5 +1,5 @@
 import {apiJson} from "./backend.js";
-import {PACK_META, PACK_TITLES} from "./packs.js";
+import {PACK_TITLES, TRIAL_SET_SIZE} from "./packs.js";
 import {collectionKey, fresh, start, project, totals, describe, duration, bests, packNumber} from "./runs.js";
 
 const $ = id => document.getElementById(id);
@@ -26,17 +26,17 @@ async function trialDeck(row, deck, number) {
   const d = row.data;
   // Preserve a legacy trial already underway until the user resets it.
   if (!d.sample && (d.active || d.count)) {
-    d.sample = deck.slice((number-1)*9,number*9).map(p => p.id);
+    d.sample = deck.slice((number-1)*TRIAL_SET_SIZE, number*TRIAL_SET_SIZE).map(p => p.id);
     d.legacy = true;
   }
   const pool = d.legacy ? deck.map(p => p.id) : (await apiJson("/api/trial-pools"))[number-1].ids;
   const selected = new Set((d.sample || []).filter(id => pool.includes(id)));
   const remaining = pool.filter(id => !selected.has(id));
-  while (selected.size < 9 && remaining.length) {
+  while (selected.size < TRIAL_SET_SIZE && remaining.length) {
     const i = Math.floor(Math.random() * remaining.length);
     selected.add(remaining.splice(i,1)[0]);
   }
-  if (selected.size !== 9) throw Error("This trial needs nine available puzzles.");
+  if (selected.size !== TRIAL_SET_SIZE) throw Error(`This trial needs ${TRIAL_SET_SIZE} available puzzles.`);
   d.sample = [...selected];
   deck.splice(0,deck.length,...d.sample.map(id => ({id,state:"new"})));
 }
@@ -67,7 +67,7 @@ export class Training {
     this.ids = deck.map(p => p.id);
     this.set = cfg.set;
     this.trial = cfg.trial;
-    this.setCount = Number(meta.sets || PACK_META[cfg.pack]?.defaultSets || 123);
+    this.setCount = Number(meta.sets || 0);
     if (!cfg.mode && ["p3_2","p3_3"].includes(cfg.pack))
       this.parent = find(cfg.pack, PACK_TITLES[cfg.pack]);
     this.free = Boolean(cfg.mode);

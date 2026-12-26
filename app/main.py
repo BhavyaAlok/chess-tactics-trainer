@@ -27,8 +27,6 @@ async def lifespan(app: FastAPI):
     store.load()
     progress.init()
     app.state.pack_totals = store.pack_totals()
-    app.state.phase1_totals = store.phase1_totals()
-    app.state.track_meta = store.track_meta()
     yield
     progress.close()
 

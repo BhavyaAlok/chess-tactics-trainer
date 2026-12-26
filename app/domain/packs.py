@@ -93,7 +93,6 @@ PACK_META: dict[str, dict] = {
         "badge_tone": "blue",
         "back_url": "/phase3/1",
         "nav_url": "/phase3",
-        "default_sets": 180,
     },
     P3_2: {
         "code": "3.2",
@@ -103,7 +102,6 @@ PACK_META: dict[str, dict] = {
         "badge_tone": "blue",
         "back_url": "/phase3/2",
         "nav_url": "/phase3",
-        "default_sets": 123,
     },
     P3_3: {
         "code": "3.3",
@@ -113,7 +111,6 @@ PACK_META: dict[str, dict] = {
         "badge_tone": "purple",
         "back_url": "/phase3/3",
         "nav_url": "/phase3",
-        "default_sets": 123,
     },
     PV_0: {
         "code": "V.0",
@@ -133,7 +130,6 @@ PACK_META: dict[str, dict] = {
         "badge_tone": "blue",
         "back_url": "/visualize/1",
         "nav_url": "/visualize",
-        "default_sets": 36,
     },
 }
 

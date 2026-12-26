@@ -109,7 +109,9 @@ function parseUci(uci) {
 }
 
 async function fetchStaticJson(relPath) {
-  const res = await fetch(appUrl(relPath));
+  const ver = typeof window !== "undefined" ? window.CTP?.assetVersion : "";
+  const url = appUrl(relPath) + (ver ? `?v=${encodeURIComponent(ver)}` : "");
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to load ${relPath}`);
   return res.json();
 }

@@ -637,7 +637,7 @@ async function boot() {
         { pack: payload.pack, track: payload.track, set: payload.set },
         deck,
         payload.title,
-        { sets: PACK_META.pv_1.defaultSets },
+        { sets: payload.sets || 0 },
         () => { stopTimer(); },
       );
       training = candidate;

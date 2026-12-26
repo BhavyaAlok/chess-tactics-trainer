@@ -302,13 +302,6 @@ class PackStore:
     def pack_totals(self) -> dict[str, int]:
         return self._totals(pack_rules.TRAINING_PACKS)
 
-    def phase1_totals(self) -> dict[str, int]:
-        return self._totals(pack_rules.PHASE1_PACKS)
-
-    def track_meta(self) -> dict[str, dict]:
-        tracks = self.manifest.get("report", {}).get("part1", {}).get("tracks", [])
-        return {t["key"]: t for t in tracks}
-
     def phase1_chapters(self) -> list[dict]:
         return list(self.learn_chapters)
 

@@ -6,6 +6,8 @@ export const K_FACTOR = 24;
 export const K_FACTOR_P2 = 2;
 export const START_RATING = 1500;
 export const HISTORY_CAP = 7;
+export const TRIAL_SET_COUNT = 4;
+export const TRIAL_SET_SIZE = 9;
 
 export const LEGACY_PACK_MAP = {
   p0_tagged: "p1_tagged",
@@ -54,11 +56,11 @@ export const PACK_META = {
   p1_tagged: { badge: "TAGGED CHECK", badgeTone: "blue", backUrl: "/phase1", navUrl: "/phase1" },
   p1_mixed: { badge: "UNTAGGED TEST", badgeTone: "purple", backUrl: "/phase1", navUrl: "/phase1" },
   p2_1: { badge: "PRACTICE", badgeTone: "green", backUrl: "/phase2", navUrl: "/phase2" },
-  p3_1: { badge: "SET", badgeTone: "blue", backUrl: "/phase3/1", navUrl: "/phase3", defaultSets: 180 },
-  p3_2: { badge: "SET", badgeTone: "blue", backUrl: "/phase3/2", navUrl: "/phase3", defaultSets: 123 },
-  p3_3: { badge: "SET", badgeTone: "purple", backUrl: "/phase3/3", navUrl: "/phase3", defaultSets: 123 },
+  p3_1: { badge: "SET", badgeTone: "blue", backUrl: "/phase3/1", navUrl: "/phase3" },
+  p3_2: { badge: "SET", badgeTone: "blue", backUrl: "/phase3/2", navUrl: "/phase3" },
+  p3_3: { badge: "SET", badgeTone: "purple", backUrl: "/phase3/3", navUrl: "/phase3" },
   pv_0: { badge: "V.0", badgeTone: "green", backUrl: "/visualize/0", navUrl: "/visualize" },
-  pv_1: { badge: "V.1", badgeTone: "blue", backUrl: "/visualize/1", navUrl: "/visualize", defaultSets: 36 },
+  pv_1: { badge: "V.1", badgeTone: "blue", backUrl: "/visualize/1", navUrl: "/visualize" },
 };
 
 export const MODE_TITLES = { mistakes: "Mistake Notebook" };

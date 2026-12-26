@@ -567,11 +567,13 @@ def test_static_build_excludes_admin_and_respects_disabled_feature(tmp_path, mon
             assert 'data-p3-set="1" data-count="3"' in page
             assert 'data-p3-set="123" data-count="9"' in page
     meta = json.loads((out_on / "data/meta.json").read_text(encoding="utf-8"))
-    assert len(meta["active_ids"]) == (
-        sum(meta["pack_totals"].values())
-        + sum(meta["phase1_totals"].values())
-        + sum(meta.get("phase_v_totals", {}).values())
-    )
+    training = json.loads((out_on / "data/training.json").read_text(encoding="utf-8"))
+    assert meta["version"] == training["version"]
+    assert len(meta["version"]) == 12
+    assert len(training["puzzles"]) == sum(training["totals"].values())
+    assert "active_ids" not in meta
+    assert "track_meta" not in meta
+    assert "phase1_summary" not in meta
     assert len(meta["active_example_ids"]) == 65
     assert not (out_on / "prealignment").exists()
     assert not (out_on / "data/packs/pre.json").exists()

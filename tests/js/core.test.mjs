@@ -350,3 +350,40 @@ test("B07: Elo Math.round matches Python round across reachable samples", () => 
     assert.equal(delta, expected[i]);
   });
 });
+
+test("C4: synthetic standard pack derives set counts, routing, visibility, and resume cleanly", () => {
+  const syntheticPack = {
+    pack: "p3_2",
+    sets: [
+      { set_index: 1, ids: ["s1_1", "s1_2"] },
+      { set_index: 2, ids: ["s2_1", "s2_2"] },
+    ],
+  };
+  assert.equal(packs.SET_PACKS.has(syntheticPack.pack), true);
+  assert.equal(packs.showsRating(syntheticPack.pack), true);
+  assert.equal(packs.showsThemes(syntheticPack.pack), false);
+  assert.equal(packs.showsThemes(syntheticPack.pack, true), true);
+  assert.equal(packs.packBackUrl(syntheticPack.pack), "/phase3/2");
+  assert.deepEqual(packs.packBadge(syntheticPack.pack, "01"), { tone: "blue", text: "SET 01" });
+
+  // No hardcoded defaultSets remains in PACK_META.
+  for (const meta of Object.values(packs.PACK_META)) {
+    assert.equal("defaultSets" in meta, false);
+  }
+  // Cycle completes strictly at data-derived setCount (2), not a hardcoded constant.
+  const parent = runs.fresh(syntheticPack.pack, "Synthetic Ladder");
+  runs.startPack(parent, syntheticPack.sets.length, "2026-01-01T00:00:00Z");
+  let agg = parent;
+  for (const s of syntheticPack.sets) {
+    const row = runs.fresh(runs.collectionKey({ pack: syntheticPack.pack, set: s.set_index }), `Set ${s.set_index}`);
+    runs.start(row, s.ids);
+    const [r1] = runs.project({ row, parent: agg, ids: s.ids, set: s.set_index, setCount: syntheticPack.sets.length }, s.ids[0], 1000, 1000, "solved");
+    assert.equal(r1.data.active.resume_at, s.ids[1]);
+    const [, nextAgg] = runs.project({ row: r1, parent: agg, ids: s.ids, set: s.set_index, setCount: syntheticPack.sets.length }, s.ids[1], 1000, 1000, "solved");
+    agg = nextAgg;
+  }
+  assert.equal(agg.data.count, 1);
+  assert.equal(agg.data.active, undefined);
+  assert.equal(agg.data.history[0].total, 4);
+  assert.equal(agg.data.history[0].solved, 4);
+});

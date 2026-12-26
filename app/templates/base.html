@@ -84,6 +84,7 @@
       rating: {{ rating | tojson }},
       staticMode: {{ static_mode | tojson }},
       basePath: {{ base_path | tojson }},
+      assetVersion: {{ asset_v | tojson }},
     };
     window.toast = function (message, bad) {
       const el = document.getElementById("toast");

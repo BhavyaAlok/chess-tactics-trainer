@@ -169,7 +169,7 @@ def _serialize_pv_item(entry: dict, labels: dict[str, str]) -> dict:
 
 
 def _visualize_options(pack: str) -> dict:
-    return {
+    opts = {
         "pack": pack,
         "subtitle": VISUALIZE_PLAY_SUBTITLE,
         "show_tags": pack == packs.PV_0,
@@ -177,6 +177,9 @@ def _visualize_options(pack: str) -> dict:
         "lock_depth": True,
         "tracked": True,
     }
+    if pack in packs.SET_PACKS and pack in store.packs:
+        opts["sets"] = len(store.pack_sets(pack))
+    return opts
 
 
 def visualize_bundle() -> dict:

@@ -1,6 +1,9 @@
 """Deck building: which puzzles a play session contains and how they are shown."""
 from __future__ import annotations
 
+import hashlib
+import json
+
 from fastapi import HTTPException
 
 from app import progress
@@ -16,7 +19,7 @@ def motif(entry: dict) -> str:
 def training_catalog(ids=None) -> dict:
     """The same lookup drives analytics and filtered review on both runtimes."""
     entries = store.effective_by_id
-    return {
+    catalog = {
         "puzzles": {pid: [entries[pid]["rating"], motif(entries[pid])]
                     for pid in (entries if ids is None else ids) if pid in entries},
         "chapters": {ch["track"]: [ex["id"] for ex in ch["examples"]]
@@ -26,6 +29,11 @@ def training_catalog(ids=None) -> dict:
                  for key in packs.SET_PACKS if key in store.packs},
         "tracks": store.track_labels(),
     }
+    digest = hashlib.sha256(
+        json.dumps(catalog, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()[:12]
+    catalog["version"] = digest
+    return catalog
 
 
 def track_label(track: str) -> str:

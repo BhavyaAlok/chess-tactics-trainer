@@ -115,8 +115,6 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     _copy_static(out_dir / "static")
 
     pack_totals = store.pack_totals()
-    phase1_totals = store.phase1_totals()
-    track_meta = store.track_meta()
     track_labels = views.track_labels()
 
     data_dir = out_dir / "data"
@@ -140,34 +138,19 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         for ch in chapters
     }
     phase1_cards = views.phase1_chapter_cards()
-    phase1_summary_meta = [
-        {
-            "track": info["track"],
-            "title": info["title"],
-            "example_count": info["example_count"],
-            "min_rating": info["min_rating"],
-            "max_rating": info["max_rating"],
-        }
-        for info in phase1_cards
-    ]
+    training_cat = deck.training_catalog()
 
-    _write_json(data_dir / "training.json", deck.training_catalog())
+    _write_json(data_dir / "training.json", training_cat)
     _write_json(data_dir / "phase1_chapters.json", phase1_chapters_json)
     _write_json(
         data_dir / "meta.json",
         {
+            "version": training_cat["version"],
             "pack_totals": pack_totals,
-            "phase1_totals": phase1_totals,
-            "phase_v_totals": {
-                k: len(store.entries(k)) for k in packs.PHASE_V_PACKS if k in store.packs
-            },
             "pack_meta": {
                 k: store.meta(k) for k in EXPORT_PACKS if k in store.packs
             },
-            "track_meta": track_meta,
             "track_labels": track_labels,
-            "phase1_summary": phase1_summary_meta,
-            "active_ids": sorted(store.effective_by_id),
             "active_example_ids": sorted(store.learn_examples_by_id),
         },
     )
