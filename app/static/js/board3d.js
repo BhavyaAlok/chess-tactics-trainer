@@ -474,26 +474,28 @@ function createBoardTopTextures(boardTheme = "wood") {
     ctx.textBaseline = "middle";
 
     for (let i = 0; i < 8; i++) {
-      const fileLabel = flip ? FILES[7 - i] : FILES[i];
-      const rankLabel = flip ? String(i + 1) : String(8 - i);
+      // Board mesh stays fixed in world space (a1 at -X,+Z / canvas bottom-left),
+      // so labels always follow FILES[i] left-to-right and 8-i top-to-bottom.
+      // Flip only rotates glyph orientation so text reads upright from Black's side.
+      const fileLabel = FILES[i];
+      const rankLabel = String(8 - i);
       const xPos = borderPx + (i + 0.5) * sqPx;
       const yPos = borderPx + (i + 0.5) * sqPx;
-      if (flip) {
-        // Rotate text 180deg so it reads upright when viewed from Black's side.
-        ctx.save();
-        ctx.translate(xPos, borderPx * 0.56);
-        ctx.rotate(Math.PI);
-        ctx.fillText(fileLabel, 0, 0);
-        ctx.restore();
-        ctx.save();
-        ctx.translate(size - borderPx * 0.56, yPos);
-        ctx.rotate(Math.PI);
-        ctx.fillText(rankLabel, 0, 0);
-        ctx.restore();
-      } else {
-        ctx.fillText(fileLabel, xPos, size - borderPx * 0.56);
-        ctx.fillText(rankLabel, borderPx * 0.56, yPos);
-      }
+      const drawGlyph = (text, x, y) => {
+        if (flip) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.PI);
+          ctx.fillText(text, 0, 0);
+          ctx.restore();
+        } else {
+          ctx.fillText(text, x, y);
+        }
+      };
+      drawGlyph(fileLabel, xPos, size - borderPx * 0.56);
+      drawGlyph(fileLabel, xPos, borderPx * 0.56);
+      drawGlyph(rankLabel, borderPx * 0.56, yPos);
+      drawGlyph(rankLabel, size - borderPx * 0.56, yPos);
     }
     ctx.restore();
     const tex = new THREE.CanvasTexture(cv);
@@ -555,8 +557,8 @@ function createContactShadowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-function loadPieceSet(setId = "staunton") {
-  const id = ["staunton", "walnut", "deco"].includes(setId) ? setId : "staunton";
+function loadPieceSet(setId = "walnut") {
+  const id = ["staunton", "walnut", "deco"].includes(setId) ? setId : "walnut";
   if (cachedSetPromises.has(id)) return cachedSetPromises.get(id);
 
   const buildUvGeo = (buf, info) => {
@@ -876,7 +878,7 @@ export class Chessboard3D {
     this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
     this.dragHit = new THREE.Vector3();
     this.boardTheme = this.settings.board3dTheme === "green" ? "green" : "wood";
-    this.pieceSetId = this.settings.pieces3d || "staunton";
+    this.pieceSetId = this.settings.pieces3d || "walnut";
     this.pieceSet = null;
     this.geos = null;
 

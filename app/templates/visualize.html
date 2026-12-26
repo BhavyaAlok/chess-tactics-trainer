@@ -13,96 +13,15 @@
     <button class="btn" value="free" id="free-play">Free practice</button></div>
   </form>
 </dialog>
-<div class="play-wrap tactics-play visualize-play">
-  <div class="play-rail-left">
-    <a class="btn sm ghost play-back" id="visualize-back-link" href="{{ url('/visualize/0' if payload.pack == 'pv_0' else ('/visualize/1' if payload.pack == 'pv_1' else '/visualize')) }}">{% if payload.pack == 'pv_0' %}← V.0 Trial{% elif payload.pack == 'pv_1' %}← V.1 Elementary{% else %}← Visualize{% endif %}</a>
-    <div class="play-title-block">
-      <h1 id="page-title">{{ payload.title or "Visualize" }}</h1>
-      <div class="play-meta-stack">
-        <span class="play-count tiny muted" id="count"></span>
-        <span class="badge green">UNRATED</span>
-        <span class="badge blue" id="badge"></span>
-        <span class="badge purple" id="tag-badge" hidden></span>
-        <button class="btn sm ghost" id="show-tag" type="button" hidden>Show tag</button>
-      </div>
-      <p class="sub hidden" id="subtitle">{{ payload.subtitle or "" }}</p>
-    </div>
-  </div>
 
-  <div class="play-rail-right">
-    <div class="play-rail-tools">
-      <div class="timer" id="timer" hidden>0:00</div>
-      <div class="play-icon-tools">
-        <button class="btn sm play-icon-btn" id="v-fullscreen-btn" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen">
-          <svg class="ico-expand" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
-          <svg class="ico-compress" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
-        </button>
-
-        <div class="play-menu-wrap">
-          <button class="btn sm play-icon-btn" id="v-menu-btn" type="button" aria-expanded="false" aria-controls="v-menu" aria-label="Set menu" title="Set menu &amp; actions">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-          </button>
-          <div class="play-dropdown hidden" id="v-menu">
-            <label class="play-settings-filter">Mode
-              <select class="badge filter-select" id="mode" aria-label="Board mode">
-                <option value="frozen">Frozen board</option>
-                <option value="blind">Blindfold</option>
-              </select>
-            </label>
-            <label class="play-settings-filter" {% if payload.lock_depth %}hidden{% endif %}>Depth
-              <select class="badge filter-select" id="depth" aria-label="Visualization depth" {% if payload.lock_depth %}hidden{% endif %}>
-                {% for k in range(2,7) %}<option value="{{ k }}" {% if k == 4 %}selected{% endif %}>{{ k }} plies</option>{% endfor %}
-              </select>
-            </label>
-            <label class="play-settings-filter">Jump to puzzle
-              <select class="badge filter-select" id="jump" aria-label="Jump to puzzle">
-                {% for example in examples %}<option value="{{ loop.index0 }}">Puzzle {{ loop.index }}</option>{% endfor %}
-              </select>
-            </label>
-            <button class="btn sm" id="restart-run" hidden>Restart run</button>
-            <button class="btn sm" id="restart">Restart puzzle</button>
-            <div class="analysis">
-              <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
-              <div class="analysis-panel hidden" id="analysis-panel">
-                <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
-                <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
-                <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
-                <button type="button" id="analysis-copy-fen">Copy FEN</button>
-                <span class="hint-line">Opens position before lead-in moves (with lead-in up to the solution, never including the solution).</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="play-menu-wrap">
-          <button class="btn sm play-icon-btn" id="v-settings-btn" type="button" aria-expanded="false" aria-controls="v-settings-menu" aria-label="Board settings" title="Board settings">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.68.26 1.13.92 1.13 1.65v.01c0 .73-.45 1.39-1.13 1.65z"/></svg>
-          </button>
-          <div class="play-dropdown hidden" id="v-settings-menu">
-            <button class="btn sm" id="toggle-3d" type="button" aria-pressed="false" title="Toggle interactive 3D wooden board">3D board</button>
-            <button class="btn sm" id="flip">⇅ Flip board</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="play-status-stack">
-    <div class="v-move-callout" id="v-move-callout">
-      <strong>Click or drag start → end square</strong>
-      <span id="v-move-callout-sub">Works on empty squares too · Drag outside board to orbit (3D).</span>
-    </div>
-    <div class="feedback info" id="feedback" role="status"></div>
-    <span class="badge" id="position"></span>
-    <span class="badge blue" id="run-state" aria-live="polite" hidden></span>
-    <div class="puzzle-note before" id="history-box" hidden>
-      <span class="note-label">Game history</span>
-      <strong class="mono" style="font-size:15px" id="history"></strong>
-    </div>
-    <div class="puzzle-note after" id="line" hidden>
-      <span class="note-label" id="line-label"></span>
-      <strong class="mono" style="font-size:15px" id="played"></strong>
-    </div>
+<div class="play-wrap tactics-play visualize-play" id="play-layout">
+  <div class="play-mobile-head" aria-hidden="false">
+    <a class="btn sm ghost play-back-mobile" id="v-back-mobile" aria-label="Back" href="{{ url('/visualize/0' if payload.pack == 'pv_0' else ('/visualize/1' if payload.pack == 'pv_1' else '/visualize')) }}">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6 6-6-6 6-6"/></svg>
+    </a>
+    <span class="play-mobile-title" id="v-mobile-title">{{ payload.title or "Visualize" }}</span>
+    <span class="play-mobile-count tiny muted" id="v-mobile-count"></span>
+    <div class="play-mobile-tools" id="v-mobile-tools"></div>
   </div>
 
   <div class="trainer">
@@ -149,7 +68,131 @@
       </div>
     </div>
   </div>
+
+  <div class="play-drawer-backdrop" id="play-drawer-backdrop" hidden></div>
+
+  <aside class="play-panel" id="play-panel" aria-label="Visualization controls and details">
+    <div class="play-panel-top">
+      <a class="btn sm play-back" id="visualize-back-link" href="{{ url('/visualize/0' if payload.pack == 'pv_0' else ('/visualize/1' if payload.pack == 'pv_1' else '/visualize')) }}">{% if payload.pack == 'pv_0' %}← V.0 Trial{% elif payload.pack == 'pv_1' %}← V.1 Elementary{% else %}← Visualize{% endif %}</a>
+      <div class="play-panel-actions">
+        <div class="play-icon-tools" id="v-icon-tools">
+          <button class="btn sm play-icon-btn" id="v-fullscreen-btn" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen">
+            <svg class="ico-expand" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+            <svg class="ico-compress" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+          </button>
+
+          <div class="play-menu-wrap">
+            <button class="btn sm play-icon-btn" id="v-menu-btn" type="button" aria-expanded="false" aria-controls="v-menu" aria-label="Set menu" title="Set menu &amp; actions">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <div class="play-dropdown hidden" id="v-menu">
+              <label class="play-settings-filter" {% if payload.lock_depth %}hidden{% endif %}>Depth
+                <select class="badge filter-select" id="depth" aria-label="Visualization depth" {% if payload.lock_depth %}hidden{% endif %}>
+                  {% for k in range(2,7) %}<option value="{{ k }}" {% if k == 4 %}selected{% endif %}>{{ k }} plies</option>{% endfor %}
+                </select>
+              </label>
+              <label class="play-settings-filter">Jump to puzzle
+                <select class="badge filter-select" id="jump" aria-label="Jump to puzzle">
+                  {% for example in examples %}<option value="{{ loop.index0 }}">Puzzle {{ loop.index }}</option>{% endfor %}
+                </select>
+              </label>
+              <button class="btn sm" id="restart-run" hidden>Restart run</button>
+              <button class="btn sm" id="restart">Restart puzzle</button>
+              <div class="analysis">
+                <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
+                <div class="analysis-panel hidden" id="analysis-panel">
+                  <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
+                  <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
+                  <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
+                  <button type="button" id="analysis-copy-fen">Copy FEN</button>
+                  <span class="hint-line">Opens position before lead-in moves (with lead-in up to the solution, never including the solution).</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="play-menu-wrap">
+            <button class="btn sm play-icon-btn" id="v-settings-btn" type="button" aria-expanded="false" aria-controls="v-settings-menu" aria-label="Board settings" title="Board settings">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.68.26 1.13.92 1.13 1.65v.01c0 .73-.45 1.39-1.13 1.65z"/></svg>
+            </button>
+            <div class="play-dropdown hidden" id="v-settings-menu">
+              <button class="btn sm" id="toggle-3d" type="button" aria-pressed="false" title="Toggle interactive 3D wooden board">3D board</button>
+            </div>
+          </div>
+        </div>
+        <button class="btn sm ghost play-drawer-close" id="play-drawer-close" type="button" aria-label="Close details">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="play-title-block">
+      <h1 id="page-title">{{ payload.title or "Visualize" }}</h1>
+      <div class="play-meta-line">
+        <span class="play-meta-item" id="count"></span>
+        <span class="play-meta-sep">·</span>
+        <span class="play-meta-item" id="badge"></span>
+        <span class="play-meta-sep">·</span>
+        <span class="play-meta-item">Unrated</span>
+      </div>
+      <div class="v-tag-row">
+        <span class="play-meta-item play-tag-revealed" id="tag-badge" hidden></span>
+        <button class="btn sm" id="show-tag" type="button" hidden>Show tag</button>
+        <div class="v-mode-seg" role="group" aria-label="Visualization mode">
+          <button type="button" class="v-mode-btn is-active" data-mode="frozen">Frozen</button>
+          <button type="button" class="v-mode-btn" data-mode="blind">Blindfold</button>
+        </div>
+        <select id="mode" aria-label="Board mode" hidden>
+          <option value="frozen">Frozen board</option>
+          <option value="blind">Blindfold</option>
+        </select>
+      </div>
+      <p class="sub hidden" id="subtitle">{{ payload.subtitle or "" }}</p>
+    </div>
+
+    <div class="play-panel-divider"></div>
+
+    <div class="play-timer-row">
+      <div class="timer" id="timer" hidden>0:00</div>
+      <button class="btn sm play-flip-inline" id="flip" type="button" title="Flip board">⇅ Flip</button>
+    </div>
+
+    <div class="play-moves-card v-seq-box" id="v-seq-box" hidden>
+      <div class="v-seq-head">
+        <span class="play-moves-head">Moves</span>
+        <span class="v-seq-legend" id="v-seq-legend" hidden>
+          <span class="v-leg-lead">Lead-in</span>
+          <span class="v-leg-tactic">Tactic</span>
+        </span>
+      </div>
+      <div class="play-moves-body" id="v-seq-moves"></div>
+    </div>
+
+    <div class="play-status-stack">
+      <div class="feedback info" id="feedback" role="status"></div>
+      <div class="v-move-hint" id="v-move-hint"></div>
+      <span class="play-meta-item tiny muted" id="position"></span>
+      <div class="puzzle-note before" id="history-box" hidden>
+        <span class="note-label">Game history</span>
+        <strong class="mono" style="font-size:14px" id="history"></strong>
+      </div>
+      <div class="puzzle-note after" id="line" hidden>
+        <span class="note-label" id="line-label"></span>
+        <strong class="mono" style="font-size:14px" id="played"></strong>
+      </div>
+    </div>
+
+    <div class="play-panel-footer">
+      <span class="play-run-text" id="run-state" aria-live="polite" hidden></span>
+    </div>
+  </aside>
+
+  <button class="play-drawer-peek" id="play-drawer-peek" type="button" aria-expanded="false" aria-controls="play-panel">
+    <span class="play-peek-main" id="play-peek-text">Loading…</span>
+    <span class="play-peek-cta">▲ Details</span>
+  </button>
 </div>
+
 <dialog id="v-howto-dialog" class="vdemo-dialog">
   <div class="tr-flex">
     <div>

@@ -261,16 +261,19 @@ Open [Visualize](http://127.0.0.1:8000/visualize) or use the sidebar:
 - **Analysis links (`Analyze ↗`):** Opens the displayed starting position
   without lead-in moves, and Lichess-with-moves includes lead-in moves up until
   the solving position (never including the solution).
-- **Controls layout:** Both `/play` and `/visualize/play` use a full-width,
-  edge-to-edge 3-column layout: left rail (`← Back`, title, count, rating/tag),
-  centered turn banner (`← Prev`, turn label, `Skip →`/`Next →`), large board
-  with a single bottom toolbar (`Hint · Solution | ⏮ ◀ ▶ ⏭ | Clear arrows` on
-  `/play`; `Reveal 1 ply · Reveal position · Solution | ⏮ ◀ ▶ ⏭ | ? How to` on
-  `/visualize/play`), and right rail (timer, `⛶` Full screen, `≡` Set menu,
-  `⚙` Settings, feedback, and notes). On Visualize, dragging directly square →
-  square works even on empty/blindfold 3D squares (drag outside the board to
-  orbit), and clicking/hovering draws a golden-yellow preview arrow in both 2D
-  and 3D.
+- **Controls layout:** Both `/play` and `/visualize/play` use a tight centered
+  2-column desktop layout (board + translucent right panel) and a zero-scroll
+  mobile layout (`≤ 959px`) with a slide-up opaque details drawer. The
+  color-coded turn banner (`← Prev`, White/Black label, `Skip →`/`Next →`) and
+  single bottom toolbar (`Hint · Solution | ⏮ ◀ ▶ ⏭ | Clear arrows` on `/play`;
+  `Reveal 1 ply · Reveal position · Solution | ⏮ ◀ ▶ ⏭ | ? How to` on
+  `/visualize/play`) sit flush to the board width. The right panel holds plain
+  inline metadata, `Show tag`, an inline **`[Frozen | Blindfold]`** toggle,
+  timer + `⇅ Flip`, a single unified clickable **`MOVES`** table (`Lead-in` vs
+  **`Tactic`**), and one mode-aware instruction line. On Visualize, dragging
+  directly square → square works on 3D boards (even on empty/blindfold squares;
+  drag outside to orbit), and clicking/hovering draws a golden-yellow preview
+  arrow in both 2D and 3D.
 - **Scoring & progress:** Both V.0 and V.1 are **unrated** and **untimed**
   (active time is checkpointed like Phases 1–3). They reuse v2 `puzzle_state`
   and `collections` (`pv_0:<track>`, `pv_1:<set>`) with **no DB schema
@@ -349,9 +352,9 @@ UCI move before writing output.
   Visualize tutorial, which stay strictly 2D.
   - **Board themes:** **Classic Wood** (mottled maple & walnut with Greek-key
     inlaid frame) and **Tournament Green** (sage-cream & forest green).
-  - **Piece sets:** **Classic Staunton · Wood** (`1.0 MB`, MIT), **Boxwood &
-    Walnut · Inlay** (`1.5 MB`, CC0), and **Art Deco · Ivory & Onyx** (`2.8 MB`,
-    CC0), loaded individually on demand from `app/static/vendor/`.
+  - **Piece sets:** **Boxwood & Walnut · Inlay** (`1.5 MB`, CC0 — **default**),
+    **Classic Staunton · Wood** (`1.0 MB`, MIT), and **Art Deco · Ivory & Onyx**
+    (`2.8 MB`, CC0), loaded individually on demand from `app/static/vendor/`.
   - **Controls:** left-click a piece to move/drag (shows dots on empty squares
     and blue capture rings around occupied targets); left-click drag empty space
     or off-board to orbit; scroll to zoom; right-click drag for darker 3D arrows
@@ -364,27 +367,31 @@ UCI move before writing output.
   You can continue to play afterwards.
 - **Admin notes** show cues before solving and takeaways afterwards.
 - **Play screen layout (design decisions):** Both `/play` and `/visualize/play`
-  keep the board central in an edge-to-edge 3-column layout so nothing competes
-  with calculation:
-  - **Left rail:** `← Back`, the puzzle title (shown once), count, rating (only
-    on packs that show ratings), and motif tag (only on packs that show tags).
-  - **Turn banner:** `← Prev` on the left, centered side-to-move label, and
-    `Skip →` (swapping to `Next →` after solve/fail) on the right. On Visualize,
-    lead-in moves sit on a second line as atomic full-move chunks that never
-    split a move number from its move.
-  - **Board + single toolbar row:** `Hint · Solution | ⏮ ◀ ▶ ⏭ | Clear arrows`
-    on `/play`; `Reveal 1 ply · Reveal position · Solution | ⏮ ◀ ▶ ⏭ | ? How to`
-    on `/visualize/play`. Secondary actions live out of the way in menus.
-  - **Right rail:** timer, icon controls (**`⛶` Full screen** hides the sidebar
-    and maximizes the board, **`≡` Set menu** holds deck badge/filter/run
-    state/restart/Browse set/jump `# / Go`/`Analyze ↗`, **`⚙` Settings** holds
-    2D/3D toggle, Flip board, and Sound), and the live status stack (feedback,
-    last move once played, and Admin notes). `Escape` exits full screen or
-    closes open menus.
-  - **2D stays default:** 3D remains opt-in, and learning chapters stay 2D.
-  - **Open UI/UX polish items:** wider panoramic 3D camera framing, fixing the
-    3D board coordinate-texture orientation when Black is at the bottom, and
-    optional Visualize aids (camera orbit lock, ghost drag ring, SAN entry).
+  keep the board as the clear hero using a **Hybrid B desktop / zero-scroll
+  mobile** shell:
+  - **Desktop (`≥ 960px`):** Tight centered 2-column pair with **no left rail**.
+    Left column holds the flush color-coded turn banner (white when White to
+    move, dark when Black to move; `← Prev` · label · `Skip →` / `Next →`, plus
+    atomic lead-in chunks on row 2 for Visualize), the board, and one flush
+    toolbar row (`Hint · Solution | ⏮ ◀ ▶ ⏭ | Clear arrows` on `/play`;
+    `Reveal 1 ply · Reveal position · Solution | ⏮ ◀ ▶ ⏭ | ? How to` on
+    `/visualize/play`). Right column is a matching-height **translucent panel**
+    with `← Back`, `⛶` Full screen, uniform `≡` Set menu & `⚙` Settings popovers,
+    plain inline metadata (`8 / 50 · Rating 1255 · Pin`, hidden on packs that
+    hide ratings/tags), timer + `⇅ Flip`, a single unified clickable **`MOVES`**
+    table (SAN notation; `Lead-in` vs **`Tactic`** tint on Visualize), feedback,
+    Admin notes, and quiet run footer. `Escape` exits full screen or closes
+    open menus.
+  - **Mobile (`≤ 959px`):** Zero-scroll single-screen stack with a minimal top
+    nav bar (`♞` mark + **Home** icon on the top right), aligned header row with
+    centered SVG `←` back button, flush turn bar, square board, compact toolbar,
+    and bottom peek strip (`▲ Moves` / `▲ Details`) that opens the full panel
+    as an **opaque slide-up drawer**.
+  - **2D stays default:** 3D remains opt-in (default piece set **`walnut`** with
+    files/ranks on all four board sides), and learning chapters stay 2D.
+  - **Open UI/UX polish items:** wider panoramic 3D camera framing, optional
+    2D Visualize drag parity, and optional Visualize aids (camera orbit lock,
+    ghost drag ring, SAN entry).
 
 ## Training rules and progress
 

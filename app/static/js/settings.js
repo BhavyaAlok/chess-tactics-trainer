@@ -11,7 +11,7 @@ export const DEFAULTS = {
   pieces: "pieces/standard.svg",
   board3d: false,
   board3dTheme: "wood",
-  pieces3d: "staunton",
+  pieces3d: "walnut",
   animation: 150,
   coords: true,
   sound: true,

@@ -109,11 +109,10 @@ def test_visualize_modes(live_server):
         open_vmenu()
         page.select_option("#jump", "5")
         page.select_option("#depth", "6")
+        page.keyboard.press("Escape")
         api.expect(page.locator("#start")).to_have_count(0)
         for mode in ("frozen", "blind"):
-            open_vmenu()
-            page.select_option("#mode", mode)
-            page.keyboard.press("Escape")
+            page.locator(f'.v-mode-btn[data-mode="{mode}"]').click()
             pieces.first.wait_for()
             if mode == "blind":
                 # Clicking the first square hides pieces and starts solving directly.
@@ -214,7 +213,7 @@ def test_phase_v_hub_and_play(visualize_base):
         page.goto(base + play_path + "?pack=pv_0&track=mate_in_1")
         api.expect(page.locator("#depth-badge")).to_have_count(0)
         api.expect(page.locator("#start")).to_have_count(0)
-        api.expect(page.locator("#badge")).to_contain_text("1 PLY")
+        api.expect(page.locator("#badge")).to_contain_text("1 ply")
         api.expect(page.locator("#history-box")).to_be_hidden()
         api.expect(page.locator("#turn")).to_contain_text("AFTER")
         api.expect(page.locator("#turn-after .turn-after-lead")).to_be_visible()
@@ -236,7 +235,7 @@ def test_phase_v_hub_and_play(visualize_base):
 
         # V.1 hides tag until Show tag is clicked, dropdown omits ply suffix, and plies climb 1,1,2,2,3,4,5,6,7.
         page.goto(base + play_path + "?pack=pv_1&set=1")
-        api.expect(page.locator("#badge")).to_contain_text("1 PLY")
+        api.expect(page.locator("#badge")).to_contain_text("1 ply")
         api.expect(page.locator("#history-box")).to_be_hidden()
         api.expect(page.locator("#turn-after .turn-after-lead")).to_be_visible()
         api.expect(page.locator("#jump option").first).to_have_text("Puzzle 1")
@@ -253,7 +252,7 @@ def test_phase_v_hub_and_play(visualize_base):
         api.expect(page.locator("#tag-badge")).to_be_visible()
         page.click("#v-menu-btn")
         page.select_option("#jump", "8")
-        api.expect(page.locator("#badge")).to_contain_text("7 PLIES")
+        api.expect(page.locator("#badge")).to_contain_text("7 plies")
         api.expect(page.locator("#history-box")).to_be_hidden()
         api.expect(page.locator("#turn")).to_contain_text("AFTER")
         api.expect(page.locator("#turn-after .turn-after-lead")).to_be_visible()

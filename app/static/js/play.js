@@ -151,6 +151,13 @@ const el = {
   deckBrowserClose: $("deck-browser-close"),
   playRating: $("play-rating"),
   playTag: $("play-tag"),
+  playSepRating: $("play-sep-rating"),
+  playSepTag: $("play-sep-tag"),
+  playMovesList: $("play-moves-list"),
+  playPeekText: $("play-peek-text"),
+  playMobileTitle: $("play-mobile-title"),
+  playMobileCount: $("play-mobile-count"),
+  playBackMobile: $("play-back-mobile"),
   pips: $("move-progress"),
   hint: $("hint-btn"),
   solution: $("solution-btn"),
@@ -200,6 +207,7 @@ function elapsedSeconds() {
 function setFeedback(kind, text) {
   el.feedback.className = `feedback ${kind}${el.feedback.classList.contains("play-feedback") ? " play-feedback" : ""}`;
   el.feedback.textContent = text;
+  updatePeekText();
 }
 
 function setRating(value) {
@@ -361,12 +369,15 @@ function renderPips() {
 function updatePlayRating(rating = null) {
   if (!el.playRating) return;
   if (rating != null) {
-    el.playRating.textContent = `◆ ${rating}`;
+    el.playRating.textContent = `Rating ${rating}`;
     el.playRating.hidden = false;
+    if (el.playSepRating) el.playSepRating.hidden = false;
   } else {
     el.playRating.textContent = "";
     el.playRating.hidden = true;
+    if (el.playSepRating) el.playSepRating.hidden = true;
   }
+  updatePeekText();
 }
 
 function updatePlayTag(reveal = null) {
@@ -374,12 +385,16 @@ function updatePlayTag(reveal = null) {
   if (!puzzle) {
     el.playTag.textContent = "";
     el.playTag.hidden = true;
+    if (el.playSepTag) el.playSepTag.hidden = true;
+    updatePeekText();
     return;
   }
   const canShow = showsThemes(puzzle.pack, Boolean(reveal)) || cfg.mode === "mistakes";
   if (!canShow) {
     el.playTag.textContent = "";
     el.playTag.hidden = true;
+    if (el.playSepTag) el.playSepTag.hidden = true;
+    updatePeekText();
     return;
   }
   const info = primaryTagInfo(puzzle);
@@ -391,10 +406,13 @@ function updatePlayTag(reveal = null) {
   if (label) {
     el.playTag.textContent = label;
     el.playTag.hidden = false;
+    if (el.playSepTag) el.playSepTag.hidden = false;
   } else {
     el.playTag.textContent = "";
     el.playTag.hidden = true;
+    if (el.playSepTag) el.playSepTag.hidden = true;
   }
+  updatePeekText();
 }
 
 function renderMeta(reveal = null) {
@@ -451,11 +469,106 @@ function renderNotes(beforeText, afterText) {
   }
 }
 
+function formatMoveToken(entry) {
+  if (!entry) return "";
+  if (entry.san) return entry.san;
+  return (entry.label || "").replace(/^(You|Solution):\s*/i, "");
+}
+
+function renderMoveList() {
+  if (!el.playMovesList) return;
+  el.playMovesList.innerHTML = "";
+  const plies = history.slice(1);
+  if (!plies.length) {
+    const empty = document.createElement("span");
+    empty.className = "play-moves-empty";
+    empty.textContent = "No moves yet";
+    el.playMovesList.append(empty);
+    return;
+  }
+  // Build standard numbered rows using the starting position's side & move number.
+  const fields = (history[0]?.fen || "").split(" ");
+  let moveNum = Number(fields[5]) || 1;
+  let whiteToMove = fields[1] !== "b";
+  const rows = [];
+  plies.forEach((item, i) => {
+    const stepIdx = i + 1;
+    const text = formatMoveToken(item);
+    if (whiteToMove) {
+      rows.push({ num: moveNum, white: { text, idx: stepIdx }, black: null });
+      whiteToMove = false;
+    } else {
+      if (!rows.length) {
+        rows.push({ num: moveNum, white: null, black: { text, idx: stepIdx } });
+      } else {
+        rows[rows.length - 1].black = { text, idx: stepIdx };
+      }
+      whiteToMove = true;
+      moveNum += 1;
+    }
+  });
+  rows.forEach((row) => {
+    const div = document.createElement("div");
+    div.className = "play-move-row";
+    const num = document.createElement("span");
+    num.className = "mv-num";
+    num.textContent = `${row.num}.`;
+    div.append(num);
+    if (row.white) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "play-move-btn" + (viewIdx === row.white.idx ? " is-active" : "");
+      btn.textContent = row.white.text;
+      btn.addEventListener("click", () => showHistoryStep(row.white.idx));
+      div.append(btn);
+    } else {
+      const blank = document.createElement("span");
+      blank.className = "play-move-blank";
+      blank.textContent = "…";
+      div.append(blank);
+    }
+    if (row.black) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "play-move-btn" + (viewIdx === row.black.idx ? " is-active" : "");
+      btn.textContent = row.black.text;
+      btn.addEventListener("click", () => showHistoryStep(row.black.idx));
+      div.append(btn);
+    } else {
+      const blank = document.createElement("span");
+      blank.className = "play-move-blank";
+      div.append(blank);
+    }
+    el.playMovesList.append(div);
+  });
+  el.playMovesList.parentElement?.scrollTo({ top: el.playMovesList.parentElement.scrollHeight });
+}
+
+function updatePeekText() {
+  if (!el.playPeekText) return;
+  const parts = [];
+  const last = history.length > 1 ? history[history.length - 1] : null;
+  if (last) {
+    parts.push(formatMoveToken(last));
+  } else if (el.feedback?.textContent) {
+    parts.push(el.feedback.textContent.trim());
+  }
+  if (el.playRating && !el.playRating.hidden && el.playRating.textContent) {
+    parts.push(el.playRating.textContent);
+  }
+  if (el.playTag && !el.playTag.hidden && el.playTag.textContent) {
+    parts.push(el.playTag.textContent);
+  }
+  el.playPeekText.textContent = parts.filter(Boolean).join(" · ") || "Your move.";
+}
+
 function setLastMove(text) {
-  if (!el.lastMove) return;
-  const val = text || "—";
-  el.lastMove.textContent = val;
-  el.lastMove.hidden = val === "—";
+  if (el.lastMove) {
+    el.lastMove.textContent = text || "—";
+    el.lastMove.hidden = true;
+  }
+  renderMoveList();
+  updatePeekText();
 }
 
 function updateMoveNav() {
@@ -503,6 +616,7 @@ function syncPlayHeader(data) {
                   ? "/phase3/3"
                   : "/review";
     backLink.href = appUrl(dest);
+    if (el.playBackMobile) el.playBackMobile.href = appUrl(dest);
   }
   const navTarget =
     cfg.mode === "mistakes"
@@ -573,6 +687,7 @@ function syncPlayHeader(data) {
   if (data.title) {
     const h1 = $("play-title") || document.querySelector(".play-head h1");
     if (h1) h1.textContent = data.title;
+    if (el.playMobileTitle) el.playMobileTitle.textContent = data.title;
     document.title = `${data.title} · Tactics`;
   }
   const sub = $("play-subtitle");
@@ -761,6 +876,7 @@ async function loadPuzzle() {
   el.deckCount.textContent = `${idx + 1} / ${deck.length}`;
   const playCount = $("play-count");
   if (playCount) playCount.textContent = `${idx + 1} / ${deck.length}`;
+  if (el.playMobileCount) el.playMobileCount.textContent = `${idx + 1}/${deck.length}`;
   el.deckBar.style.width = `${((idx + 1) / deck.length) * 100}%`;
   if (el.prevPuzzle) el.prevPuzzle.disabled = idx <= 0;
   if (el.jumpInput) {
@@ -876,10 +992,10 @@ async function submitMove(from, to, promotion) {
     if (settings.board3d || previewFen !== v.fen_after) {
       await board.setPosition(v.fen_after, Boolean(settings.board3d && settings.animation > 0));
     }
-    history.push({ fen: v.fen_after, label: `You: ${v.san}` });
+    history.push({ fen: v.fen_after, label: v.san, san: v.san });
     viewIdx = history.length - 1;
     updateMoveNav();
-    setLastMove(`You: ${v.san}`);
+    setLastMove(v.san);
 
     if (v.solved) {
       ply = v.next_ply;
@@ -891,10 +1007,10 @@ async function submitMove(from, to, promotion) {
       setFeedback("info", `${v.san} — correct. Opponent replies…`);
       if (settings.animation > 0) await wait(90);
       await board.setPosition(v.reply.fen, settings.animation > 0);
-      history.push({ fen: v.reply.fen, label: `${v.san} · ${v.reply.san}` });
+      history.push({ fen: v.reply.fen, label: v.reply.san, san: v.reply.san });
       viewIdx = history.length - 1;
       updateMoveNav();
-      setLastMove(`${v.san} · ${v.reply.san}`);
+      setLastMove(v.reply.san);
       ply = v.next_ply;
       game = new Chess(v.reply.fen);
       renderPips();
@@ -1037,11 +1153,24 @@ async function revealSolution(force = false) {
     pauseClock();
     for (const step of data.moves) {
       await wait(360);
+      let san = step.san || "";
+      if (!san && step.uci && history.length) {
+        try {
+          const prev = new Chess(history[history.length - 1].fen);
+          const mv = prev.move({
+            from: step.uci.slice(0, 2),
+            to: step.uci.slice(2, 4),
+            promotion: step.uci[4],
+          });
+          if (mv?.san) san = mv.san;
+        } catch { /* fall back to uci */ }
+      }
+      const label = san || step.uci;
       await board.setPosition(step.fen, true);
-      history.push({ fen: step.fen, label: `Solution: ${step.san || step.uci}` });
+      history.push({ fen: step.fen, label, san: label });
       viewIdx = history.length - 1;
       updateMoveNav();
-      setLastMove(`Solution: ${step.san || step.uci}`);
+      setLastMove(label);
     }
     stopTimer();
     el.timer.classList.remove("low");
@@ -1352,6 +1481,10 @@ window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") el.deckBrowser.classList.add("hidden");
     return;
   }
+  if (event.key === "Escape" && $("play-panel")?.classList.contains("is-open")) {
+    setPlayDrawer(false);
+    return;
+  }
   if (event.key === "Escape" && document.body.classList.contains("play-fullscreen")) {
     setPlayFullscreen(false);
     return;
@@ -1479,6 +1612,41 @@ $("play-settings-btn")?.addEventListener("click", (event) => {
   menu.classList.toggle("hidden", !open);
   $("play-settings-btn").setAttribute("aria-expanded", String(open));
 });
+function setPlayDrawer(open) {
+  const panel = $("play-panel");
+  const backdrop = $("play-drawer-backdrop");
+  const peek = $("play-drawer-peek");
+  if (!panel) return;
+  panel.classList.toggle("is-open", open);
+  if (backdrop) backdrop.hidden = !open;
+  peek?.setAttribute("aria-expanded", String(open));
+}
+
+$("play-drawer-peek")?.addEventListener("click", () => {
+  setPlayDrawer(!$("play-panel")?.classList.contains("is-open"));
+});
+$("play-drawer-close")?.addEventListener("click", () => setPlayDrawer(false));
+$("play-drawer-backdrop")?.addEventListener("click", () => setPlayDrawer(false));
+
+const mobilePlayMq = window.matchMedia("(max-width: 959px)");
+function syncPlayChromePlacement() {
+  const mobileTools = $("play-mobile-tools");
+  const timerRow = document.querySelector(".play-timer-row");
+  const panelActions = document.querySelector(".play-panel-actions");
+  const iconTools = $("play-icon-tools");
+  const timerEl = el.timer;
+  if (mobilePlayMq.matches) {
+    if (mobileTools && timerEl && !mobileTools.contains(timerEl)) mobileTools.prepend(timerEl);
+    if (mobileTools && iconTools && !mobileTools.contains(iconTools)) mobileTools.append(iconTools);
+  } else {
+    setPlayDrawer(false);
+    if (timerRow && timerEl && !timerRow.contains(timerEl)) timerRow.prepend(timerEl);
+    if (panelActions && iconTools && !panelActions.contains(iconTools)) panelActions.prepend(iconTools);
+  }
+}
+syncPlayChromePlacement();
+mobilePlayMq.addEventListener?.("change", syncPlayChromePlacement);
+
 $("fullscreen-btn")?.addEventListener("click", () => {
   setPlayFullscreen(!document.body.classList.contains("play-fullscreen"));
 });
