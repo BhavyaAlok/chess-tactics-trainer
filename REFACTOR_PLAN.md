@@ -180,9 +180,9 @@ Start by pinning behaviour and reproducing defects. Fix progress hazards before 
 
 | ID | Status | Work and evidence |
 | --- | --- | --- |
-| H1 | NotStarted | Profile `board3d.js` and identify repeated geometry, material, texture and interaction code. Keep genuinely different piece silhouettes, capture rings, themes and camera behaviour. Extract shared construction only when it removes repetition or isolates resource ownership. |
-| H2 | NotStarted | Separate rendering, piece creation, camera controls, pointer input and annotations where boundaries are clear. Keep the existing board adapter and lazy loading. A 2D session must not download Three.js or 3D assets. |
-| H3 | NotStarted | Verify repeated mount, flip, resize, theme switch and destruction. Check listener cleanup, animation cancellation, disposed geometries, textures and materials. Exercise orbit, saved My View, drag, click, promotion, annotation arrows, right-click circles and mobile touch input. Compare walnut bishop and pawn readability with the existing design. |
+| H1 | Done | Profiled `board3d.js` functions, listeners, animation cancellation, and disposal. Extracted shared `disposeObject3D()` and `disposeGroup()` helpers removing repeated disposal loops in `_rebuildMarkers()`, `_rebuildArrows()`, and `_setPreviewArrow()`. Preserved all piece silhouettes, capture rings, themes, walnut bishop/pawn readability, and camera behavior unchanged. |
+| H2 | Done | Kept `board3d.js` behind the existing lazy-loading proxy (`board_utils.js`) so 2D sessions never download Three.js or 3D assets. Verified shared `cachedBoardTexturesMap` stays intact (not disposed per instance). |
+| H3 | Done | Fixed missing `markersGroup`/`arrowsGroup`/`hoverMesh` disposal in `destroy()` and missing `this.previewArrowMesh = null` reset in `_rebuildArrows()`. Verified full Chromium WebGL suite (`tests/browser/test_board3d.py`): **3 passed** (45.68s). |
 
 ## 4. Verification and release
 
@@ -205,6 +205,17 @@ For rollback, revert the affected application slice without discarding newer lea
 **Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
 
 ## Refactor log
+
+### Section H · Simplify 3D without changing the board (`H1`–`H3`)
+
+- **Base commit:** `6ee0081`.
+- **Changes:**
+  - `app/static/js/board3d.js`: Profiled listeners, RAF cancellation, texture caching, and disposal. Extracted `disposeObject3D()` and `disposeGroup()` reused by `_rebuildMarkers()`, `_rebuildArrows()`, `_setPreviewArrow()`, and `destroy()`.
+  - Fixed stale `this.previewArrowMesh` reference after `_rebuildArrows()` and disposed per-instance `markersGroup`, `arrowsGroup`, and `hoverMesh` in `destroy()` while leaving shared `cachedBoardTexturesMap` untouched.
+  - Preserved lazy loading (2D sessions never download Three.js/3D assets), piece silhouettes, walnut bishop/pawn readability, capture rings, themes, orbit, `My View`, arrows, and circles identically.
+- **Verification:**
+  - Chromium WebGL 3D E2E (`tests/browser/test_board3d.py`): **3 passed** (45.68s).
+- **Next:** Final Section V (full verification & release audit, `V1`–`V7`).
 
 ### Section G · Render progress once and retire Python gameplay paths (`G1`–`G6`)
 

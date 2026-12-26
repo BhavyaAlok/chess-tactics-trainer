@@ -847,6 +847,20 @@ function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3);
 }
 
+function disposeObject3D(obj) {
+  if (!obj) return;
+  obj.geometry?.dispose?.();
+  if (Array.isArray(obj.material)) obj.material.forEach((m) => m?.dispose?.());
+  else obj.material?.dispose?.();
+}
+
+function disposeGroup(group) {
+  if (!group) return;
+  while (group.children.length) {
+    disposeObject3D(group.children.pop());
+  }
+}
+
 export class Chessboard3D {
   constructor(host, options = {}) {
     this.host = host;
@@ -1463,11 +1477,7 @@ export class Chessboard3D {
   }
 
   _rebuildMarkers() {
-    while (this.markersGroup.children.length) {
-      const m = this.markersGroup.children.pop();
-      m.geometry?.dispose();
-      m.material?.dispose();
-    }
+    disposeGroup(this.markersGroup);
     const allItems = this.markers.concat(this.legalDots);
     for (const item of allItems) {
       const style = markerStyle(item.type);
@@ -1571,11 +1581,8 @@ export class Chessboard3D {
   }
 
   _rebuildArrows() {
-    while (this.arrowsGroup.children.length) {
-      const m = this.arrowsGroup.children.pop();
-      m.geometry?.dispose();
-      m.material?.dispose();
-    }
+    disposeGroup(this.arrowsGroup);
+    this.previewArrowMesh = null;
     for (const a of this.arrows) {
       const mesh = createArrowMesh(a.from, a.to, arrowColor(a.type));
       if (mesh) this.arrowsGroup.add(mesh);
@@ -1657,8 +1664,7 @@ export class Chessboard3D {
   _setPreviewArrow(from, to, kind) {
     if (this.previewArrowMesh) {
       this.arrowsGroup.remove(this.previewArrowMesh);
-      this.previewArrowMesh.geometry?.dispose();
-      this.previewArrowMesh.material?.dispose();
+      disposeObject3D(this.previewArrowMesh);
       this.previewArrowMesh = null;
     }
     if (from && to && from !== to) {
@@ -2141,6 +2147,10 @@ export class Chessboard3D {
       el.removeEventListener("pointermove", this._onPointerMove);
       el.removeEventListener("pointerleave", this._onPointerLeave);
     }
+    disposeGroup(this.markersGroup);
+    disposeGroup(this.arrowsGroup);
+    this.previewArrowMesh = null;
+    disposeObject3D(this.hoverMesh);
     this.controls?.dispose();
     this.envRT?.dispose();
     this.backdropTex?.dispose();
