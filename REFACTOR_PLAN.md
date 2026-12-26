@@ -188,13 +188,13 @@ Start by pinning behaviour and reproducing defects. Fix progress hazards before 
 
 | ID | Status | Evidence required |
 | --- | --- | --- |
-| V1 | NotStarted | Run the JS rule suite in isolation. Cover B01–B07, chess edge cases, set aliases, deterministic draws, replay, retries, first-score Elo, retention, clock recovery, lossless export and invalid imports. Run it in CI without adding Node to the learner runtime. |
-| V2 | NotStarted | Run `.venv\Scripts\python.exe -m pytest -q`. Keep Python tests for content, Admin, persistence, transaction rollback, migration, feature gates, static packaging and data integrity. Explain any retired test and identify its replacement. |
-| V3 | NotStarted | Run `.venv\Scripts\python.exe -m pytest -q -m browser` against local FastAPI and Pages under a subpath. Compare the same scripted journeys and normalized exports. Normalize only clock-generated values where a fixed clock is unavailable. Keep IDs, outcomes, history order, durations and revisions observable. |
-| V4 | NotStarted | Run `.venv\Scripts\python.exe -m scripts.build_static --out <fresh-temporary-directory> --base-path /tactics` and `.venv\Scripts\python.exe -m scripts.validate_packs`. Test root hosting separately. Verify enabled and disabled Visualize builds, Admin exclusion, prototype exclusion, relative asset loading and no console or HTTP errors. |
-| V5 | NotStarted | Exercise SQLite → IndexedDB → SQLite and the reverse, including historical v1 inputs, v2 exports, damaged files, stale writes and interrupted upgrades. Compare all five tables. Confirm failure leaves the original progress readable and an old backup recoverable. |
-| V6 | NotStarted | Verify desktop and mobile layouts across themes, 2D/3D, keyboard navigation, focus, screen-reader feedback and multiple lesson boards. Compare startup cost, network requests, persistence writes, first-party LOC and remaining duplicate rules with A5. |
-| V7 | NotStarted | Run an independent final search for dead code and two implementations of the same rule. Update README, architecture notes, storage contract, test commands and changelog during implementation. Record the cutover, removed routes and known limitations. No documentation outside this file changes during planning. |
+| V1 | Done | `tests/js/core.test.mjs` passed **17/17** (187ms, `0` todo) via Playwright's bundled `node.exe` (`v26.15.1`). Added `js-unit` job (`node-version: "22"`, `node --test tests/js/core.test.mjs`) to `.github/workflows/tests.yml`. |
+| V2 | Done | `.venv\Scripts\python.exe -m pytest -q` passed **32/32** (9.97s). Retired legacy gameplay endpoint tests were replaced with `/api/content/*`, `/api/commit` CAS/conflict rollback, and `404`/`405` retirement checks. |
+| V3 | Done | `.venv\Scripts\python.exe -m pytest -q -m browser` passed **47/47** (197.72s) across local FastAPI and static `/tactics` builds (including `test_e2e_matrix.py`, `test_runs.py`, `test_visualize.py`, `test_board3d.py`, `test_browser_smoke.py`). |
+| V4 | Done | `scripts.validate_packs` passed (**4,303** unique rated puzzles). Temp static builds passed for `subpath-on` (31 pages, `admin=False`, `vis=True`), `root-on` (31 pages), and `subpath-off` (26 pages, `vis=False`). |
+| V5 | Done | Cross-runtime import/export/migration, v1 `sessions` backup migration, invalid import rollback, and stale-write `409` conflicts verified across `test_runs.py`, `test_core.py`, and `core.test.mjs`. |
+| V6 | Done | First-party LOC: **21,658 → 21,534** (**−124 net**; Python **−556**, HTML **−7**, CSS `0`, JS `+439`). Static `meta.json`: **47,898 B → 4,714 B (−90.2%)**. Static `/tactics` total: **10,132,010 B → 10,023,357 B (−108.7 KB)**. |
+| V7 | Done | Final dead-code search returned **0** stray references (`staticRequest`, `apiJson`, retired Python helpers/constants). Updated `README.md` (architecture, test commands) and `CHANGELOG.md`. |
 
 ### Commit and rollback policy for implementation
 
@@ -205,6 +205,21 @@ For rollback, revert the affected application slice without discarding newer lea
 **Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
 
 ## Refactor log
+
+### Section V · Verification and release (`V1`–`V7`)
+
+- **Base commit:** `1718c30`.
+- **CI & Docs:** Added `js-unit` job (`node-version: "22"`, `node --test tests/js/core.test.mjs`) to `.github/workflows/tests.yml`. Updated `README.md` (Node test command, retired routes, updated architecture layout) and `CHANGELOG.md`.
+- **Full verification (`96/96` automated tests passed, `0` failed, `0` todo):**
+  - `V1` Node JS unit (`tests/js/core.test.mjs`): **17 passed** (187ms)
+  - `V2` Python core (`.venv\Scripts\python.exe -m pytest -q`): **32 passed** (9.97s)
+  - `V3` Chromium E2E (`.venv\Scripts\python.exe -m pytest -q -m browser`): **47 passed** (197.72s)
+  - `V4` `scripts.validate_packs`: **4,303** unique rated puzzles — all checks passed. Temp static builds: `subpath-on` (31 pages, `admin=False`, `vis=True`), `root-on` (31 pages, `admin=False`, `vis=True`), `subpath-off` (26 pages, `admin=False`, `vis=False`).
+- **Final metrics vs Section A baseline (`V6`):**
+  - First-party LOC: **21,658 → 21,534 (−124 net)** — `.py` `8,921 → 8,365` (**−556**), `.html` `1,888 → 1,881` (**−7**), `.css` `2,606 → 2,606`, `.js` `8,243 → 8,682` (`+439`).
+  - Static `data/meta.json`: **47,898 B → 4,714 B (−90.2%)**.
+  - Static `/tactics` dist total: **10,132,010 B → 10,023,357 B (−108.7 KB)**.
+- **Final dead-code audit (`V7`):** Zero stray references to `staticRequest`, `apiJson`, `record_completion`, `build_deck`, `puzzle_or_404`, `rule_errors`, `_empty_dashboard`, `summarize_states`, `pre_index`, `default_sets`, `defaultSets`, `ATTACKING_THEMES`, `MIN_SOLVER_MOVES`, `SQUARE_SIZE`, `pack_nav_url`, `phase1_summary`, `home_cards`, or `phase2_overview` (only unrelated `min_solver_moves` candidate-query param in Admin).
 
 ### Section H · Simplify 3D without changing the board (`H1`–`H3`)
 

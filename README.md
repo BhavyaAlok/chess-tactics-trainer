@@ -695,6 +695,9 @@ pushing to `dev` or `main` (CI runs them automatically on those branches).
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 
+# Fast zero-dependency JS gameplay & regression suite (Node 22+)
+node --test tests/js/core.test.mjs
+
 # Extended browser E2E tests (run when merging/pushing to dev or main)
 python -m pip install -r requirements-browser.txt
 python -m playwright install chromium --only-shell
@@ -706,8 +709,9 @@ python -m pytest -q -m "browser or not browser"
 
 | Path | What it covers |
 | --- | --- |
+| `tests/js/core.test.mjs` | Zero-dependency Node unit tests for the JS gameplay engine (`engine.js`), pack registry (`packs.js`), runs (`runs.js`), backup validation (`database.js`), visit isolation (`training.js`), active clock (`trainer_chrome.js`), and `VisualizeSession`. |
 | `tests/test_builders.py` | Seeded sampling, read-only candidate queries, pack exclusions, track matching and rated pack validation. |
-| `tests/test_core.py` | Pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo and two-solve recovery, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, static bundle build, and Python↔JS `packs.py`/`packs.js` parity. |
+| `tests/test_core.py` | Pages & legacy redirects, retired legacy gameplay endpoints (`404`/`405`), feature switch gating, `/api/content/*` catalog & packs, `/api/commit` atomic CAS/conflict rollback, Elo bounds & migration, Admin curation/filters, static bundle build (`meta.json` version parity), and Python↔JS `packs.py`/`packs.js` parity. |
 | `tests/test_visualize_data.py` | Phase V (`pv_0`/`pv_1`) uniqueness, rating bands, ply schedules, shuffled sets, and full replay legality of every lead-in history. |
 | `tests/browser/` | Extended Playwright Chromium E2E tests (`_helpers.py`, `test_browser_smoke.py`, `test_runs.py`, `test_visualize.py`, `test_board3d.py`, `test_e2e_matrix.py`; excluded by default in `pytest.ini`) across FastAPI and a static site mounted under `/tactics`: strict `pageerror`/`console.error`/HTTP `>= 400` guards, full route crawl, 2D solve & IndexedDB persistence, board rendering, moves, hints, Phase 1 boards, runs, replays, migration, cross-mode imports, failed import rollback, stale writes, recovery, trial isolation, filtered review, grouped sets, Visualize modes/assists/`depth = 0`/tag reveal, theme layouts, mobile viewport checks (`390×844`), and the opt-in 3D board across both runtimes (default 2D/sticky 3D, strict 2D learning chapters, piece sets & themes, real pointer-click solving, orbit, `My View ▾` save/load/flip, capture rings, and arrows/circles). |
 
@@ -743,32 +747,29 @@ positions or verify Firefox and Safari.
 ```
 app/                 FastAPI app, templates, static assets
   main.py            app factory, lifespan, router wiring
-  deps.py            shared dependencies: admin gate, feature gate, puzzle_or_404, rule_errors
+  deps.py            shared dependencies: admin gate, feature gate
   features.py        feature switches (features.toml + CTART_FEATURES)
   templating.py      shared Jinja2 templates & content-hashed asset version
   routes/            HTTP layer, one router per area
     pages.py           home, Phase 2, Phase 3 (3.1–3.3), Visualize, play, review, stats, analysis, settings
-    puzzles.py         /api deck, puzzle, attempt, finish, hint, solution, analysis
-    learner.py         /api training snapshot, collections, export, import, reset
-    phase1.py          Phase 1 (1.1–1.3) hub, lessons, example API
+    learner.py         /api content readers (/content/*), atomic /commit, /training, /collections, export, import, reset
+    phase1.py          Phase 1 (1.1–1.3) hub and chapter lesson pages
     admin.py           Admin puzzle browser, swaps, pending, custom FENs, notes
     admin_phase1.py    Admin Phase 1 theory & diagram review/editor
   services/          application logic shared by routes
-    deck.py            deck building, filters, titles
-    views.py           page view-models (home cards, Phase 2, Phase 3 & Phase V sets)
-    completion.py      recording solves, skips and reveals
+    deck.py            effective pack serializer, catalog version, headings, trial pools
+    views.py           page view-models (Phase 1 chapters, Phase 3 & Phase V static structure)
     admin_catalog.py   Admin listing/paging, solution steps, candidate search
     custom_puzzles.py  validation of hand-written FEN puzzles
   domain/            pure rules, no I/O
-    game.py            move/hint/solution validation, analysis links
+    game.py            Admin/offline move/hint/solution validation, analysis links
     packs.py           pack ids, titles, visibility, legacy migration, and ordering rules
-    public.py          the learner-safe view of a puzzle
   progress/          learner progress (SQLite)
     connection.py      schema, connection, transactions, legacy pack migration
-    rating.py          Elo maths
-    repository.py      reads/writes: puzzle results, collections, notebook and rating
-    dashboard.py       aggregated stats and Phase 1 summary
-    portability.py     export / import / reset
+    rating.py          Elo constants (bounds & K-factor)
+    repository.py      reads/writes: prepared atomic commits, states, collections, rating
+    dashboard.py       shared is_open_mistake() predicate for Admin views
+    portability.py     validated export / import / reset
   content/           data loaded from disk
     store.py           pack loading, Phase 1 chapters, Phase V histories, deck/set ordering, swaps
     admin_state.py     persistent swaps, pending flags, custom FENs, audit
