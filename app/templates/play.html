@@ -13,23 +13,51 @@
     <button class="btn" value="free" id="free-play">Free practice</button></div>
   </form>
 </dialog>
-<div class="play-wrap">
+<div class="play-wrap tactics-play">
   <div class="play-head">
-    <div>
-      <div class="btn-row" style="margin-bottom: 10px">
-        <a class="btn sm ghost" id="play-back-link" href="{{ url('/phase2' if pack == 'p2_1' else ('/phase1' if pack in ('p1_tagged', 'p1_mixed') else ('/phase3/1' if pack == 'p3_1' else ('/phase3/2' if pack == 'p3_2' else ('/phase3/3' if pack == 'p3_3' else ('/prealignment' if pack == 'pre' else '/review')))))) }}">← Back</a>
-        <span class="badge {% if pack in ('p3_3', 'p1_mixed') %}purple{% elif pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% elif pack == 'pre' %}yellow{% else %}green{% endif %}" id="deck-badge">
-          {% if mode %}{{ mode }}{% elif pack == 'p1_tagged' %}TAGGED CHECK{% elif pack == 'p1_mixed' %}UNTAGGED TEST{% elif pack == 'p2_1' %}PRACTICE{% elif pack in ('p3_1', 'p3_2', 'p3_3') %}SET {{ set_no }}{% elif pack == 'pre' %}PRE · SET {{ set_no }}{% elif pack %}{{ pack | upper }}{% else %}review{% endif %}
-        </span>
-        <span class="badge{% if not mode %} hidden{% endif %}" id="filter-badge">{{ filter }}</span>
-        <select class="badge filter-select{% if mode %} hidden{% endif %}" id="filter-select" aria-label="Filter this deck">
-          {% for value, label in [('all','all puzzles'), ('new','new only'), ('unsolved','unsolved'), ('failed','failed'), ('solved','solved')] %}
-          <option value="{{ value }}" {% if filter == value %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
+    <div class="play-head-main">
+      <a class="btn sm ghost" id="play-back-link" href="{{ url('/phase2' if pack == 'p2_1' else ('/phase1' if pack in ('p1_tagged', 'p1_mixed') else ('/phase3/1' if pack == 'p3_1' else ('/phase3/2' if pack == 'p3_2' else ('/phase3/3' if pack == 'p3_3' else ('/prealignment' if pack == 'pre' else '/review')))))) }}">← Back</a>
+      <div>
+        <h1 id="play-title">{{ title }}</h1>
+        <p class="play-count tiny muted" id="play-count"></p>
+        <p class="sub hidden" id="play-subtitle">{{ subtitle }}</p>
       </div>
-      <h1 id="play-title">{{ title }}</h1>
-      <p class="sub" id="play-subtitle">{{ subtitle }}</p>
+    </div>
+    <div class="play-head-tools">
+      <div class="timer" id="timer">0:00</div>
+      <button class="btn sm" id="fullscreen-btn" type="button" aria-pressed="false" title="Full screen">Full screen</button>
+      <div class="play-settings">
+        <button class="btn sm" id="play-settings-btn" type="button" aria-expanded="false" aria-controls="play-settings-menu" title="Play settings">Settings</button>
+        <div class="play-settings-menu hidden" id="play-settings-menu">
+          <span class="badge {% if pack in ('p3_3', 'p1_mixed') %}purple{% elif pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% elif pack == 'pre' %}yellow{% else %}green{% endif %}" id="deck-badge">
+            {% if mode %}{{ mode }}{% elif pack == 'p1_tagged' %}TAGGED CHECK{% elif pack == 'p1_mixed' %}UNTAGGED TEST{% elif pack == 'p2_1' %}PRACTICE{% elif pack in ('p3_1', 'p3_2', 'p3_3') %}SET {{ set_no }}{% elif pack == 'pre' %}PRE · SET {{ set_no }}{% elif pack %}{{ pack | upper }}{% else %}review{% endif %}
+          </span>
+          <span class="badge{% if not mode %} hidden{% endif %}" id="filter-badge">{{ filter }}</span>
+          <label class="play-settings-filter">Filter
+            <select class="badge filter-select{% if mode %} hidden{% endif %}" id="filter-select" aria-label="Filter this deck">
+              {% for value, label in [('all','all puzzles'), ('new','new only'), ('unsolved','unsolved'), ('failed','failed'), ('solved','solved')] %}
+              <option value="{{ value }}" {% if filter == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <span class="badge blue" id="run-state" aria-live="polite"></span>
+          <button class="btn sm" id="restart-run" hidden>Restart run</button>
+          <button class="btn sm" id="browse-deck-head-btn" type="button">Browse set</button>
+          <div class="analysis">
+            <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
+            <div class="analysis-panel hidden" id="analysis-panel">
+              <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
+              <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
+              <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
+              <button type="button" id="analysis-copy-fen">Copy FEN</button>
+              <span class="hint-line">Opens an external site. No data leaves the app until you click.</span>
+            </div>
+          </div>
+          <button class="btn sm" id="toggle-3d-btn" type="button" aria-pressed="false" title="Toggle interactive 3D wooden board">3D board</button>
+          <button class="btn sm" id="flip-btn" type="button">⇅ Flip board</button>
+          <button class="btn sm" id="sound-btn" type="button">♪ Sound</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -59,11 +87,16 @@
           </div>
         </div>
       </div>
+      <div class="feedback info play-feedback" id="feedback">Loading…</div>
       <div class="board-toolbar">
-        <div class="board-toolbar-group">
-          <span class="badge" id="last-move">—</span>
+        <div class="panel-actions board-solve-actions">
+          <button class="btn" id="hint-btn" type="button">Hint <span class="tiny muted">H</span></button>
+          <button class="btn" id="solution-btn" type="button">Solution <span class="tiny muted">S</span></button>
+          <button class="btn ghost" id="skip-btn" type="button">Skip <span class="tiny muted">→</span></button>
+          <button class="btn primary" id="next-btn" type="button" hidden>Next <span class="tiny" style="opacity:.6">N</span></button>
         </div>
         <div class="board-toolbar-group">
+          <span class="badge" id="last-move">—</span>
           <div class="move-nav" aria-label="Move navigation">
             <button class="btn sm ghost" id="nav-first" type="button" title="Start position" disabled>⏮</button>
             <button class="btn sm ghost" id="nav-prev" type="button" title="Previous move (←)" disabled>◀</button>
@@ -77,12 +110,11 @@
 
     <div class="trainer-side">
     <aside class="trainer-panel">
-      <div class="panel-head">
+      <div class="panel-head hidden">
         <div>
           <span class="badge" id="puzzle-badge">…</span>
-          <h2 id="puzzle-title" style="margin-top: 7px">Loading deck…</h2>
+          <h2 id="puzzle-title">Loading deck…</h2>
         </div>
-        <div class="timer" id="timer">0:00</div>
       </div>
 
       <div class="meta-row" id="meta-row"></div>
@@ -91,7 +123,6 @@
         <span class="note-label">Note</span>
         <div id="note-before-text"></div>
       </div>
-      <div class="feedback info" id="feedback">Loading…</div>
       <div class="puzzle-note after hidden" id="note-after-box">
         <span class="note-label">Takeaway</span>
         <div id="note-after-text"></div>
@@ -110,40 +141,11 @@
 
       <div class="move-progress" id="move-progress"></div>
 
-      <div class="panel-actions">
-        <button class="btn" id="hint-btn" type="button">Hint <span class="tiny muted">H</span></button>
-        <button class="btn" id="solution-btn" type="button">Solution <span class="tiny muted">S</span></button>
-        <button class="btn ghost" id="skip-btn" type="button">Skip <span class="tiny muted">→</span></button>
-        <button class="btn primary" id="next-btn" type="button" hidden>Next <span class="tiny" style="opacity:.6">N</span></button>
-      </div>
-
       <div class="session-stats">
         <span>Solved <b id="s-solved">0</b></span>
         <span>Failed <b id="s-missed">0</b></span>
-
       </div>
-      <p class="help">
-        Right-click drag (+ Shift/Alt) for arrows · C to clear.
-      </p>
     </aside>
-    <div class="trainer-controls btn-row">
-      <span class="badge blue" id="run-state" aria-live="polite"></span>
-      <button class="btn sm" id="restart-run" hidden>Restart run</button>
-      <button class="btn sm" id="browse-deck-head-btn" type="button">Browse set</button>
-      <div class="analysis">
-        <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
-        <div class="analysis-panel hidden" id="analysis-panel">
-          <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
-          <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
-          <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
-          <button type="button" id="analysis-copy-fen">Copy FEN</button>
-          <span class="hint-line">Opens an external site. No data leaves the app until you click.</span>
-        </div>
-      </div>
-      <button class="btn sm" id="toggle-3d-btn" type="button" aria-pressed="false" title="Toggle interactive 3D wooden board">3D board</button>
-      <button class="btn sm" id="flip-btn" type="button">⇅ Flip board</button>
-      <button class="btn sm" id="sound-btn" type="button">♪ Sound</button>
-    </div>
     </div>
   </div>
 </div>
