@@ -4,6 +4,36 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-26
 
+### Quiet edge-to-edge play & Visualize redesign (`uiux-developments`)
+
+- **Edge-to-edge 3-column layout on `/play` and `/visualize/play`** (`app/templates/play.html`, `app/templates/visualize.html`, `app/static/css/base.css`):
+  - Removed the `1180px` `.wrap` / `1520px` play width caps so the **left rail** (`← Back`, title, stacked count, rating, motif tag) and **right rail** (`timer`, icon controls, feedback, notes) sit flush at the viewport edges in both normal and fullscreen modes, expanding the center board column.
+  - Turned the turn banner into a clean navigator: `← Prev` on the left, turn label centered, `Skip →` / `Next →` on the right (plus atomic move-pair wrapping on row 2 for Visualize).
+  - Consolidated solve actions and replay controls into **one single toolbar row** below the board (`Hint · Solution | ⏮ ◀ ▶ ⏭ | Clear arrows` on `/play`; `Reveal 1 ply · Reveal position · Solution | ⏮ ◀ ▶ ⏭ | ? How to` on `/visualize/play`), removing the redundant lower panel box.
+  - Split icon controls cleanly into **Full screen (`⛶`)**, **Set menu (`≡`: deck badge, filter, run state, restart, Browse set, jump `# / Go`, Analyze `↗`)**, and **Settings (`⚙`: 2D/3D board, Flip board, Sound)** with flush-right stacking above the board.
+  - Tightened mobile (`≤ 600px`) into a clean 2-row header with zero horizontal overflow.
+- **Restored puzzle rating & motif tag display on `/play`** (`app/static/js/play.js`):
+  - `#play-rating` (`◆ 1000`) and `#play-tag` (e.g. `Deflection`, `Defensive move`) render on separate lines in the left rail while respecting pack visibility rules (`p1_mixed`, `p3_1`–`p3_3`, and untried `pre` stay hidden).
+  - Fixed static-mode `syncPlayHeader()` so the sidebar active link (e.g. **Learning** on `p1_tagged`) and `#deck-badge` (`TAGGED CHECK`) update cleanly on client-routed `/play` pages.
+  - Hidden orphaned `#last-move` pill while empty (`"—"`), keeping move nav centered.
+- **Visualize direct drag, golden-yellow preview arrow & clear callout** (`app/static/js/board3d.js`, `app/static/js/board_utils.js`, `app/static/js/visualize/board.js`, `app/static/js/visualize.js`, `app/static/css/training.css`):
+  - Dragging directly square → square now works on 3D Visualize boards (even on empty squares and in Blindfold) without spinning the camera; dragging outside the board orbits.
+  - Clicking a start square and hovering (or dragging in 3D) draws a live **golden-yellow preview arrow** in both 2D and 3D.
+  - Added `notationMoves()` for atomic full-move chunks inside Visualize's `.turn-after` banner so long lines (`7–12` plies) never split move numbers from SAN.
+  - Replaced the small left-rail instruction paragraph with a highlighted gold right-rail callout (**`Click or drag start → end square`**) and live selection feedback (`From e5 → click destination square`).
+- **UI/UX copy & formatting polish**:
+  - Updated `/analysis` labels (`Progress`, `All packs (P2–P3)`, `Strict 1200–2300 (100k)`), split the long `3D board` checkbox label in `/settings`, replaced hardcoded `"3,302 curated puzzles"` in `/admin` with dynamic formatted counts, updated empty rating-history copy and added comma formatting in `dashboard.js`, and added `/tmp/` to `.gitignore`.
+- **Verification & test hardening** (`tests/browser/_helpers.py`, `tests/browser/test_browser_smoke.py`, `tests/browser/test_board3d.py`, `tests/browser/test_e2e_matrix.py`, `tests/browser/test_runs.py`, `tests/browser/test_visualize.py`):
+  - Added `test_quiet_play_layout_menus_rating_and_single_row_next` (including `elementFromPoint` dropdown stacking checks), increased `serve_static()` `ThreadingHTTPServer.request_queue_size` to `64` for Windows concurrency, updated smoke test assertion to `#turn-bar #next-btn`, and made `test_3d_board_loads_assets_and_accepts_move` read active `resume_at` deterministically. All **79 tests** pass (**31** core + **48** Chromium browser E2E).
+
+### Extended E2E tests, `dev`/`main`-only CI & JS reliability fixes
+
+- **Fixed 3D move crash (`app/static/js/board3d.js`):** `_attemptMove()` called `this.moveInputHandler(...)` for `moveInputFinished` after `validateMoveInput` synchronously called `disableMoveInput()` (`null`). It now captures the handler locally before invoking it, fixing `TypeError: this.moveInputHandler is not a function` on 3D moves.
+- **Single JS source of truth for pack rules (`app/static/js/packs.js`):** consolidated `LEGACY_PACK_MAP`, `PACK_TITLES`, `PACK_CODES`, `SET_PACKS`, `ALL_PACKS`, `THEMES_VISIBLE`, `RATING_HIDDEN`, `REVEAL_WHEN_TRIED`, `K_FACTOR`, `START_RATING`, `normalizePack()`, and `setLabel()` across `backend.js`, `play.js` (fixing missing `pv_1` in `SET_PACKS`), and `dashboard.js`. Added `test_js_packs_matches_python_packs` in `tests/test_core.py` to prevent Python↔JS drift.
+- **Lazy IndexedDB store guard (`app/static/js/backend.js`):** added `ensureStores(...)` so async static API handlers (`findPuzzle`, `recordCompletion`, `markPhase1Example`, `clientPackSets`, `handleStaticDeck`, `/api/puzzle/`) load missing stores on demand instead of crashing with `Cannot read properties of undefined`.
+- **Expanded browser E2E matrix (`tests/browser/_helpers.py`, `tests/browser/test_e2e_matrix.py`):** added strict `pageerror` / `console.error` / HTTP `>= 400` guards across a full route crawl (FastAPI + static `/tactics`), static 2D solve & IndexedDB persistence (wrong-move retry → `failed`, clean solve → `solved`), local/static 3D board asset checks + real pointer-click Mate in 1 solving + strict 2D learning lock, and mobile (`390×844`) viewport checks.
+- **CI trigger policy (`.github/workflows/tests.yml`):** added a `browser-e2e` job (with Playwright Chromium caching) that runs **only** on `push` to `main`/`dev`, `pull_request` targeting `main`/`dev`, and `workflow_dispatch`. Normal local development only needs `python -m pytest -q`.
+
 ### Opt-in 3D chess board (`Three.js` + CC0/MIT piece sets)
 
 - **Added lazy-loaded WebGL 3D board across all trainers** (`app/static/js/board3d.js`, integrated via `Board3DProxy` inside `createBoard()` in `app/static/js/board_utils.js`). Zero bytes are fetched in default **2D** mode, and no new Python/Node runtime dependencies or build step are required.

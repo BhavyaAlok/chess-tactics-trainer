@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Play screen mockups · Tactics</title>
+  <style>
+    :root {
+      --bg: #f2e8d5;
+      --panel: #fbf6ea;
+      --panel-2: #f0e4cc;
+      --line: #1c1a17;
+      --line-soft: #cbbda3;
+      --text: #1a1712;
+      --muted: #6b5f4e;
+      --accent: #d98a1f;
+      --green: #5f8f4a;
+      --red: #b23b32;
+      --blue: #3f6f8f;
+      --shadow: 4px 4px 0 rgba(28, 26, 23, 0.9);
+      --sans: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+      --mono: Consolas, "Cascadia Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+    }
+    button, select { font: inherit; color: inherit; }
+    .review-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+      background: #efe3cb; position: sticky; top: 0; z-index: 20;
+    }
+    .review-bar strong { margin-right: 8px; }
+    .review-bar button, .chip {
+      border: 1.5px solid var(--line); background: var(--panel);
+      border-radius: 999px; padding: 6px 12px; cursor: pointer;
+    }
+    .review-bar button.active { background: #f2c14e; }
+    .note {
+      margin: 0; padding: 10px 16px; color: var(--muted); font-size: 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .stage { min-height: calc(100vh - 92px); }
+    .hidden { display: none !important; }
+
+    /* shared board */
+    .board {
+      width: min(72vh, 560px); aspect-ratio: 1;
+      display: grid; grid-template-columns: repeat(8, 1fr);
+      border: 2px solid var(--line); border-radius: 8px; overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .sq { display: grid; place-items: center; font-size: clamp(22px, 4.4vh, 38px); }
+    .sq.l { background: #efe6d2; }
+    .sq.d { background: #6f9a62; }
+    .piece.w { color: #f7f1e4; text-shadow: 0 1px 0 #1c1a17, 0 0 1px #1c1a17; }
+    .piece.b { color: #1a1712; }
+
+    /* quiet play */
+    .quiet {
+      display: grid; grid-template-columns: 72px 1fr; min-height: calc(100vh - 92px);
+    }
+    .rail {
+      border-right: 1px solid var(--line-soft); background: #f7efdf;
+      display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 8px;
+    }
+    .rail a, .icon-btn {
+      width: 42px; height: 42px; border: 1.5px solid var(--line); border-radius: 12px;
+      display: grid; place-items: center; background: var(--panel); text-decoration: none; color: inherit;
+      cursor: pointer;
+    }
+    .rail .spacer { flex: 1; }
+    .quiet-main { padding: 18px 24px 28px; display: flex; flex-direction: column; align-items: center; }
+    .quiet-top {
+      width: min(920px, 100%); display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; gap: 12px;
+    }
+    .quiet-top h1 { margin: 0; font-size: 22px; }
+    .quiet-top .sub { color: var(--muted); font-size: 13px; }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    .turn {
+      width: min(72vh, 560px); margin: 0 0 10px; text-align: center;
+      border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); padding: 8px;
+      font-weight: 700;
+    }
+    .solve-row { display: flex; gap: 8px; margin-top: 14px; }
+    .btn {
+      border: 1.5px solid var(--line); background: var(--panel); border-radius: 12px;
+      padding: 8px 14px; cursor: pointer; box-shadow: 2px 2px 0 rgba(28,26,23,.85);
+    }
+    .btn.primary { background: #f2c14e; }
+    .meta-line { margin-top: 10px; color: var(--muted); font-size: 13px; }
+
+    .menu {
+      position: absolute; right: 0; top: 48px; width: 240px; background: var(--panel);
+      border: 1.5px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+      padding: 8px; z-index: 8;
+    }
+    .menu button, .menu label {
+      width: 100%; text-align: left; border: 0; background: transparent;
+      padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between;
+    }
+    .menu button:hover { background: var(--panel-2); }
+    .menu hr { border: 0; border-top: 1px solid var(--line-soft); margin: 6px 0; }
+    .rel { position: relative; }
+
+    /* browse overlay */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(28,26,23,.45);
+      display: grid; place-items: center; z-index: 30; padding: 20px;
+    }
+    .sheet {
+      width: min(720px, 100%); max-height: 80vh; overflow: auto;
+      background: var(--panel); border: 1.5px solid var(--line); border-radius: 16px;
+      box-shadow: var(--shadow); padding: 16px;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 12px;
+    }
+    .grid button {
+      border: 1.5px solid var(--line); background: #fffaf0; border-radius: 8px;
+      padding: 8px 0; cursor: pointer; font-family: var(--mono); font-size: 12px;
+    }
+    .grid button.solved { background: #dceccb; }
+    .grid button.failed { background: #f3d0cb; }
+    .grid button.now { outline: 3px solid var(--accent); }
+
+    /* fullscreen */
+    .full {
+      min-height: calc(100vh - 92px); background: #1f1b16; color: #f4ead7;
+      display: grid; place-items: center; position: relative;
+    }
+    .full .board { width: min(86vh, 720px); box-shadow: none; }
+    .full .turn { width: min(86vh, 720px); background: #2a241c; color: #f4ead7; border-color: #cbbda3; }
+    .hud {
+      position: absolute; top: 16px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .hud .icon-btn { background: #2a241c; color: #f4ead7; border-color: #cbbda3; }
+    .full-bottom {
+      position: absolute; bottom: 18px; display: flex; gap: 8px;
+    }
+    .full .btn { background: #2a241c; color: #f4ead7; border-color: #cbbda3; box-shadow: none; }
+
+    /* visualize quiet */
+    .leadin { font-family: var(--mono); margin: 0 0 10px; color: var(--muted); }
+
+    /* mobile */
+    .phone-wrap { display: grid; place-items: center; padding: 24px; }
+    .phone {
+      width: 390px; height: 780px; border: 2px solid var(--line); border-radius: 28px;
+      overflow: hidden; background: var(--bg); box-shadow: var(--shadow); position: relative;
+    }
+    .phone .quiet { grid-template-columns: 1fr; min-height: 100%; }
+    .phone .rail { display: none; }
+    .phone .quiet-main { padding: 12px; }
+    .phone .board, .phone .turn { width: 100%; }
+    .phone-nav {
+      display: flex; justify-content: space-around; padding: 8px; border-bottom: 1px solid var(--line-soft);
+      background: #f7efdf; font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="review-bar">
+    <strong>Play mockups</strong>
+    <button data-screen="quiet" class="active">1. Quiet play</button>
+    <button data-screen="settings">2. Settings menu</button>
+    <button data-screen="browse">3. Browse set</button>
+    <button data-screen="full">4. Full screen</button>
+    <button data-screen="visualize">5. Visualize play</button>
+    <button data-screen="mobile">6. Mobile</button>
+  </div>
+  <p class="note" id="caption">Quiet play: one title, board first, only Hint / Solution / Skip. Everything else lives behind the gear.</p>
+
+  <section class="stage" id="quiet">
+    <div class="quiet">
+      <aside class="rail">
+        <a href="#" title="Home">⌂</a>
+        <a href="#" title="Learning">◎</a>
+        <a href="#" title="Practice">▦</a>
+        <a href="#" title="Apply">▲</a>
+        <div class="spacer"></div>
+        <a href="#" title="Back to Practice">←</a>
+      </aside>
+      <div class="quiet-main">
+        <div class="quiet-top">
+          <div>
+            <h1>Mate in 2</h1>
+            <div class="sub">Puzzle 12 of 150 · 1347</div>
+          </div>
+          <div class="top-actions">
+            <span class="chip">0:22</span>
+            <button class="icon-btn" title="Full screen">⛶</button>
+            <div class="rel">
+              <button class="icon-btn" id="gear-quiet" title="Settings">⚙</button>
+            </div>
+          </div>
+        </div>
+        <div class="turn">White to move</div>
+        <div class="board" id="board-quiet"></div>
+        <div class="solve-row">
+          <button class="btn">Hint</button>
+          <button class="btn">Solution</button>
+          <button class="btn">Skip</button>
+        </div>
+        <div class="meta-line">12 / 150 · click the count to browse the set</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stage hidden" id="settings">
+    <div class="quiet">
+      <aside class="rail">
+        <a href="#">⌂</a><a href="#">◎</a><a href="#">▦</a><a href="#">▲</a>
+        <div class="spacer"></div><a href="#">←</a>
+      </aside>
+      <div class="quiet-main">
+        <div class="quiet-top">
+          <div>
+            <h1>Mate in 2</h1>
+            <div class="sub">Puzzle 12 of 150 · 1347</div>
+          </div>
+          <div class="top-actions">
+            <span class="chip">0:22</span>
+            <button class="icon-btn">⛶</button>
+            <div class="rel">
+              <button class="icon-btn">⚙</button>
+              <div class="menu">
+                <button>Browse set <span>12 / 150</span></button>
+                <button>Filter <span>All puzzles</span></button>
+                <hr>
+                <button>Flip board</button>
+                <button>Sound <span>On</span></button>
+                <button>3D board <span>Off</span></button>
+                <button>Analyze ↗</button>
+                <hr>
+                <button>Restart run</button>
+                <button>Full screen</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="turn">White to move</div>
+        <div class="board" id="board-settings"></div>
+        <div class="solve-row">
+          <button class="btn">Hint</button>
+          <button class="btn">Solution</button>
+          <button class="btn">Skip</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stage hidden" id="browse">
+    <div class="quiet">
+      <aside class="rail">
+        <a href="#">⌂</a><a href="#">◎</a><a href="#">▦</a><a href="#">▲</a>
+        <div class="spacer"></div><a href="#">←</a>
+      </aside>
+      <div class="quiet-main">
+        <div class="turn">White to move</div>
+        <div class="board" id="board-browse"></div>
+      </div>
+    </div>
+    <div class="overlay">
+      <div class="sheet">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <strong>Mate in 2</strong>
+            <div class="sub" style="color:var(--muted);font-size:13px">Green solved · red failed · click a number</div>
+          </div>
+          <button class="btn">Close</button>
+        </div>
+        <div class="grid" id="set-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stage hidden" id="full">
+    <div class="full">
+      <div class="hud">
+        <button class="icon-btn" title="Exit full screen">✕</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span>0:22</span>
+          <button class="icon-btn">⚙</button>
+        </div>
+      </div>
+      <div>
+        <div class="turn">White to move</div>
+        <div class="board" id="board-full"></div>
+      </div>
+      <div class="full-bottom">
+        <button class="btn">Hint</button>
+        <button class="btn">Solution</button>
+        <button class="btn">Skip</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="stage hidden" id="visualize">
+    <div class="quiet">
+      <aside class="rail">
+        <a href="#">⌂</a><a href="#">◉</a>
+        <div class="spacer"></div><a href="#">←</a>
+      </aside>
+      <div class="quiet-main">
+        <div class="quiet-top">
+          <div>
+            <h1>Discovered attack</h1>
+            <div class="sub">Puzzle 2 of 5 · 1 ply</div>
+          </div>
+          <div class="top-actions">
+            <select class="chip"><option>Frozen board</option><option>Blindfold</option></select>
+            <button class="icon-btn">⛶</button>
+            <button class="icon-btn">⚙</button>
+          </div>
+        </div>
+        <p class="leadin">White to play after · 18… a4</p>
+        <div class="turn">Study the earlier position</div>
+        <div class="board" id="board-visualize"></div>
+        <div class="solve-row">
+          <button class="btn">Reveal</button>
+          <button class="btn">Solution</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stage hidden" id="mobile">
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="phone-nav"><span>←</span><span>Mate in 2</span><span>⚙</span></div>
+        <div class="quiet">
+          <div class="quiet-main">
+            <div class="quiet-top">
+              <div class="sub">12 / 150 · 0:22</div>
+              <button class="icon-btn">⛶</button>
+            </div>
+            <div class="turn">White to move</div>
+            <div class="board" id="board-mobile"></div>
+            <div class="solve-row">
+              <button class="btn">Hint</button>
+              <button class="btn">Solution</button>
+              <button class="btn">Skip</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const captions = {
+      quiet: "Quiet play: one title, board first, only Hint / Solution / Skip. Everything else lives behind the gear.",
+      settings: "Settings drop-down: browse, filter, flip, sound, 3D, analyze, restart. No second toolbar under the panel.",
+      browse: "Browse set stays a numbered grid. A 150-item dropdown would be slower than the current overlay.",
+      full: "Full screen: sidebar gone, board as large as the window, only timer, gear, and the three solve actions.",
+      visualize: "Visualize play: keep the lead-in line and Frozen/Blindfold. Hide extra reveal buttons and restart clutter.",
+      mobile: "Mobile: board fills the width. Title once in the thin top bar. Solve buttons stay under the board.",
+    };
+    const pieces = {
+      a8: "♜", d8: "♜", e8: "♚",
+      a7: "♟",
+      h6: "♛",
+      c5: "♞", f5: "♟",
+      a3: "♝",
+      f2: "♙", g2: "♙", h2: "♙",
+      f1: "♘", g1: "♔",
+    };
+    const files = "abcdefgh";
+    function drawBoard(id) {
+      const el = document.getElementById(id);
+      el.innerHTML = "";
+      for (let r = 8; r >= 1; r--) {
+        for (let f = 0; f < 8; f++) {
+          const sq = document.createElement("div");
+          sq.className = "sq " + ((f + r) % 2 === 0 ? "d" : "l");
+          const key = files[f] + r;
+          if (pieces[key]) {
+            const span = document.createElement("span");
+            const white = "♔♕♖♗♘♙".includes(pieces[key]);
+            span.className = "piece " + (white ? "w" : "b");
+            span.textContent = pieces[key];
+            sq.appendChild(span);
+          }
+          el.appendChild(sq);
+        }
+      }
+    }
+    ["board-quiet","board-settings","board-browse","board-full","board-visualize","board-mobile"].forEach(drawBoard);
+
+    const grid = document.getElementById("set-grid");
+    const solved = new Set([1,2,3,4,5,6,7,8,9]);
+    const failed = new Set([10,11]);
+    for (let i = 1; i <= 150; i++) {
+      const b = document.createElement("button");
+      b.textContent = i;
+      if (solved.has(i)) b.classList.add("solved");
+      if (failed.has(i)) b.classList.add("failed");
+      if (i === 12) b.classList.add("now");
+      grid.appendChild(b);
+    }
+
+    document.querySelectorAll(".review-bar button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".review-bar button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".stage").forEach((s) => s.classList.add("hidden"));
+        document.getElementById(btn.dataset.screen).classList.remove("hidden");
+        document.getElementById("caption").textContent = captions[btn.dataset.screen];
+      });
+    });
+  </script>
+</body>
+</html>
