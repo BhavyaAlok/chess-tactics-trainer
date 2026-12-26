@@ -96,11 +96,11 @@ Start by pinning behaviour and reproducing defects. Fix progress hazards before 
 
 | ID | Status | Work and evidence |
 | --- | --- | --- |
-| A1 | NotStarted | Record the actual starting commit and working-tree changes before implementation. The earlier cleanup lives in the working tree when this plan is written. Keep its code and data changes separate from this planning commit. |
-| A2 | NotStarted | Inventory callers of `apiJson`, `staticRequest`, FastAPI learner routes, Python game and rating helpers, Jinja context fields and static JSON keys. Map each to a JS operation, a retained storage/content call or deletion. Include tests, redirects and Admin consumers. |
-| A3 | NotStarted | Add dependency-light JS unit tests using the Node test runner and ES modules where practical. Import production functions directly. Inject time, randomness and deferred storage promises. Avoid DOM mocks for pure rules. Keep browser tests for actual interaction and persistence. |
-| A4 | NotStarted | Capture small deterministic fixtures for all modes, old saves, changed catalog IDs, special chess moves, malformed backups and failures. Compare existing Python and JS outputs while both exist. Record intentional corrections separately from parity expectations. |
-| A5 | NotStarted | Establish baseline page count, asset sizes, requests per puzzle, startup reads, test counts and first-party LOC. Run against temporary progress, Admin state and build directories. Never use live learner data as test input. |
+| A1 | Done | Starting commit recorded as `b1b3ee2` (clean working tree; earlier cleanup already committed separately from planning commit `66a8c7d`). |
+| A2 | Done | Inventoried JS `apiJson`/`staticRequest` callers, FastAPI routes, Python domain/service callers, and static JSON outputs (see Refactor log). Noted `visualize/session.js` imports `buildStepFrames` via `board_utils.js`, coupling pure session code to `cm-chessboard`. |
+| A3 | Done | Added zero-dependency `tests/js/core.test.mjs` using `node:test` and direct ESM imports (`packs.js`, `runs.js`, `vendor/chess.js`). Verified via Playwright's bundled `node.exe` (`v26.15.1`): `7 pass, 0 fail, 4 todo` (B01–B04 placeholders; B04 reproduces `p3_2:01` vs `p3_2:1`). |
+| A4 | Done | Added `tests/js/fixtures.json` (special chess moves, alternate mate, legacy packs, 6 malformed backups, historical timing, 7 Elo samples). Verified all 6 malformed backups are rejected by Python `portability.import_all` and recorded baseline Python `rating_change` outputs. |
+| A5 | Done | Measured baseline LOC (**21,658** first-party lines), static build (**31** HTML pages, **13** JSON files, **10,132,010** B total, **366,977** B non-vendor static), test counts (**34** Python core, **47** browser deselected, **7** JS pass / **4** todo) using temporary directories. |
 
 ### B. Stabilize visits and remove obvious waste
 
@@ -205,6 +205,26 @@ For rollback, revert the affected application slice without discarding newer lea
 **Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
 
 ## Refactor log
+
+### Section A · Baseline and test harness (`A1`–`A5`)
+
+- **Base commit:** `b1b3ee2` (clean working tree; earlier cleanup already committed on top of planning commit `66a8c7d`).
+- **Caller inventory (`A2`):**
+  - `apiJson` callers: `dashboard.js` (`/api/training`, `/api/collections`), `training.js` (`/api/trial-pools`, `/api/collections`, delegated POSTs), `play.js` (`/api/deck`, `/api/puzzle/{id}`, `/api/attempt`, `/api/finish`, `/api/hint`, `/api/solution`, `/api/analysis`), `visualize.js` (`/api/attempt`, `/api/finish`), `visualize_hub.js` (`/api/collections`), `phase1_lesson.js` (`/api/phase1/attempt`, `/api/phase1/hint`, `/api/phase1/solution`), `settings_page.js` (`/api/export`, `/api/import`, `/api/reset`). Admin uses `postJson` (`/api/admin/*`) in `admin.js` / `admin_phase1.js` and stays HTTP-backed.
+  - `staticRequest` in `backend.js` simulates 14 `/api/*` paths (`/api/training`, `/api/trial-pools`, `/api/deck`, `/api/puzzle/*`, `/api/attempt`, `/api/finish`, `/api/hint`, `/api/solution`, `/api/analysis`, `/api/collections`, `/api/export`, `/api/phase1/{attempt,hint,solution}`, `/api/import`, `/api/reset`).
+  - Python domain/service runtime callers: `app/routes/puzzles.py` and `phase1.py` call `game`, `deck`, and `completion`; `progress/repository.py` calls `rating`; `content/store.py` and `routes/admin_phase1.py` call `game.orientation`; `services/admin_catalog.py` calls `game` and `packs`; `routes/learner.py` calls `deck.training_catalog`; `routes/pages.py` calls `deck.heading`; `scripts/build_static.py` calls `deck.trial_pools`, `deck.training_catalog`, and `rating.START_RATING`.
+  - Static JSON outputs (`scripts/build_static.py`): `data/packs/*.json` (8 packs), `data/trial-pools.json`, `data/training.json`, `data/phase1_chapters.json`, `data/meta.json`, `data/visualize_v.json` (13 JSON files total).
+  - Pure-module coupling note: `app/static/js/visualize/session.js` imports `buildStepFrames` from `../board_utils.js`, which pulls in `cm-chessboard` — to be decoupled in `D1`.
+- **Test harness & fixtures (`A3`, `A4`):**
+  - Added `tests/js/core.test.mjs` and `tests/js/fixtures.json` (no `package.json`, no extra dependencies). Note: system `node` is not on `PATH` on this machine; tests run with `.venv\Lib\site-packages\playwright\driver\node.exe` (`v26.15.1`).
+  - Verified all 6 malformed backup fixtures are rejected by Python `portability.import_all` on a temporary DB (`CTART_PROGRESS_DB`), and recorded Python `rating.rating_change` baseline outputs for 7 representative Elo samples.
+- **Baseline metrics (`A5`):**
+  - First-party LOC (excl. vendor, data, tests, dist, books, mockups, tmp): **21,658** (`.py` 8,921, `.js` 8,243, `.css` 2,606, `.html` 1,888).
+  - Largest JS files: `board3d.js` (2,160 / 77,934 B), `play.js` (1,469 / 46,882 B), `visualize.js` (679 / 22,580 B), `backend.js` (603 / 20,968 B), `dashboard.js` (518 / 29,907 B).
+  - Static build (`/tactics`, temp dir): **31** HTML pages, **13** JSON files (`meta.json` 47,898 B, `training.json` 133,945 B, `visualize_v.json` 139,144 B, `phase1_chapters.json` 47,191 B, `trial-pools.json` 8,534 B, packs 25 KB–559 KB), **10,132,010** B total, **366,977** B static excl. vendor.
+  - Verification: Python core `.venv\Scripts\python.exe -m pytest -q` → **34 passed, 47 deselected** (8.77s); Node unit `tests/js/core.test.mjs` → **7 pass, 0 fail, 4 todo** (158ms; `B04` placeholder already reproduces `p3_2:01` vs `p3_2:1`).
+- **Deleted paths:** None in Section A (baseline/harness only).
+- **Outstanding risks:** System `node` is absent locally (CI will need Node 22+ or `.mjs`-compatible runner in `V1`). `B01`–`B04` and `B05`–`B07` are next in Section B.
 
 ### Planning checkpoint · JavaScript gameplay decision
 

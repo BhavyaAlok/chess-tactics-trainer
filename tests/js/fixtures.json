@@ -1,0 +1,161 @@
+{
+  "chess_moves": [
+    {
+      "name": "castling_kingside",
+      "fen": "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
+      "move": "e1g1",
+      "expected_san": "O-O",
+      "expected_after_fen": "r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1"
+    },
+    {
+      "name": "en_passant",
+      "fen": "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3",
+      "move": "e5f6",
+      "expected_san": "exf6",
+      "expected_after_fen": "rnbqkbnr/ppp1p1pp/5P2/3p4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 3"
+    },
+    {
+      "name": "promotion_queen",
+      "fen": "4k3/P7/8/8/8/8/8/4K3 w - - 0 1",
+      "move": "a7a8q",
+      "expected_san": "a8=Q+",
+      "expected_after_fen": "Q3k3/8/8/8/8/8/8/4K3 b - - 0 1"
+    },
+    {
+      "name": "underpromotion_knight",
+      "fen": "3qk3/4P3/8/8/8/8/8/4K3 w - - 0 1",
+      "move": "e7d8n",
+      "expected_san": "exd8=N",
+      "expected_after_fen": "3Nk3/8/8/8/8/8/8/4K3 b - - 0 1"
+    },
+    {
+      "name": "alternate_checkmate",
+      "fen": "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1",
+      "stored_move": "a1a8",
+      "alt_mate_move": "e1e8"
+    }
+  ],
+  "legacy_packs": {
+    "p0_tagged": "p1_tagged",
+    "p0_mixed": "p1_mixed",
+    "p0_learn": "p1_learn",
+    "p1": "p2_1",
+    "p2": "p3_2",
+    "p3": "p3_3"
+  },
+  "malformed_backups": [
+    {
+      "name": "null_payload",
+      "payload": null
+    },
+    {
+      "name": "unsupported_version",
+      "payload": { "version": 99, "tables": {} }
+    },
+    {
+      "name": "unknown_table",
+      "payload": {
+        "version": 2,
+        "tables": { "mystery": [] }
+      }
+    },
+    {
+      "name": "array_active_results",
+      "payload": {
+        "version": 2,
+        "tables": {
+          "puzzle_state": [],
+          "collections": [
+            {
+              "key": "p2_1:fork",
+              "revision": 1,
+              "data": {
+                "title": "Fork",
+                "count": 0,
+                "history": [],
+                "lifetime_ms": 1000,
+                "active": {
+                  "started_at": "2026-01-01T00:00:00Z",
+                  "results": [],
+                  "pending": {},
+                  "resume_at": "p1"
+                }
+              }
+            }
+          ],
+          "rating_history": [],
+          "meta": [],
+          "phase0_learn_progress": []
+        }
+      }
+    },
+    {
+      "name": "array_active_pending",
+      "payload": {
+        "version": 2,
+        "tables": {
+          "puzzle_state": [],
+          "collections": [
+            {
+              "key": "p2_1:fork",
+              "revision": 1,
+              "data": {
+                "title": "Fork",
+                "count": 0,
+                "history": [],
+                "lifetime_ms": 1000,
+                "active": {
+                  "started_at": "2026-01-01T00:00:00Z",
+                  "results": {},
+                  "pending": [],
+                  "resume_at": "p1"
+                }
+              }
+            }
+          ],
+          "rating_history": [],
+          "meta": [],
+          "phase0_learn_progress": []
+        }
+      }
+    },
+    {
+      "name": "negative_duration",
+      "payload": {
+        "version": 2,
+        "tables": {
+          "puzzle_state": [],
+          "collections": [
+            {
+              "key": "p2_1:fork",
+              "revision": 1,
+              "data": {
+                "title": "Fork",
+                "count": 0,
+                "history": [],
+                "lifetime_ms": -50
+              }
+            }
+          ],
+          "rating_history": [],
+          "meta": [],
+          "phase0_learn_progress": []
+        }
+      }
+    }
+  ],
+  "historical_timing": {
+    "mixed_unknown": { "total": 10, "solved": 8, "elapsed_ms": 50000 },
+    "all_clean": { "total": 5, "solved": 5, "elapsed_ms": 25000 },
+    "explicit_correct_ms": { "total": 10, "solved": 8, "elapsed_ms": 50000, "correct_ms": 32000 }
+  },
+  "elo_samples": [
+    { "rating": 1500, "puzzle_rating": 1500, "score": 1.0, "k": 24 },
+    { "rating": 1500, "puzzle_rating": 1500, "score": 0.0, "k": 24 },
+    { "rating": 1500, "puzzle_rating": 1500, "score": 1.0, "k": 2 },
+    { "rating": 1500, "puzzle_rating": 1700, "score": 1.0, "k": 24 },
+    { "rating": 1500, "puzzle_rating": 1300, "score": 0.0, "k": 24 },
+    { "rating": 1200, "puzzle_rating": 1500, "score": 1.0, "k": 24 },
+    { "rating": 2100, "puzzle_rating": 1600, "score": 0.0, "k": 2 }
+  ]
+}
