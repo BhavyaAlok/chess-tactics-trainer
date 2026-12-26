@@ -1,4 +1,5 @@
 import {apiJson, appUrl, setLabel} from "./backend.js";
+import {PACK_CODES} from "./packs.js";
 import {fresh, packProgress, startPack, perCorrect, bests, runSummary, combine,
   accuracy, outcomes, groupSetsByRange} from "./runs.js";
 
@@ -6,7 +7,7 @@ const $ = id => document.getElementById(id);
 const page = document.body.dataset.page;
 const root = $("training-view");
 const params = new URLSearchParams(location.search);
-const codes = {p1_tagged:"1.2", p1_mixed:"1.3", p2_1:"2.1", p3_1:"3.1", p3_2:"3.2", p3_3:"3.3", pre:"Pre", pv_0:"V.0", pv_1:"V.1"};
+const codes = PACK_CODES;
 const names = {p1_tagged:"Tagged practice", p1_mixed:"Untagged practice", p2_1:"Thematic practice",
   p3_1:"Daily Mixed Sets", p3_2:"Mixed Ladder", p3_3:"Final Practice Test", pre:"Pre-alignment",
   pv_0:"Visualize trial", pv_1:"Visualize elementary"};

@@ -1617,14 +1617,15 @@ export class Chessboard3D {
   }
 
   _attemptMove(from, to) {
-    if (!this.moveInputHandler || !from || !to || from === to) return false;
-    const ok = this.moveInputHandler({
+    const handler = this.moveInputHandler;
+    if (!handler || !from || !to || from === to) return false;
+    const ok = handler({
       type: INPUT_EVENT_TYPE.validateMoveInput,
       squareFrom: from,
       squareTo: to,
       piece: this.pieceNodes.get(from)?.code || null,
     });
-    this.moveInputHandler({
+    handler({
       type: INPUT_EVENT_TYPE.moveInputFinished,
       squareFrom: from,
       squareTo: to,

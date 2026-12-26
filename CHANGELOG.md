@@ -4,6 +4,14 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-26
 
+### Extended E2E tests, `dev`/`main`-only CI & JS reliability fixes
+
+- **Fixed 3D move crash (`app/static/js/board3d.js`):** `_attemptMove()` called `this.moveInputHandler(...)` for `moveInputFinished` after `validateMoveInput` synchronously called `disableMoveInput()` (`null`). It now captures the handler locally before invoking it, fixing `TypeError: this.moveInputHandler is not a function` on 3D moves.
+- **Single JS source of truth for pack rules (`app/static/js/packs.js`):** consolidated `LEGACY_PACK_MAP`, `PACK_TITLES`, `PACK_CODES`, `SET_PACKS`, `ALL_PACKS`, `THEMES_VISIBLE`, `RATING_HIDDEN`, `REVEAL_WHEN_TRIED`, `K_FACTOR`, `START_RATING`, `normalizePack()`, and `setLabel()` across `backend.js`, `play.js` (fixing missing `pv_1` in `SET_PACKS`), and `dashboard.js`. Added `test_js_packs_matches_python_packs` in `tests/test_core.py` to prevent Python↔JS drift.
+- **Lazy IndexedDB store guard (`app/static/js/backend.js`):** added `ensureStores(...)` so async static API handlers (`findPuzzle`, `recordCompletion`, `markPhase1Example`, `clientPackSets`, `handleStaticDeck`, `/api/puzzle/`) load missing stores on demand instead of crashing with `Cannot read properties of undefined`.
+- **Expanded browser E2E matrix (`tests/browser/_helpers.py`, `tests/browser/test_e2e_matrix.py`):** added strict `pageerror` / `console.error` / HTTP `>= 400` guards across a full route crawl (FastAPI + static `/tactics`), static 2D solve & IndexedDB persistence (wrong-move retry → `failed`, clean solve → `solved`), local/static 3D board asset checks + real pointer-click Mate in 1 solving + strict 2D learning lock, and mobile (`390×844`) viewport checks.
+- **CI trigger policy (`.github/workflows/tests.yml`):** added a `browser-e2e` job (with Playwright Chromium caching) that runs **only** on `push` to `main`/`dev`, `pull_request` targeting `main`/`dev`, and `workflow_dispatch`. Normal local development only needs `python -m pytest -q`.
+
 ### Opt-in 3D chess board (`Three.js` + CC0/MIT piece sets)
 
 - **Added lazy-loaded WebGL 3D board across all trainers** (`app/static/js/board3d.js`, integrated via `Board3DProxy` inside `createBoard()` in `app/static/js/board_utils.js`). Zero bytes are fetched in default **2D** mode, and no new Python/Node runtime dependencies or build step are required.

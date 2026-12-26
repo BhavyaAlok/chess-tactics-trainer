@@ -1,0 +1,304 @@
+"""End-to-end browser coverage across local FastAPI and static subpath builds.
+
+Catches runtime JS errors (pageerror / console.error / HTTP >= 400) across:
+- every main route
+- full 2D solve & persistence loop on the static GitHub Pages bundle
+- opt-in 3D board loading, piece meshes, pointer moves, and learning 2D lock
+- mobile viewport sanity check on /play and /visualize/play
+"""
+from __future__ import annotations
+
+import chess
+import pytest
+
+from tests.browser._helpers import (
+    WEBGL_ARGS,
+    click_2d_move,
+    seed_settings,
+    serve_static,
+    track_errors,
+)
+
+pytestmark = pytest.mark.browser
+
+COMMON_ROUTES = [
+    "/",
+    "/phase1",
+    "/phase1/chapters",
+    "/phase1/mate_in_1",
+    "/phase2",
+    "/phase3",
+    "/phase3/1",
+    "/phase3/2",
+    "/phase3/3",
+    "/visualize",
+    "/visualize/0",
+    "/visualize/1",
+    "/visualize/2",
+    "/review",
+    "/stats",
+    "/analysis",
+    "/settings",
+]
+
+LOCAL_ONLY_ROUTES = [
+    "/admin",
+    "/admin/phase1",
+]
+
+
+@pytest.fixture(params=["local", "static"])
+def runtime(request, tmp_path, live_server):
+    if request.param == "local":
+        yield live_server, "local"
+        return
+    with serve_static(tmp_path, base_path="/tactics") as base:
+        yield base, "static"
+
+
+def _url(base: str, mode: str, path: str, query: str = "") -> str:
+    if mode == "static" and path != "/" and not path.endswith("/"):
+        path = path + "/"
+    return f"{base}{path}{query}"
+
+
+def test_all_routes_render_without_errors(runtime):
+    base, mode = runtime
+    pw_api = pytest.importorskip("playwright.sync_api")
+    routes = COMMON_ROUTES + (LOCAL_ONLY_ROUTES if mode == "local" else [])
+    with pw_api.sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.set_default_timeout(10000)
+        errors = track_errors(page)
+
+        for route in routes:
+            page.goto(_url(base, mode, route), wait_until="networkidle")
+            text = page.locator("main").inner_text().strip()
+            assert len(text) > 10, f"Empty <main> on {route} ({mode})"
+
+        browser.close()
+    assert not errors, f"{mode} route errors: {errors}"
+
+
+def test_static_full_2d_solve_and_persistence(tmp_path):
+    pw_api = pytest.importorskip("playwright.sync_api")
+    with serve_static(tmp_path, base_path="/tactics") as base:
+        with pw_api.sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.set_default_timeout(10000)
+            errors = track_errors(page)
+
+            # Solve a multi-move set puzzle (p3_2 set 1) and verify wrong-move retry + persistence.
+            page.goto(f"{base}/play/?pack=p3_2&set=1", wait_until="networkidle")
+            pieces = page.locator("#board svg.cm-chessboard .pieces use, #board svg.cm-chessboard [data-piece]")
+            pieces.first.wait_for(state="visible", timeout=10000)
+            assert pieces.count() >= 2
+
+            puzzle_info = page.evaluate("""async () => {
+              const pack = await fetch('/tactics/data/packs/p3_2.json').then(r => r.json());
+              const p = pack.entries.find(e => e.set_index === 1 && e.set_position === 1)
+                || pack.entries.filter(e => e.set_index === 1)[0];
+              return { id: p.id, start_fen: p.start_fen, moves: p.moves.slice(1) };
+            }""")
+            puzzle_id = puzzle_info["id"]
+            moves = puzzle_info["moves"]
+
+            # Make a legal non-mating wrong move first.
+            board = chess.Board(puzzle_info["start_fen"])
+            wrong_uci = None
+            for mv in board.legal_moves:
+                if mv.uci() == moves[0]:
+                    continue
+                board.push(mv)
+                is_mate = board.is_checkmate()
+                board.pop()
+                if not is_mate:
+                    wrong_uci = mv.uci()
+                    break
+            assert wrong_uci is not None
+
+            click_2d_move(page, wrong_uci)
+            page.locator("#feedback").filter(has_text="Not the best move").wait_for(timeout=5000)
+            assert page.locator("#next-btn").is_hidden()
+
+            # Play the full solution line including opponent replies.
+            for ply in range(0, len(moves), 2):
+                click_2d_move(page, moves[ply])
+                if ply + 2 < len(moves):
+                    page.locator("#feedback").filter(has_text="Your move.").wait_for(timeout=5000)
+                    page.wait_for_timeout(180)
+
+            page.locator("#next-btn").wait_for(state="visible", timeout=10000)
+            page.wait_for_timeout(300)
+
+            # Verify progress persisted across a full reload in IndexedDB.
+            page.reload(wait_until="networkidle")
+            saved = page.evaluate("""async (pid) => {
+              const name = 'ctp.training' + (window.CTP?.basePath || '');
+              return await new Promise((resolve, reject) => {
+                const req = indexedDB.open(name);
+                req.onerror = () => reject(req.error);
+                req.onsuccess = () => {
+                  const db = req.result;
+                  const tx = db.transaction('puzzle_state', 'readonly');
+                  const get = tx.objectStore('puzzle_state').get(pid);
+                  get.onsuccess = () => { db.close(); resolve(get.result || null); };
+                  get.onerror = () => { db.close(); reject(get.error); };
+                };
+              });
+            }""", puzzle_id)
+            assert saved is not None, "Completed puzzle was not persisted in IndexedDB"
+            # Making a wrong move before solving records status='failed' (documented training rule).
+            assert saved["status"] == "failed"
+
+            # Verify a clean solve on p2_1 mate_in_1 records status='solved' without store errors.
+            page.goto(f"{base}/play/?pack=p2_1&track=mate_in_1", wait_until="networkidle")
+            pieces.first.wait_for(state="visible", timeout=10000)
+            m1 = page.evaluate("""async () => {
+              const pack = await fetch('/tactics/data/packs/p2_1.json').then(r => r.json());
+              const p = pack.entries
+                .filter(e => e.track === 'mate_in_1')
+                .sort((a, b) => a.track_index - b.track_index)[0];
+              return { id: p.id, move: p.moves[1] };
+            }""")
+            click_2d_move(page, m1["move"])
+            page.locator("#next-btn").wait_for(state="visible", timeout=10000)
+            page.wait_for_timeout(300)
+            m1_saved = page.evaluate("""async (pid) => {
+              const name = 'ctp.training' + (window.CTP?.basePath || '');
+              return await new Promise((resolve, reject) => {
+                const req = indexedDB.open(name);
+                req.onerror = () => reject(req.error);
+                req.onsuccess = () => {
+                  const db = req.result;
+                  const tx = db.transaction('puzzle_state', 'readonly');
+                  const get = tx.objectStore('puzzle_state').get(pid);
+                  get.onsuccess = () => { db.close(); resolve(get.result || null); };
+                  get.onerror = () => { db.close(); reject(get.error); };
+                };
+              });
+            }""", m1["id"])
+            assert m1_saved is not None and m1_saved["status"] == "solved"
+
+            # Verify Next button advances cleanly and hint/solution work without undefined store errors.
+            page.locator("#next-btn").click()
+            page.locator("#board svg.cm-chessboard .pieces use").first.wait_for(state="visible")
+            page.locator("#hint-btn").click()
+            page.locator("#solution-btn").click()
+            page.locator("#next-btn").wait_for(state="visible", timeout=10000)
+
+            browser.close()
+        assert not errors, f"Static 2D solve errors: {errors}"
+
+
+def test_3d_board_loads_assets_and_accepts_move(runtime):
+    base, mode = runtime
+    pw_api = pytest.importorskip("playwright.sync_api")
+    with pw_api.sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True, args=WEBGL_ARGS)
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        page.set_default_timeout(15000)
+        errors = track_errors(page)
+
+        page.goto(_url(base, mode, "/settings"), wait_until="networkidle")
+        for pieces3d, board3dTheme in [
+            ("staunton", "wood"),
+            ("walnut", "green"),
+            ("deco", "wood"),
+        ]:
+            seed_settings(page, pieces3d=pieces3d, board3dTheme=board3dTheme)
+            page.goto(_url(base, mode, "/play", "?pack=p2_1&track=mate_in_1"), wait_until="networkidle")
+            page.wait_for_selector(".board3d-loading.hidden", state="attached", timeout=30000)
+            assert page.locator(".board3d-canvas").count() == 1
+            mesh_count = page.evaluate("() => window.__ctpBoard.instance.pieceNodes.size")
+            assert mesh_count >= 2, f"Expected 3D piece meshes for {pieces3d}, got {mesh_count}"
+
+        # Actually click origin and destination on the 3D WebGL canvas to solve the Mate in 1.
+        page.goto(_url(base, mode, "/play", "?pack=p2_1&track=mate_in_1"), wait_until="networkidle")
+        page.wait_for_selector(".board3d-loading.hidden", state="attached", timeout=30000)
+
+        move_uci = page.evaluate("""async () => {
+          const b = window.__ctpBoard.instance;
+          // Fetch the current puzzle's first solution move via the trainer's own endpoint / static pack.
+          const isStatic = Boolean(window.CTP?.staticMode);
+          const id = document.querySelector('#puzzle-id, [data-puzzle-id]')?.textContent?.trim()
+            || document.querySelector('#meta-id')?.textContent?.trim()
+            || "";
+          if (isStatic) {
+            const pack = await fetch('/tactics/data/packs/p2_1.json').then(r => r.json());
+            const p = pack.entries.find(e => e.track === 'mate_in_1' && e.track_index === 0)
+              || pack.entries.filter(e => e.track === 'mate_in_1').sort((a, b) => a.track_index - b.track_index)[0];
+            return p.moves[1];
+          }
+          const deck = await fetch('/api/deck?pack=p2_1&track=mate_in_1&filter=all').then(r => r.json());
+          const sol = await fetch('/api/solution?puzzle_id=' + encodeURIComponent(deck.items[0].id) + '&ply=0').then(r => r.json());
+          return sol.moves[0].uci;
+        }""")
+        assert move_uci and len(move_uci) >= 4
+
+        coords = page.evaluate("""(uci) => {
+          const b = window.__ctpBoard.instance;
+          const rect = b.renderer.domElement.getBoundingClientRect();
+          b.camera.updateMatrixWorld();
+          const project = (sq, y = 0.05) => {
+            const f = sq.charCodeAt(0) - 97;
+            const r = Number(sq[1]) - 1;
+            const x = f - 3.5;
+            const z = 3.5 - r;
+            const node = b.pieceNodes.get(sq);
+            const v = node ? node.group.position.clone() : b.camera.position.clone().set(x, y, z);
+            if (node) v.y += 0.35;
+            v.project(b.camera);
+            return {
+              x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+              y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
+            };
+          };
+          return { from: project(uci.slice(0, 2)), to: project(uci.slice(2, 4)) };
+        }""", move_uci)
+
+        page.mouse.click(coords["from"]["x"], coords["from"]["y"])
+        page.wait_for_timeout(150)
+        page.mouse.click(coords["to"]["x"], coords["to"]["y"])
+        if len(move_uci) == 5:
+            promo = page.locator(f'#promotion [data-promo="{move_uci[4]}"]')
+            if promo.is_visible():
+                promo.click()
+        page.locator("#next-btn").wait_for(state="visible", timeout=10000)
+
+        # Learning chapter must stay strictly 2D even when board3d=true.
+        page.goto(_url(base, mode, "/phase1/mate_in_1"), wait_until="networkidle")
+        page.wait_for_timeout(400)
+        assert page.locator(".cm-chessboard").count() > 0
+        assert page.locator(".board3d-canvas").count() == 0
+
+        browser.close()
+    assert not errors, f"{mode} 3D board errors: {errors}"
+
+
+def test_mobile_viewport_play_and_visualize(runtime):
+    base, mode = runtime
+    pw_api = pytest.importorskip("playwright.sync_api")
+    with pw_api.sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.set_default_timeout(10000)
+        errors = track_errors(page)
+
+        for route, query in [
+            ("/play", "?pack=p2_1&track=mate_in_1"),
+            ("/visualize/play", "?pack=pv_0&track=mate_in_1"),
+        ]:
+            page.goto(_url(base, mode, route, query), wait_until="networkidle")
+            page.locator("#board svg.cm-chessboard").wait_for(state="visible", timeout=10000)
+            overflow = page.evaluate(
+                "() => document.documentElement.scrollWidth - window.innerWidth"
+            )
+            assert overflow <= 2, f"Horizontal overflow ({overflow}px) on {route} ({mode})"
+            assert page.locator("#board").is_visible()
+
+        browser.close()
+    assert not errors, f"{mode} mobile errors: {errors}"

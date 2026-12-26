@@ -8,6 +8,7 @@ import {
 } from "../vendor/cm-chessboard/src/Chessboard.js";
 import { Chess } from "../vendor/chess.js";
 import { readSettings, writeSettings } from "./settings.js";
+import { SET_PACKS, normalizePack } from "./packs.js";
 import {
   apiJson,
   appUrl,
@@ -87,19 +88,10 @@ const $ = (id) => document.getElementById(id);
 const root = $("trainer");
 const qs = new URLSearchParams(location.search);
 const hasQsCfg = qs.has("pack") || qs.has("mode");
-const LEGACY_PACK_MAP = {
-  p0_tagged: "p1_tagged",
-  p0_mixed: "p1_mixed",
-  p0_learn: "p1_learn",
-  p1: "p2_1",
-  p2: "p3_2",
-  p3: "p3_3",
-};
-const SET_PACKS = new Set(["pre", "p3_1", "p3_2", "p3_3"]);
 const rawPack = (hasQsCfg ? qs.get("pack") : root.dataset.pack) || "";
 const cfg = {
   trial: rawPack === "p1_tagged" && /^[1-4]$/.test(qs.get("trial")) ? Number(qs.get("trial")) : 0,
-  pack: LEGACY_PACK_MAP[rawPack] || rawPack,
+  pack: normalizePack(rawPack),
   track: (hasQsCfg ? qs.get("track") : root.dataset.track) || "",
   mode: (hasQsCfg ? qs.get("mode") : root.dataset.mode) || "",
   filter: (hasQsCfg ? qs.get("filter") : root.dataset.filter) || "all",
@@ -204,7 +196,7 @@ function elapsedSeconds() {
 }
 
 function setFeedback(kind, text) {
-  el.feedback.className = `feedback ${kind}`;
+  el.feedback.className = `feedback ${kind}${el.feedback.classList.contains("play-feedback") ? " play-feedback" : ""}`;
   el.feedback.textContent = text;
 }
 
@@ -367,19 +359,13 @@ function renderPips() {
 function renderMeta(reveal = null) {
   if (!puzzle) return;
   const chips = [];
-  const isLearnPack = puzzle.pack === "p1_tagged" || puzzle.pack === "p1_mixed";
-  const rating = reveal?.rating ?? puzzle.rating;
-  if (!isLearnPack && rating != null) chips.push(`<span class="badge">◆ ${rating}</span>`);
-  if (puzzle.mate_in) chips.push(`<span class="badge yellow">Mate in ${puzzle.mate_in}</span>`);
+  const titleText = ($("play-title")?.textContent || "").toLowerCase();
+  if (puzzle.mate_in && !titleText.includes(`mate in ${puzzle.mate_in}`)) {
+    chips.push(`<span class="badge yellow">Mate in ${puzzle.mate_in}</span>`);
+  }
   const themes = reveal?.themes ?? puzzle.themes;
-  if (themes && (puzzle.pack === "p2_1" || puzzle.pack === "pre")) {
-    const primaryTheme = primaryTagInfo(puzzle).theme;
-    const extra = themes
-      .filter((t) => t !== puzzle.track && t !== primaryTheme)
-      .slice(0, 5);
-    for (const t of extra) chips.push(`<span class="theme">${t}</span>`);
-  } else if (themes) {
-    for (const t of themes.slice(0, 5)) chips.push(`<span class="theme">${t}</span>`);
+  if (themes) {
+    for (const t of themes.slice(0, 6)) chips.push(`<span class="theme">${t}</span>`);
   }
   if (!reveal) {
     if (item?.state === "solved") chips.push('<span class="badge green">solved before</span>');
@@ -514,9 +500,11 @@ function syncPlayHeader(data) {
     document.title = `${data.title} · Tactics`;
   }
   const sub = $("play-subtitle");
+  if (sub) sub.classList.add("hidden");
   if (sub && hasQsCfg) {
     if (cfg.mode === "mistakes") {
       sub.textContent = "Solve independently twice to resolve a failure.";
+      sub.classList.remove("hidden");
     } else if (cfg.pack === "p2_1" && cfg.track === "all") {
       sub.textContent = "All tracks interleaved by ascending rating.";
     } else if (cfg.pack === "p2_1") {
@@ -579,6 +567,7 @@ async function loadDeck() {
       "Leave at any time. Resume this run from Try the trainer on the home page.",
       "A run counts each puzzle once. Replay freely or finish all nine to compare runs."
     ][cfg.trial-1];
+    $("play-subtitle").classList.remove("hidden");
   }
 
   session = {
@@ -622,6 +611,8 @@ function showEmpty() {
   el.solution.disabled = true;
   el.skip.disabled = true;
   el.deckCount.textContent = "0 / 0";
+  const playCountEmpty = $("play-count");
+  if (playCountEmpty) playCountEmpty.textContent = "0 / 0";
   el.deckBar.style.width = "0%";
   el.turn.textContent = "—";
   el.turnBar.classList.remove("turn-w", "turn-b");
@@ -690,6 +681,8 @@ async function loadPuzzle() {
   el.lastMove.textContent = "—";
   el.deckLabel.textContent = "Puzzle number";
   el.deckCount.textContent = `${idx + 1} / ${deck.length}`;
+  const playCount = $("play-count");
+  if (playCount) playCount.textContent = `${idx + 1} / ${deck.length}`;
   el.deckBar.style.width = `${((idx + 1) / deck.length) * 100}%`;
   if (el.prevPuzzle) el.prevPuzzle.disabled = idx <= 0;
   if (el.jumpInput) {
@@ -1278,6 +1271,14 @@ window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") el.deckBrowser.classList.add("hidden");
     return;
   }
+  if (event.key === "Escape" && document.body.classList.contains("play-fullscreen")) {
+    setPlayFullscreen(false);
+    return;
+  }
+  if (event.key === "Escape" && !$("play-settings-menu")?.classList.contains("hidden")) {
+    closePlaySettings();
+    return;
+  }
   if (!el.promo.classList.contains("hidden")) {
     if (event.key === "Escape") {
       el.promo.classList.add("hidden");
@@ -1354,6 +1355,37 @@ document.addEventListener("click", (event) => {
   if (el.analysisPanel.contains(event.target) || el.analysisBtn.contains(event.target))
     return;
   closeAnalysis();
+});
+
+function closePlaySettings() {
+  $("play-settings-menu")?.classList.add("hidden");
+  $("play-settings-btn")?.setAttribute("aria-expanded", "false");
+}
+
+function setPlayFullscreen(on) {
+  document.body.classList.toggle("play-fullscreen", on);
+  const btn = $("fullscreen-btn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(on));
+    btn.textContent = on ? "Exit full screen" : "Full screen";
+  }
+}
+
+$("play-settings-btn")?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  const menu = $("play-settings-menu");
+  const open = menu.classList.contains("hidden");
+  menu.classList.toggle("hidden", !open);
+  $("play-settings-btn").setAttribute("aria-expanded", String(open));
+});
+$("fullscreen-btn")?.addEventListener("click", () => {
+  setPlayFullscreen(!document.body.classList.contains("play-fullscreen"));
+});
+document.addEventListener("click", (event) => {
+  const menu = $("play-settings-menu");
+  if (!menu || menu.classList.contains("hidden")) return;
+  if (menu.contains(event.target) || $("play-settings-btn")?.contains(event.target)) return;
+  closePlaySettings();
 });
 
 async function boot() {
