@@ -309,6 +309,129 @@ code, .mono { font-family: var(--mono); }
   background: var(--board-bg);
 }
 #board { width: 100%; height: 100%; }
+.board-shell.is-3d {
+  max-width: 720px;
+  aspect-ratio: 1.16 / 1;
+  background: #3d222c;
+  border: 1px solid rgba(255, 224, 178, 0.16);
+}
+@media (max-width: 760px) {
+  .board-shell.is-3d { aspect-ratio: 1 / 1; }
+}
+.board3d-host, .board3d-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.board3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: default;
+}
+.board3d-hud {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(28, 15, 20, 0.62);
+  border: 1px solid rgba(255, 228, 184, 0.22);
+  backdrop-filter: blur(8px);
+  z-index: 4;
+}
+.board3d-hud button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 240, 214, 0.85);
+  font: 600 11px/1 var(--mono);
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.board3d-hud button:hover { color: #fff; background: rgba(255, 230, 185, 0.16); }
+.board3d-hud button.active {
+  background: rgba(244, 210, 130, 0.92);
+  color: #24130a;
+}
+.board3d-hud button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.board3d-hud button:disabled:hover {
+  background: transparent;
+  color: rgba(255, 240, 214, 0.85);
+}
+.board3d-hud button.is-saved {
+  background: rgba(52, 199, 89, 0.88);
+  color: #0b2412;
+}
+.board3d-hud-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 2px;
+  background: rgba(255, 228, 184, 0.24);
+}
+.board3d-menu-wrap {
+  position: relative;
+  display: flex;
+}
+.board3d-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  min-width: 124px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 10px;
+  background: rgba(28, 15, 20, 0.90);
+  border: 1px solid rgba(255, 228, 184, 0.26);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+  z-index: 6;
+}
+.board3d-menu[hidden] { display: none; }
+.board3d-menu button {
+  width: 100%;
+  text-align: left;
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+.board3d-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font: 500 10.5px/1.2 var(--mono);
+  color: rgba(255, 236, 206, 0.72);
+  background: rgba(28, 15, 20, 0.45);
+  border: 1px solid rgba(255, 228, 184, 0.14);
+  pointer-events: none;
+  z-index: 4;
+}
+.board3d-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 13px/1 var(--mono);
+  color: rgba(255, 236, 206, 0.9);
+  background: radial-gradient(circle at 50% 45%, #754658, #3b212b);
+  z-index: 5;
+  transition: opacity 0.25s;
+}
+.board3d-loading.hidden { opacity: 0; pointer-events: none; }
+.board3d-loading.is-error { color: #ff9c94; }
 .board-toolbar {
   display: flex;
   justify-content: space-between;

@@ -801,8 +801,8 @@ async function submitMove(from, to, promotion) {
     tone(520, 0.06, "sine");
     board.removeArrows();
     board.removeMarkers?.();
-    if (previewFen !== v.fen_after) {
-      await board.setPosition(v.fen_after, false);
+    if (settings.board3d || previewFen !== v.fen_after) {
+      await board.setPosition(v.fen_after, Boolean(settings.board3d && settings.animation > 0));
     }
     history.push({ fen: v.fen_after, label: `You: ${v.san}` });
     viewIdx = history.length - 1;
@@ -1229,6 +1229,32 @@ $("flip-btn").addEventListener("click", () => {
   flipped = !flipped;
   setOrientation();
 });
+
+const toggle3dBtn = $("toggle-3d-btn");
+function update3dButton() {
+  if (!toggle3dBtn) return;
+  const on = Boolean(settings.board3d);
+  toggle3dBtn.setAttribute("aria-pressed", String(on));
+  toggle3dBtn.classList.toggle("primary", on);
+  toggle3dBtn.textContent = on ? "2D board" : "3D board";
+}
+if (toggle3dBtn) {
+  update3dButton();
+  toggle3dBtn.addEventListener("click", () => {
+    settings.board3d = !settings.board3d;
+    writeSettings(settings);
+    update3dButton();
+    const curFen = history[viewIdx]?.fen || game?.fen() || puzzle?.start_fen || FEN.empty;
+    const curOrientation = board?.getOrientation?.() || (puzzle?.orientation ?? "w");
+    board?.destroy?.();
+    setupBoard();
+    board.setOrientation(curOrientation, false);
+    board.setPosition(curFen, false);
+    if (puzzle && !solved && !locked && viewIdx === history.length - 1) {
+      board.enableMoveInput(handleInput, puzzle.orientation);
+    }
+  });
+}
 
 $("sound-btn").addEventListener("click", () => {
   settings.sound = !settings.sound;

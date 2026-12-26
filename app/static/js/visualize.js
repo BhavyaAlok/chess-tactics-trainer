@@ -1,6 +1,6 @@
 import { Chess } from "../vendor/chess.js";
 import { apiJson, appUrl, isStaticMode } from "./backend.js";
-import { readSettings } from "./settings.js";
+import { readSettings, writeSettings } from "./settings.js";
 import { VisualizeSession, notation } from "./visualize/session.js";
 import { mountVisualizeBoard } from "./visualize/board.js";
 import { mountVisualizeDemo } from "./visualize_demo.js";
@@ -428,6 +428,37 @@ $("back").onclick = () => board.step(cursor - 1);
 $("forward").onclick = () => board.step(cursor + 1);
 $("last").onclick = () => board.step(session.review.length - 1);
 $("flip").onclick = () => board.flip();
+const toggle3dBtn = $("toggle-3d");
+function sync3dButton() {
+  if (!toggle3dBtn) return;
+  const on = Boolean(settings.board3d);
+  toggle3dBtn.setAttribute("aria-pressed", String(on));
+  toggle3dBtn.classList.toggle("primary", on);
+  toggle3dBtn.textContent = on ? "2D board" : "3D board";
+}
+if (toggle3dBtn) {
+  sync3dButton();
+  toggle3dBtn.onclick = () => {
+    settings.board3d = !settings.board3d;
+    writeSettings(settings);
+    sync3dButton();
+    if (session && deck.length) {
+      board?.destroy();
+      board = mountVisualizeBoard({
+        host: $("board"),
+        promotionDialog: $("promotion"),
+        session,
+        settings,
+        onAttempt: handleAttempt,
+        onFrame: showFrame,
+        onInteract: () => { if (training) startTimer(); },
+        onStart: () => updateCopy(false),
+      });
+      if (session.phase === "review") board.step(cursor);
+      else board.render(false);
+    }
+  };
+}
 $("mode").onchange = $("depth").onchange = $("restart").onclick = () => load();
 $("jump").onchange = () => load(Number($("jump").value));
 $("prev").onclick = () => load(index - 1);

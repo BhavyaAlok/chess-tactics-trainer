@@ -47,6 +47,22 @@
         <option value="0">Off</option>
       </select>
     </div>
+    <label class="switch" style="margin-bottom: 10px"><input type="checkbox" id="board3d"> 3D board (learning chapters stay 2D · right-click arrows · drag empty area to orbit)</label>
+    <div class="field">
+      <label for="board3d-theme">3D board theme</label>
+      <select id="board3d-theme">
+        <option value="wood">Classic Wood (Maple &amp; Walnut)</option>
+        <option value="green">Tournament Green (Cream &amp; Forest)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="pieces3d">3D piece set</label>
+      <select id="pieces3d">
+        <option value="staunton">Classic Staunton · Wood (1.0 MB)</option>
+        <option value="walnut">Boxwood &amp; Walnut · Inlay (1.5 MB)</option>
+        <option value="deco">Art Deco · Ivory &amp; Onyx (2.8 MB)</option>
+      </select>
+    </div>
     <label class="switch" style="margin-bottom: 10px"><input type="checkbox" id="coords"> Show coordinates</label>
     <label class="switch" style="margin-bottom: 10px"><input type="checkbox" id="sound"> Move sounds</label>
     <label class="switch"><input type="checkbox" id="autonext"> Auto-advance after a solve</label>
@@ -107,6 +123,9 @@ const fields = {
   theme: document.getElementById("theme"),
   pieces: document.getElementById("pieces"),
   animation: document.getElementById("animation"),
+  board3d: document.getElementById("board3d"),
+  board3dTheme: document.getElementById("board3d-theme"),
+  pieces3d: document.getElementById("pieces3d"),
   coords: document.getElementById("coords"),
   sound: document.getElementById("sound"),
   autonext: document.getElementById("autonext"),
@@ -118,6 +137,9 @@ function load() {
   fields.theme.value = s.theme;
   fields.pieces.value = s.pieces;
   fields.animation.value = String(s.animation);
+  fields.board3d.checked = Boolean(s.board3d);
+  fields.board3dTheme.value = s.board3dTheme || "wood";
+  fields.pieces3d.value = s.pieces3d || "staunton";
   fields.coords.checked = s.coords;
   fields.sound.checked = s.sound;
   fields.autonext.checked = s.autonext;
@@ -129,6 +151,9 @@ function save() {
     theme: fields.theme.value,
     pieces: fields.pieces.value,
     animation: Number(fields.animation.value),
+    board3d: fields.board3d.checked,
+    board3dTheme: fields.board3dTheme.value,
+    pieces3d: fields.pieces3d.value,
     coords: fields.coords.checked,
     sound: fields.sound.checked,
     autonext: fields.autonext.checked,
