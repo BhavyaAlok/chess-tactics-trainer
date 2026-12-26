@@ -363,6 +363,28 @@ UCI move before writing output.
   action, a wrong legal move or a timeout records a failure once for that visit.
   You can continue to play afterwards.
 - **Admin notes** show cues before solving and takeaways afterwards.
+- **Play screen layout (design decisions):** Both `/play` and `/visualize/play`
+  keep the board central in an edge-to-edge 3-column layout so nothing competes
+  with calculation:
+  - **Left rail:** `← Back`, the puzzle title (shown once), count, rating (only
+    on packs that show ratings), and motif tag (only on packs that show tags).
+  - **Turn banner:** `← Prev` on the left, centered side-to-move label, and
+    `Skip →` (swapping to `Next →` after solve/fail) on the right. On Visualize,
+    lead-in moves sit on a second line as atomic full-move chunks that never
+    split a move number from its move.
+  - **Board + single toolbar row:** `Hint · Solution | ⏮ ◀ ▶ ⏭ | Clear arrows`
+    on `/play`; `Reveal 1 ply · Reveal position · Solution | ⏮ ◀ ▶ ⏭ | ? How to`
+    on `/visualize/play`. Secondary actions live out of the way in menus.
+  - **Right rail:** timer, icon controls (**`⛶` Full screen** hides the sidebar
+    and maximizes the board, **`≡` Set menu** holds deck badge/filter/run
+    state/restart/Browse set/jump `# / Go`/`Analyze ↗`, **`⚙` Settings** holds
+    2D/3D toggle, Flip board, and Sound), and the live status stack (feedback,
+    last move once played, and Admin notes). `Escape` exits full screen or
+    closes open menus.
+  - **2D stays default:** 3D remains opt-in, and learning chapters stay 2D.
+  - **Open UI/UX polish items:** wider panoramic 3D camera framing, fixing the
+    3D board coordinate-texture orientation when Black is at the bottom, and
+    optional Visualize aids (camera orbit lock, ghost drag ring, SAN entry).
 
 ## Training rules and progress
 
