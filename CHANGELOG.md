@@ -4,6 +4,13 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-26
 
+### Walnut 3D bishop vs. pawn readability tweak (`dev`)
+
+- **Tuned `walnut` bishop/pawn proportions and pawn shine** (`app/static/js/board3d.js`):
+  - Scoped strictly to the `walnut` piece set (`staunton`, `deco`, and `walnut` K/Q/R/N unchanged).
+  - Scaled `walnut` bishops uniformly by `1.13×` (height `1.24` → `1.40`, width `0.56` → `0.63`) and slightly trimmed pawns to `(0.87, 0.88, 0.87)` (height `0.93` → `0.82`, width `0.61` → `0.53`, contact shadow `0.31`), improving height ratio `1.33×` → `1.71×` and width ratio `0.92×` → `1.19×`.
+  - Softened `walnut` pawn specular glare (`metalness: 0.15`, `envMapIntensity: 0.24`) so bishops stay unmistakably distinct behind pawns and from overhead angles.
+
 ### Hybrid B desktop / zero-scroll mobile play, unified Moves & 3D board polish (`uiux-developments`)
 
 - **Tight centered 2-column desktop play & zero-scroll mobile layout** (`app/templates/play.html`, `app/templates/visualize.html`, `app/static/css/base.css`, `app/static/css/themes/pastel.css`):

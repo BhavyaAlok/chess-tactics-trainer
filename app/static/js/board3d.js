@@ -699,8 +699,9 @@ function loadPieceSet(setId = "walnut") {
           roughnessMap: mrMap,
           metalnessMap: mrMap,
           roughness: 1.0,
-          metalness: 0.9,
-          envMapIntensity: 0.54,
+          // Soften specular glare on walnut pawns so bishops stay clearly distinct from above.
+          metalness: id === "walnut" && key === "p" ? 0.15 : 0.9,
+          envMapIntensity: id === "walnut" && key === "p" ? 0.24 : 0.54,
         });
       }
     }
@@ -1318,10 +1319,17 @@ export class Chessboard3D {
       const baseW = this.pieceSet?.knightRotW ?? 0;
       mesh.rotation.y = piece.color === "w" ? baseW : baseW + Math.PI;
     }
+    // Improve bishop-vs-pawn readability strictly in the walnut set (raw bishop is narrower than pawn).
+    const isWalnut = this.pieceSet?.id === "walnut";
+    if (isWalnut && piece.type === "b") {
+      mesh.scale.set(1.13, 1.13, 1.13);
+    } else if (isWalnut && piece.type === "p") {
+      mesh.scale.set(0.87, 0.88, 0.87);
+    }
     group.add(mesh);
 
     // Subtle soft contact shadow right under base for grounded realism.
-    const r = piece.type === "p" ? 0.36 : 0.43;
+    const r = piece.type === "p" ? (isWalnut ? 0.31 : 0.36) : 0.43;
     const contact = new THREE.Mesh(
       new THREE.PlaneGeometry(r * 2.35, r * 2.35),
       new THREE.MeshBasicMaterial({
