@@ -214,7 +214,80 @@
 :root[data-ui-theme="pastel"] .turn-banner {
   background: var(--panel);
   border: 2px solid var(--line);
-  box-shadow: 2px 2px 0 var(--line);
+  box-shadow: 3px 3px 0 rgba(28, 26, 23, 0.9);
+}
+
+:root[data-ui-theme="pastel"] .play-panel {
+  background: rgba(251, 246, 234, 0.50);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(28, 26, 23, 0.38);
+  box-shadow: 3px 3px 0 rgba(28, 26, 23, 0.16);
+}
+
+:root[data-ui-theme="pastel"] .play-moves-card {
+  background: rgba(240, 228, 204, 0.50);
+  border: 1.5px solid rgba(28, 26, 23, 0.32);
+  box-shadow: none;
+}
+
+:root[data-ui-theme="pastel"] .v-seq-box {
+  background: rgba(251, 242, 213, 0.62);
+  border: 1.5px solid rgba(28, 26, 23, 0.34);
+  box-shadow: none;
+}
+
+:root[data-ui-theme="pastel"] .play-panel .btn {
+  box-shadow: 1.5px 1.5px 0 rgba(28, 26, 23, 0.55);
+}
+
+:root[data-ui-theme="pastel"] .play-panel .btn:active {
+  box-shadow: none;
+}
+
+@media (max-width: 959px) {
+  :root[data-ui-theme="pastel"] .play-panel {
+    background: #fbf6ea;
+    border: 2px solid var(--line);
+    border-bottom: 0;
+    box-shadow: 0 -8px 24px rgba(28, 26, 23, 0.18);
+  }
+}
+
+:root[data-ui-theme="pastel"] .v-mode-seg {
+  border: 2px solid var(--line);
+  box-shadow: 2px 2px 0 rgba(28, 26, 23, 0.85);
+}
+
+:root[data-ui-theme="pastel"] .play-drawer-peek {
+  background: #fffdf7;
+  border: 2px solid var(--line);
+  box-shadow: 3px 3px 0 rgba(28, 26, 23, 0.9);
+}
+
+:root[data-ui-theme="pastel"] .play-dropdown {
+  background: #fffdf7;
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 rgba(28, 26, 23, 0.9);
+}
+
+:root[data-ui-theme="pastel"] .play-dropdown .btn,
+:root[data-ui-theme="pastel"] .play-dropdown .filter-select,
+:root[data-ui-theme="pastel"] .play-dropdown .deck-jump-input {
+  background: #f8f2e4;
+  border: 1.5px solid #cbbda3;
+  box-shadow: none;
+  color: var(--text);
+}
+
+:root[data-ui-theme="pastel"] .play-dropdown .btn:hover,
+:root[data-ui-theme="pastel"] .play-dropdown .filter-select:hover {
+  background: #f2c14e;
+  border-color: var(--line);
+}
+
+:root[data-ui-theme="pastel"] .play-dropdown .btn.primary {
+  background: #f2c14e;
+  border-color: var(--line);
 }
 
 :root[data-ui-theme="pastel"] .lesson-tabs .tab:hover {

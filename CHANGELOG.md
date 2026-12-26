@@ -4,6 +4,24 @@ Notable changes to Chess Tactics Player, newest first.
 
 ## 2026-12-26
 
+### Hybrid B desktop / zero-scroll mobile play, unified Moves & 3D board polish (`uiux-developments`)
+
+- **Tight centered 2-column desktop play & zero-scroll mobile layout** (`app/templates/play.html`, `app/templates/visualize.html`, `app/static/css/base.css`, `app/static/css/themes/pastel.css`):
+  - Replaced the wide 3-column play rails with a tight centered **Board + Compact Right Panel** pair on desktop (`≥ 960px`) matching heights with flush color-coded turn banner (`white` for White to move, `dark` for Black to move) and flush single bottom toolbar.
+  - Softened the desktop right panel into a **translucent warm paper surface** (`rgba(251, 246, 234, 0.50)` + `6px` blur in Retro Pastel; `color-mix` across other themes) with gentler borders and recessed inner cards so the chessboard stays the unmistakable focus.
+  - On mobile (`≤ 959px`), reflowed both `/play` and `/visualize/play` into a **zero-scroll single-screen layout** (`844/844` on `390×844` and `640/640` on `360×640`) with a compact top row, flush turn bar, square board, single action bar, and bottom peek strip (`▲ Moves` / `▲ Details`) opening an **opaque slide-up drawer**.
+  - Simplified the mobile top nav bar (`≤ 900px`) to the `♞` brand mark on the left and **Home** icon on the top right (resolving `360px` rating-chip clipping).
+  - Replaced mobile `←` back and `✕` close Unicode glyphs with crisp centered `16×16` inline SVGs and locked the mobile header row (`←`, title, count, timer, `≡`, `⚙`) onto one exact horizontal midline.
+- **Cleaner metadata, unified `Moves` tables & popover menus** (`app/static/js/play.js`, `app/static/js/visualize.js`, `app/static/css/base.css`, `app/static/css/themes/pastel.css`):
+  - Removed oval rating/tag pills in favor of plain inline muted text (`Rating 1255 · Pin`, dropping the `◆` symbol and honoring hidden-pack visibility rules) and moved `⇅ Flip` beside the timer.
+  - Fixed duplicate rows in `/play`'s **`MOVES`** table by storing one ply per `history` entry, paired standard numbered rows from the starting FEN turn/move number, converted revealed `/api/solution` UCI steps to SAN via `chess.js`, and hid the redundant `You: …` pill.
+  - Merged Visualize's three redundant move boxes (`SEQUENCE TO VISUALIZE`, `GAME HISTORY`, `TACTIC`) into **one unified clickable `MOVES` table** with a subtle `Lead-in` vs **`Tactic`** legend/tint, added an inline **`[Frozen | Blindfold]`** segmented toggle, and replaced the duplicate instruction boxes with **one honest mode-aware line** (2D click-to-move vs 3D click-or-drag, updating live on toggle).
+  - Unified `#play-menu`, `#play-settings-menu`, `#v-menu`, and `#v-settings-menu` popovers into consistent flat `36px` menu rows with clean header labels and dividers.
+- **3D board default `walnut` & 4-sided coordinate fix** (`app/static/js/settings.js`, `app/static/js/board3d.js`, `app/templates/settings.html`):
+  - Changed the default 3D piece set from `staunton` to **`walnut`**.
+  - Updated `makeCoordVariant()` to draw files (`a–h`) on **both top & bottom** borders and ranks (`1–8`) on **both left & right** borders, and fixed the Black-orientation label bug where `flip=true` reversed label arrays even though the board mesh stays fixed in world space.
+- **Tests updated:** updated `tests/browser/test_e2e_matrix.py` (expect `Rating `, flush turn banner width, `#play-panel #flip-btn` and `#play-moves-list`) and `tests/browser/test_visualize.py` (click `.v-mode-btn`, lowercase `1 ply` / `7 plies`).
+
 ### Quiet edge-to-edge play & Visualize redesign (`uiux-developments`)
 
 - **Edge-to-edge 3-column layout on `/play` and `/visualize/play`** (`app/templates/play.html`, `app/templates/visualize.html`, `app/static/css/base.css`):

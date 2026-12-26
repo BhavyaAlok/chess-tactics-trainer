@@ -60,6 +60,142 @@ function startTimer(initialMs = baseElapsed) {
 function feedback(message, kind = "info") {
   $("feedback").className = "feedback " + kind;
   $("feedback").textContent = message;
+  updateVPeek();
+}
+
+function updateVHint() {
+  const el = $("v-move-hint");
+  if (!el || !session) return;
+  const is3d = Boolean(settings.board3d);
+  const isLive = session.history.length === 1;
+  const isBlind = session.mode === "blind" && session.phase === "study";
+  if (isLive) {
+    el.textContent = is3d
+      ? "Live board — click or drag your piece."
+      : "Live board — click start square, then target square.";
+    return;
+  }
+  const base = is3d
+    ? "3D: Click or drag start → end square · drag outside board to orbit."
+    : "2D: Click start square, then target square.";
+  el.textContent = isBlind ? `${base} Pieces hide on first click.` : base;
+}
+
+function renderVMoveTable(activeFrameIdx = null) {
+  const box = $("v-seq-box");
+  const container = $("v-seq-moves");
+  const legend = $("v-seq-legend");
+  if (!box || !container || !session) return;
+
+  const isReview = session.phase === "review" && Array.isArray(session.review);
+  const leadEnd = session.history.length - 1;
+  const allFrames = isReview
+    ? session.review
+    : session.history.concat(session.played.slice(1));
+
+  // Before any lead-in or played moves exist (depth=0 untouched), hide the card.
+  if (allFrames.length <= 1) {
+    box.hidden = true;
+    container.innerHTML = "";
+    if (legend) legend.hidden = true;
+    return;
+  }
+
+  // Only show lead-in moves starting from current offset during play/study; show full history in review.
+  const startIdx = isReview ? 0 : session.offset;
+  const hasTactic = allFrames.length - 1 > leadEnd;
+  if (legend) legend.hidden = !hasTactic;
+
+  const startFields = (allFrames[startIdx]?.fen || "").split(" ");
+  let moveNum = Number(startFields[5]) || 1;
+  let whiteToMove = startFields[1] !== "b";
+  const rows = [];
+
+  for (let i = startIdx + 1; i < allFrames.length; i++) {
+    const entry = {
+      text: allFrames[i].label,
+      frameIdx: i,
+      isTactic: i > leadEnd,
+    };
+    if (whiteToMove) {
+      rows.push({ num: moveNum, white: entry, black: null });
+      whiteToMove = false;
+    } else {
+      if (!rows.length) {
+        rows.push({ num: moveNum, white: null, black: entry });
+      } else {
+        rows[rows.length - 1].black = entry;
+      }
+      whiteToMove = true;
+      moveNum += 1;
+    }
+  }
+
+  container.innerHTML = "";
+  rows.forEach((row) => {
+    const div = document.createElement("div");
+    div.className = "play-move-row";
+    const num = document.createElement("span");
+    num.className = "mv-num";
+    num.textContent = `${row.num}.`;
+    div.append(num);
+
+    const makeCell = (entry, fallback) => {
+      if (!entry) {
+        const blank = document.createElement("span");
+        blank.className = "play-move-blank";
+        blank.textContent = fallback || "";
+        return blank;
+      }
+      const cls =
+        "play-move-btn " +
+        (entry.isTactic ? "v-mv-tactic" : "v-mv-lead") +
+        (isReview && activeFrameIdx === entry.frameIdx ? " is-active" : "");
+      if (isReview) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = cls;
+        btn.textContent = entry.text;
+        btn.addEventListener("click", () => board.step(entry.frameIdx));
+        return btn;
+      }
+      const sp = document.createElement("span");
+      sp.className = cls;
+      sp.textContent = entry.text;
+      return sp;
+    };
+
+    div.append(makeCell(row.white, "…"));
+    div.append(makeCell(row.black, ""));
+    container.append(div);
+  });
+  box.hidden = false;
+}
+
+function updateVPeek() {
+  const peek = $("play-peek-text");
+  if (!peek) return;
+  const parts = [];
+  if (session?.phase === "review") {
+    parts.push($("feedback")?.textContent?.trim() || "Done");
+  } else {
+    parts.push(session?.mode === "blind" ? "Blindfold" : "Frozen");
+    const depth = session ? session.history.length - 1 : 0;
+    if (depth > 0) parts.push(`${depth} ${depth === 1 ? "ply" : "plies"}`);
+  }
+  const tagBtn = $("show-tag");
+  if (tagBtn && !tagBtn.hidden) parts.push("Tap for tag");
+  else if (!$("tag-badge")?.hidden && $("tag-badge")?.textContent) {
+    parts.push($("tag-badge").textContent);
+  }
+  peek.textContent = parts.filter(Boolean).join(" · ") || "Visualize the move";
+}
+
+function syncVModeButtons() {
+  const modeVal = $("mode")?.value || "frozen";
+  document.querySelectorAll(".v-mode-btn").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.mode === modeVal);
+  });
 }
 
 function appendMoves(container, chunks, perRow = 4) {
@@ -110,6 +246,7 @@ function updateTurnBanner() {
   const playedChunks = played.length > 1 ? notationMoves(allFrames, history.length - 1) : [];
   const hasAfter = leadChunks.length > 0 || playedChunks.length > 0;
   banner(side, hasAfter ? color + " to play AFTER" : color + " to play", leadChunks, playedChunks);
+  renderVMoveTable();
 }
 
 function buildVisualizeAnalysisLinks() {
@@ -153,6 +290,7 @@ function updateTagUI(item, forceShow = false) {
   $("tag-badge").textContent = label;
   $("tag-badge").hidden = !show;
   $("show-tag").hidden = !payload.can_show_tag || show || !label;
+  updateVPeek();
 }
 
 async function resolveStaticPayload() {
@@ -234,13 +372,14 @@ function updateFeedbackPrompt() {
   const { remaining, phase, mode } = session;
   if (phase === "study") {
     feedback(mode === "blind"
-      ? "Study the board. First click or drag hides pieces."
-      : "Visualize the moves, then click or drag start → end.");
+      ? "Study the board, then click to begin."
+      : "Visualize the moves, then play the tactic.");
   } else {
     feedback(remaining
-      ? "Select or drag start → end square (even if it looks empty)."
+      ? "Find the winning move."
       : "Make the best move on the board.");
   }
+  updateVHint();
 }
 
 function load(n = index) {
@@ -264,6 +403,7 @@ function load(n = index) {
   });
 
   $("page-title").textContent = payload.title || "Visualize";
+  if ($("v-mobile-title")) $("v-mobile-title").textContent = payload.title || "Visualize";
   $("depth").hidden = Boolean(payload.lock_depth);
   $("jump").value = index;
   $("prev").disabled = index === 0;
@@ -271,23 +411,16 @@ function load(n = index) {
   $("next").hidden = false;
   $("advance").hidden = true;
   $("count").textContent = (index + 1) + " / " + deck.length;
+  if ($("v-mobile-count")) $("v-mobile-count").textContent = `${index + 1}/${deck.length}`;
   $("deck-bar").style.width = ((index + 1) / deck.length) * 100 + "%";
   $("badge").textContent = depth === 0
-    ? `PUZZLE ${index + 1} · LIVE`
-    : `PUZZLE ${index + 1} · ${depth} ${depth === 1 ? "PLY" : "PLIES"}`;
+    ? "Live"
+    : `${depth} ${depth === 1 ? "ply" : "plies"}`;
   $("deck-label").textContent = payload.pack === "proto" ? "Learning examples" : "Set progress";
   $("line").hidden = true;
   $("solution").textContent = "Solution";
-  const calloutSub = $("v-move-callout-sub");
-  if (calloutSub) {
-    calloutSub.textContent = depth === 0
-      ? "Live board — click or drag your piece to its target square."
-      : session.mode === "blind"
-        ? "Pieces hide on your first click · Drag outside board to orbit (3D)."
-        : "Even on empty squares · Drag outside board to orbit (3D).";
-  }
-  const callout = $("v-move-callout");
-  if (callout) callout.hidden = false;
+  syncVModeButtons();
+  updateVHint();
   $("subtitle").textContent = "";
   updateTagUI(item, false);
   for (const button of document.querySelectorAll(".move-nav button")) button.disabled = true;
@@ -370,13 +503,10 @@ function finish(result) {
       "solved",
     ).catch(() => {});
   }
-  const callout = $("v-move-callout");
-  if (callout) callout.hidden = true;
-  if (session.history.length > 1) {
-    $("history-box").hidden = false;
-    $("history").textContent = notation(session.history);
-  }
-  showLine(session.line, "Tactic");
+  // Keep legacy duplicate boxes hidden — all moves live in the single Moves table.
+  $("history-box").hidden = true;
+  $("line").hidden = true;
+  renderVMoveTable(session.review.length - 1);
   $("one").disabled = $("reveal").disabled = true;
   $("next").hidden = index !== deck.length - 1;
   $("advance").hidden = index === deck.length - 1;
@@ -397,6 +527,7 @@ function showFrame(n, frame) {
   $("first").disabled = $("back").disabled = n === 0;
   $("last").disabled = $("forward").disabled = n === review.length - 1;
   cursor = n;
+  renderVMoveTable(n);
 }
 
 $("show-tag").onclick = () => updateTagUI(deck[index], true);
@@ -485,6 +616,7 @@ if (toggle3dBtn) {
     settings.board3d = !settings.board3d;
     writeSettings(settings);
     sync3dButton();
+    updateVHint();
     if (session && deck.length) {
       board?.destroy();
       board = mountVisualizeBoard({
@@ -503,7 +635,19 @@ if (toggle3dBtn) {
     }
   };
 }
-$("mode").onchange = $("depth").onchange = $("restart").onclick = () => load();
+document.querySelectorAll(".v-mode-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const modeSel = $("mode");
+    if (!modeSel || modeSel.value === btn.dataset.mode) return;
+    modeSel.value = btn.dataset.mode;
+    syncVModeButtons();
+    load();
+  });
+});
+$("mode").onchange = $("depth").onchange = $("restart").onclick = () => {
+  syncVModeButtons();
+  load();
+};
 $("jump").onchange = () => load(Number($("jump").value));
 $("prev").onclick = () => load(index - 1);
 $("advance").onclick = $("next").onclick = () => load(index + 1);
@@ -554,6 +698,40 @@ $("v-settings-btn")?.addEventListener("click", event => {
   menu.classList.toggle("hidden", !open);
   $("v-settings-btn").setAttribute("aria-expanded", String(open));
 });
+function setVDrawer(open) {
+  const panel = $("play-panel");
+  const backdrop = $("play-drawer-backdrop");
+  const peek = $("play-drawer-peek");
+  if (!panel) return;
+  panel.classList.toggle("is-open", open);
+  if (backdrop) backdrop.hidden = !open;
+  peek?.setAttribute("aria-expanded", String(open));
+}
+$("play-drawer-peek")?.addEventListener("click", () => {
+  setVDrawer(!$("play-panel")?.classList.contains("is-open"));
+});
+$("play-drawer-close")?.addEventListener("click", () => setVDrawer(false));
+$("play-drawer-backdrop")?.addEventListener("click", () => setVDrawer(false));
+
+const mobileVMq = window.matchMedia("(max-width: 959px)");
+function syncVChromePlacement() {
+  const mobileTools = $("v-mobile-tools");
+  const timerRow = document.querySelector(".play-timer-row");
+  const panelActions = document.querySelector(".play-panel-actions");
+  const iconTools = $("v-icon-tools");
+  const timerEl = $("timer");
+  if (mobileVMq.matches) {
+    if (mobileTools && timerEl && !mobileTools.contains(timerEl)) mobileTools.prepend(timerEl);
+    if (mobileTools && iconTools && !mobileTools.contains(iconTools)) mobileTools.append(iconTools);
+  } else {
+    setVDrawer(false);
+    if (timerRow && timerEl && !timerRow.contains(timerEl)) timerRow.prepend(timerEl);
+    if (panelActions && iconTools && !panelActions.contains(iconTools)) panelActions.prepend(iconTools);
+  }
+}
+syncVChromePlacement();
+mobileVMq.addEventListener?.("change", syncVChromePlacement);
+
 $("v-fullscreen-btn")?.addEventListener("click", () => {
   setVFullscreen(!document.body.classList.contains("play-fullscreen"));
 });
@@ -569,6 +747,10 @@ document.addEventListener("click", event => {
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
+    if ($("play-panel")?.classList.contains("is-open")) {
+      setVDrawer(false);
+      return;
+    }
     if (document.body.classList.contains("play-fullscreen")) setVFullscreen(false);
     closeVMenu();
     closeVSettings();
@@ -590,12 +772,15 @@ async function boot() {
     if (payload.pack === "pv_0") {
       backLink.href = appUrl("/visualize/0");
       backLink.textContent = "← V.0 Trial";
+      if ($("v-back-mobile")) $("v-back-mobile").href = appUrl("/visualize/0");
     } else if (payload.pack === "pv_1") {
       backLink.href = appUrl("/visualize/1");
       backLink.textContent = "← V.1 Elementary";
+      if ($("v-back-mobile")) $("v-back-mobile").href = appUrl("/visualize/1");
     } else {
       backLink.href = appUrl("/visualize");
       backLink.textContent = "← Visualize";
+      if ($("v-back-mobile")) $("v-back-mobile").href = appUrl("/visualize");
     }
   }
   if (!deck.length) {

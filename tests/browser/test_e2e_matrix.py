@@ -313,19 +313,23 @@ def test_quiet_play_layout_menus_rating_and_single_row_next(live_server):
         page.set_default_timeout(10000)
         errors = track_errors(page)
 
-        # p1_tagged shows rating + motif tag on separate lines, Prev/Skip inside turn bar, and single toolbar row.
+        # p1_tagged shows rating + motif tag as clean inline text, Prev/Skip inside turn bar, and single toolbar row.
         page.goto(f"{live_server}/play?pack=p1_tagged", wait_until="networkidle")
         page.locator("#board svg.cm-chessboard").wait_for(state="visible")
         assert page.locator("#turn-bar #prev-puzzle-btn").is_visible()
         assert page.locator("#turn-bar #skip-btn").is_visible()
         assert page.locator("#turn-bar #next-btn").is_hidden()
         assert page.locator("#play-rating").is_visible()
-        assert page.locator("#play-rating").inner_text().startswith("◆ ")
+        assert page.locator("#play-rating").inner_text().startswith("Rating ")
         assert page.locator("#play-tag").is_visible()
         assert len(page.locator("#play-tag").inner_text().strip()) > 0
-        # Rating sits on its own line below count.
-        assert page.locator("#play-rating").bounding_box()["y"] > page.locator("#play-count").bounding_box()["y"]
-        assert page.locator("#play-tag").bounding_box()["y"] > page.locator("#play-rating").bounding_box()["y"]
+        # Inline metadata sits cleanly inside the right panel, and Flip sits beside the timer.
+        assert page.locator("#play-panel #play-moves-list").is_visible()
+        assert page.locator("#play-panel #flip-btn").is_visible()
+        # Turn bar and board align flush on desktop.
+        turn_box = page.locator("#turn-bar").bounding_box()
+        board_box = page.locator("#board-shell").bounding_box()
+        assert abs(turn_box["width"] - board_box["width"]) < 4
         # Hint, Solution, move nav, and Clear arrows share one horizontal row on desktop.
         hint_box = page.locator("#hint-btn").bounding_box()
         sol_box = page.locator("#solution-btn").bounding_box()
@@ -355,7 +359,6 @@ def test_quiet_play_layout_menus_rating_and_single_row_next(live_server):
         assert page.locator("#play-settings-menu").is_visible()
         assert page.locator("#play-menu").is_hidden()
         assert page.locator("#play-settings-menu #toggle-3d-btn").is_visible()
-        assert page.locator("#play-settings-menu #flip-btn").is_visible()
         assert page.locator("#play-settings-menu #sound-btn").is_visible()
         settings_on_top = page.evaluate("""() => {
           const m = document.getElementById('play-settings-menu');
