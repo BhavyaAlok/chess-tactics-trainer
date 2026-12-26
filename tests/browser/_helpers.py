@@ -42,7 +42,6 @@ def serve_static(out_root: Path, base_path: str = "/tactics"):
     sub = base_path.strip("/")
     target = out_root / sub if sub else out_root
     build_static(target, base_path=base_path)
-    handler = partial(http.server.SimpleHTTPRequestHandler, directory=str(out_root))
 
     class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
@@ -51,8 +50,11 @@ def serve_static(out_root: Path, base_path: str = "/tactics"):
         def log_message(self, format, *args):  # noqa: A002
             pass
 
-    del handler
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), _QuietHandler) as server:
+    class _Server(http.server.ThreadingHTTPServer):
+        request_queue_size = 64
+        daemon_threads = True
+
+    with _Server(("127.0.0.1", 0), _QuietHandler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:

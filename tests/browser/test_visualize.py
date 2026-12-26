@@ -98,15 +98,22 @@ def test_visualize_modes(live_server):
         }""")
         assert completed == 650
 
+        def open_vmenu():
+            if page.locator("#v-menu").is_hidden():
+                page.click("#v-menu-btn")
+
         def move(uci):
             for sq in [uci[:2], uci[2:4]]:
                 page.locator(f'#board [data-square="{sq}"]').first.click()
 
+        open_vmenu()
         page.select_option("#jump", "5")
         page.select_option("#depth", "6")
         api.expect(page.locator("#start")).to_have_count(0)
         for mode in ("frozen", "blind"):
+            open_vmenu()
             page.select_option("#mode", mode)
+            page.keyboard.press("Escape")
             pieces.first.wait_for()
             if mode == "blind":
                 # Clicking the first square hides pieces and starts solving directly.
@@ -132,7 +139,9 @@ def test_visualize_modes(live_server):
             page.click("#first")
             assert "Start" in page.inner_text("#position")
 
+        open_vmenu()
         page.click("#restart")
+        page.keyboard.press("Escape")
         page.click("#one")
         assert "5 plies" in page.inner_text("#position")
         page.click("#reveal")
@@ -242,6 +251,7 @@ def test_phase_v_hub_and_play(visualize_base):
         assert page.inner_text("#timer").strip() != "0:00"
         page.click("#show-tag")
         api.expect(page.locator("#tag-badge")).to_be_visible()
+        page.click("#v-menu-btn")
         page.select_option("#jump", "8")
         api.expect(page.locator("#badge")).to_contain_text("7 PLIES")
         api.expect(page.locator("#history-box")).to_be_hidden()

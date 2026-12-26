@@ -35,6 +35,7 @@ class Board3DProxy {
     this._markers = [];
     this._legalDots = [];
     this._selectHandler = null;
+    this._hoverHandler = null;
     this._moveInput = null;
 
     host.closest(".board-shell")?.classList.add("is-3d");
@@ -70,6 +71,7 @@ class Board3DProxy {
     }
     if (this._legalDots.length) inst.addLegalMovesMarkers?.(this._legalDots);
     if (this._selectHandler) inst.enableSquareSelect?.("click", this._selectHandler);
+    if (this._hoverHandler) inst.setHoverHandler?.(this._hoverHandler);
     if (this._moveInput) inst.enableMoveInput?.(this._moveInput.handler, this._moveInput.color);
   }
 
@@ -112,6 +114,13 @@ class Board3DProxy {
   removeLegalMovesMarkers() {
     this._legalDots = [];
     this.instance?.removeLegalMovesMarkers?.();
+  }
+  setPreviewArrow(from, to, kind = "yellow") {
+    this.instance?.setPreviewArrow?.(from, to, kind);
+  }
+  setHoverHandler(handler) {
+    this._hoverHandler = handler || null;
+    this.instance?.setHoverHandler?.(this._hoverHandler);
   }
   enableSquareSelect(event, handler) {
     this._selectHandler = handler;

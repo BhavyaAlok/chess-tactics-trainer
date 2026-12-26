@@ -261,9 +261,16 @@ Open [Visualize](http://127.0.0.1:8000/visualize) or use the sidebar:
 - **Analysis links (`Analyze ↗`):** Opens the displayed starting position
   without lead-in moves, and Lichess-with-moves includes lead-in moves up until
   the solving position (never including the solution).
-- **Controls layout:** Run state, restarts, `Browse set`, `Analyze ↗`, flip
-  board, and sound controls sit in a clean row directly beneath the right panel
-  on both `/play` and `/visualize/play`.
+- **Controls layout:** Both `/play` and `/visualize/play` use a full-width,
+  edge-to-edge 3-column layout: left rail (`← Back`, title, count, rating/tag),
+  centered turn banner (`← Prev`, turn label, `Skip →`/`Next →`), large board
+  with a single bottom toolbar (`Hint · Solution | ⏮ ◀ ▶ ⏭ | Clear arrows` on
+  `/play`; `Reveal 1 ply · Reveal position · Solution | ⏮ ◀ ▶ ⏭ | ? How to` on
+  `/visualize/play`), and right rail (timer, `⛶` Full screen, `≡` Set menu,
+  `⚙` Settings, feedback, and notes). On Visualize, dragging directly square →
+  square works even on empty/blindfold 3D squares (drag outside the board to
+  orbit), and clicking/hovering draws a golden-yellow preview arrow in both 2D
+  and 3D.
 - **Scoring & progress:** Both V.0 and V.1 are **unrated** and **untimed**
   (active time is checkpointed like Phases 1–3). They reuse v2 `puzzle_state`
   and `collections` (`pv_0:<track>`, `pv_1:<set>`) with **no DB schema
@@ -697,7 +704,11 @@ migration.
 
 ### Verification notes
 
-The 2026-12-26 E2E & JS hardening update passed **31** core tests and **47**
+The 2026-12-26 `uiux-developments` quiet-play & Visualize update passed all
+**79 tests** (**31** core and **48** Chromium browser tests across FastAPI and
+static `/tactics` builds, including quiet-play stacking, Visualize drag/preview
+arrows, and order-independent 3D solving).
+The earlier 2026-12-26 E2E & JS hardening update passed **31** core tests and **47**
 Chromium browser tests (including `test_e2e_matrix.py`, catching and fixing a
 real `this.moveInputHandler is not a function` crash on 3D moves).
 The earlier 2026-12-26 `feat/3d-board` merge passed **70 tests** (30 core and

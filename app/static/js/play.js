@@ -8,7 +8,7 @@ import {
 } from "../vendor/cm-chessboard/src/Chessboard.js";
 import { Chess } from "../vendor/chess.js";
 import { readSettings, writeSettings } from "./settings.js";
-import { SET_PACKS, normalizePack } from "./packs.js";
+import { SET_PACKS, normalizePack, showsThemes } from "./packs.js";
 import {
   apiJson,
   appUrl,
@@ -149,6 +149,8 @@ const el = {
   deckBrowserTitle: $("deck-browser-title"),
   deckBrowserList: $("deck-browser-list"),
   deckBrowserClose: $("deck-browser-close"),
+  playRating: $("play-rating"),
+  playTag: $("play-tag"),
   pips: $("move-progress"),
   hint: $("hint-btn"),
   solution: $("solution-btn"),
@@ -356,8 +358,50 @@ function renderPips() {
   }
 }
 
+function updatePlayRating(rating = null) {
+  if (!el.playRating) return;
+  if (rating != null) {
+    el.playRating.textContent = `◆ ${rating}`;
+    el.playRating.hidden = false;
+  } else {
+    el.playRating.textContent = "";
+    el.playRating.hidden = true;
+  }
+}
+
+function updatePlayTag(reveal = null) {
+  if (!el.playTag) return;
+  if (!puzzle) {
+    el.playTag.textContent = "";
+    el.playTag.hidden = true;
+    return;
+  }
+  const canShow = showsThemes(puzzle.pack, Boolean(reveal)) || cfg.mode === "mistakes";
+  if (!canShow) {
+    el.playTag.textContent = "";
+    el.playTag.hidden = true;
+    return;
+  }
+  const info = primaryTagInfo(puzzle);
+  const label =
+    info.label ||
+    (puzzle.track ? TRACK_LABELS[puzzle.track] : "") ||
+    (reveal?.themes?.length ? reveal.themes[0] : "") ||
+    (puzzle.themes?.length ? puzzle.themes[0] : "");
+  if (label) {
+    el.playTag.textContent = label;
+    el.playTag.hidden = false;
+  } else {
+    el.playTag.textContent = "";
+    el.playTag.hidden = true;
+  }
+}
+
 function renderMeta(reveal = null) {
   if (!puzzle) return;
+  const rating = reveal?.rating ?? puzzle.rating;
+  updatePlayRating(rating);
+  updatePlayTag(reveal);
   const chips = [];
   const titleText = ($("play-title")?.textContent || "").toLowerCase();
   if (puzzle.mate_in && !titleText.includes(`mate in ${puzzle.mate_in}`)) {
@@ -407,6 +451,13 @@ function renderNotes(beforeText, afterText) {
   }
 }
 
+function setLastMove(text) {
+  if (!el.lastMove) return;
+  const val = text || "—";
+  el.lastMove.textContent = val;
+  el.lastMove.hidden = val === "—";
+}
+
 function updateMoveNav() {
   const maxIdx = Math.max(0, history.length - 1);
   if (el.navFirst) el.navFirst.disabled = viewIdx <= 0;
@@ -423,13 +474,13 @@ async function showHistoryStep(nextIdx) {
   await board.setPosition(step.fen, true);
   const atLatest = viewIdx === maxIdx;
   if (atLatest) {
-    el.lastMove.textContent = step.label || "—";
+    setLastMove(step.label || "—");
     if (!solved && !locked) {
       board.enableMoveInput(handleInput, puzzle.orientation);
     }
   } else {
     board.disableMoveInput();
-    el.lastMove.textContent = `${step.label || "Start"} (${viewIdx}/${maxIdx})`;
+    setLastMove(`${step.label || "Start"} (${viewIdx}/${maxIdx})`);
   }
   updateMoveNav();
 }
@@ -453,31 +504,56 @@ function syncPlayHeader(data) {
                   : "/review";
     backLink.href = appUrl(dest);
   }
+  const navTarget =
+    cfg.mode === "mistakes"
+      ? "/review"
+      : cfg.pack === "p1_tagged" || cfg.pack === "p1_mixed"
+        ? "/phase1"
+        : cfg.pack === "p2_1"
+          ? "/phase2"
+          : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p3_3"
+            ? "/phase3"
+            : cfg.pack === "pre"
+              ? "/prealignment"
+              : null;
+  if (navTarget) {
+    const targetPath = appUrl(navTarget).replace(/\/+$/, "") || "/";
+    document.querySelectorAll(".sidebar .nav a").forEach((a) => {
+      const hrefPath = new URL(a.href, location.origin).pathname.replace(/\/+$/, "") || "/";
+      a.classList.toggle("active", hrefPath === targetPath);
+    });
+  }
+  const deckBadge = $("deck-badge");
+  const badgeTone =
+    cfg.pack === "p3_3" || cfg.pack === "p1_mixed"
+      ? "purple"
+      : cfg.pack === "pre"
+        ? "yellow"
+        : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p1_tagged"
+          ? "blue"
+          : "green";
+  const badgeText = cfg.mode
+    ? cfg.mode
+    : cfg.pack === "p1_tagged"
+      ? "TAGGED CHECK"
+      : cfg.pack === "p1_mixed"
+        ? "UNTAGGED TEST"
+        : cfg.pack === "p2_1"
+          ? "PRACTICE"
+          : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p3_3"
+            ? `SET ${cfg.set || 1}`
+            : cfg.pack === "pre"
+              ? `PRE · SET ${cfg.set || 1}`
+              : cfg.pack
+                ? cfg.pack.toUpperCase()
+                : "review";
   if (el.badge) {
-    const tone =
-      cfg.pack === "p3_3" || cfg.pack === "p1_mixed"
-        ? "purple"
-        : cfg.pack === "pre"
-          ? "yellow"
-          : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p1_tagged"
-            ? "blue"
-            : "green";
-    el.badge.className = `badge ${tone}`;
-    el.badge.textContent = cfg.mode
-      ? cfg.mode
-      : cfg.pack === "p1_tagged"
-        ? "TAGGED CHECK"
-        : cfg.pack === "p1_mixed"
-          ? "UNTAGGED TEST"
-          : cfg.pack === "p2_1"
-            ? "PRACTICE"
-            : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p3_3"
-              ? `SET ${cfg.set || 1}`
-              : cfg.pack === "pre"
-                ? `PRE · SET ${cfg.set || 1}`
-                : cfg.pack
-                  ? cfg.pack.toUpperCase()
-                  : "review";
+    el.badge.className = `badge ${badgeTone}`;
+    el.badge.textContent = badgeText;
+  }
+  if (deckBadge) {
+    deckBadge.className = `badge ${badgeTone}`;
+    deckBadge.textContent = badgeText;
   }
   const fBadge = $("filter-badge");
   const fSelect = $("filter-select");
@@ -613,6 +689,8 @@ function showEmpty() {
   el.deckCount.textContent = "0 / 0";
   const playCountEmpty = $("play-count");
   if (playCountEmpty) playCountEmpty.textContent = "0 / 0";
+  updatePlayRating(null);
+  updatePlayTag(null);
   el.deckBar.style.width = "0%";
   el.turn.textContent = "—";
   el.turnBar.classList.remove("turn-w", "turn-b");
@@ -678,7 +756,7 @@ async function loadPuzzle() {
   history = [{ fen: puzzle.start_fen, label: "Start" }];
   viewIdx = 0;
   updateMoveNav();
-  el.lastMove.textContent = "—";
+  setLastMove("—");
   el.deckLabel.textContent = "Puzzle number";
   el.deckCount.textContent = `${idx + 1} / ${deck.length}`;
   const playCount = $("play-count");
@@ -692,6 +770,7 @@ async function loadPuzzle() {
   el.hint.disabled = false;
   el.solution.disabled = false;
   el.skip.disabled = false;
+  el.skip.hidden = false;
   el.next.hidden = true;
   el.turnNext.hidden = true;
   el.timer.textContent = timeLimit ? fmtTime(timeLimit) : "0:00";
@@ -800,7 +879,7 @@ async function submitMove(from, to, promotion) {
     history.push({ fen: v.fen_after, label: `You: ${v.san}` });
     viewIdx = history.length - 1;
     updateMoveNav();
-    el.lastMove.textContent = `You: ${v.san}`;
+    setLastMove(`You: ${v.san}`);
 
     if (v.solved) {
       ply = v.next_ply;
@@ -815,7 +894,7 @@ async function submitMove(from, to, promotion) {
       history.push({ fen: v.reply.fen, label: `${v.san} · ${v.reply.san}` });
       viewIdx = history.length - 1;
       updateMoveNav();
-      el.lastMove.textContent = `${v.san} · ${v.reply.san}`;
+      setLastMove(`${v.san} · ${v.reply.san}`);
       ply = v.next_ply;
       game = new Chess(v.reply.fen);
       renderPips();
@@ -910,6 +989,7 @@ async function failVisit() {
 }
 
 function showNext() {
+  el.skip.hidden = true;
   el.next.hidden = false;
   // Also offered on the turn bar above the board, so phones need no scrolling.
   el.turnNext.hidden = false;
@@ -961,7 +1041,7 @@ async function revealSolution(force = false) {
       history.push({ fen: step.fen, label: `Solution: ${step.san || step.uci}` });
       viewIdx = history.length - 1;
       updateMoveNav();
-      el.lastMove.textContent = `Solution: ${step.san || step.uci}`;
+      setLastMove(`Solution: ${step.san || step.uci}`);
     }
     stopTimer();
     el.timer.classList.remove("low");
@@ -1159,6 +1239,7 @@ async function jumpToPuzzle(targetIdx) {
   const bounded = Math.max(0, Math.min(targetIdx, deck.length - 1));
   idx = bounded;
   el.deckBrowser?.classList.add("hidden");
+  closePlayMenu();
   await loadPuzzle();
 }
 
@@ -1275,6 +1356,10 @@ window.addEventListener("keydown", (event) => {
     setPlayFullscreen(false);
     return;
   }
+  if (event.key === "Escape" && !$("play-menu")?.classList.contains("hidden")) {
+    closePlayMenu();
+    return;
+  }
   if (event.key === "Escape" && !$("play-settings-menu")?.classList.contains("hidden")) {
     closePlaySettings();
     return;
@@ -1357,6 +1442,11 @@ document.addEventListener("click", (event) => {
   closeAnalysis();
 });
 
+function closePlayMenu() {
+  $("play-menu")?.classList.add("hidden");
+  $("play-menu-btn")?.setAttribute("aria-expanded", "false");
+}
+
 function closePlaySettings() {
   $("play-settings-menu")?.classList.add("hidden");
   $("play-settings-btn")?.setAttribute("aria-expanded", "false");
@@ -1367,14 +1457,25 @@ function setPlayFullscreen(on) {
   const btn = $("fullscreen-btn");
   if (btn) {
     btn.setAttribute("aria-pressed", String(on));
-    btn.textContent = on ? "Exit full screen" : "Full screen";
+    btn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+    btn.title = on ? "Exit full screen (Esc)" : "Full screen";
+    btn.classList.toggle("is-active", on);
   }
 }
 
+$("play-menu-btn")?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  const menu = $("play-menu");
+  const open = menu.classList.contains("hidden");
+  closePlaySettings();
+  menu.classList.toggle("hidden", !open);
+  $("play-menu-btn").setAttribute("aria-expanded", String(open));
+});
 $("play-settings-btn")?.addEventListener("click", (event) => {
   event.stopPropagation();
   const menu = $("play-settings-menu");
   const open = menu.classList.contains("hidden");
+  closePlayMenu();
   menu.classList.toggle("hidden", !open);
   $("play-settings-btn").setAttribute("aria-expanded", String(open));
 });
@@ -1382,10 +1483,14 @@ $("fullscreen-btn")?.addEventListener("click", () => {
   setPlayFullscreen(!document.body.classList.contains("play-fullscreen"));
 });
 document.addEventListener("click", (event) => {
-  const menu = $("play-settings-menu");
-  if (!menu || menu.classList.contains("hidden")) return;
-  if (menu.contains(event.target) || $("play-settings-btn")?.contains(event.target)) return;
-  closePlaySettings();
+  const menu = $("play-menu");
+  if (menu && !menu.classList.contains("hidden") && !menu.contains(event.target) && !$("play-menu-btn")?.contains(event.target)) {
+    closePlayMenu();
+  }
+  const settingsMenu = $("play-settings-menu");
+  if (settingsMenu && !settingsMenu.classList.contains("hidden") && !settingsMenu.contains(event.target) && !$("play-settings-btn")?.contains(event.target)) {
+    closePlaySettings();
+  }
 });
 
 async function boot() {

@@ -1,7 +1,7 @@
 import { Chess } from "../vendor/chess.js";
 import { apiJson, appUrl, isStaticMode } from "./backend.js";
 import { readSettings, writeSettings } from "./settings.js";
-import { VisualizeSession, notation } from "./visualize/session.js";
+import { VisualizeSession, notation, notationMoves } from "./visualize/session.js";
 import { mountVisualizeBoard } from "./visualize/board.js";
 import { mountVisualizeDemo } from "./visualize_demo.js";
 import { Training } from "./training.js";
@@ -62,25 +62,40 @@ function feedback(message, kind = "info") {
   $("feedback").textContent = message;
 }
 
-function banner(color, text, leadText = "", playedText = "") {
+function appendMoves(container, chunks, perRow = 4) {
+  chunks.forEach((chunk, i) => {
+    if (chunks.length > perRow && i > 0 && i % perRow === 0) {
+      const br = document.createElement("span");
+      br.className = "turn-after-break";
+      br.setAttribute("aria-hidden", "true");
+      container.append(br);
+    }
+    const move = document.createElement("span");
+    move.className = "turn-move";
+    move.textContent = chunk;
+    container.append(move);
+  });
+}
+
+function banner(color, text, leadChunks = [], playedChunks = []) {
   const bar = $("turn-bar");
   const after = $("turn-after");
-  const hasAfter = Boolean(leadText || playedText);
+  const hasAfter = leadChunks.length > 0 || playedChunks.length > 0;
   bar.className = "turn-banner turn-bar turn-" + color + (hasAfter ? " has-after" : "");
   $("shape").className = "turn-shape " + (color === "w" ? "white-sq" : "black-tri");
   $("turn").textContent = text;
   if (after) {
     after.innerHTML = "";
-    if (leadText) {
+    if (leadChunks.length) {
       const lead = document.createElement("span");
       lead.className = "turn-after-lead";
-      lead.textContent = leadText;
+      appendMoves(lead, leadChunks);
       after.append(lead);
     }
-    if (playedText) {
+    if (playedChunks.length) {
       const pl = document.createElement("span");
       pl.className = "turn-after-played";
-      pl.textContent = playedText;
+      appendMoves(pl, playedChunks);
       after.append(pl);
     }
     after.hidden = !hasAfter;
@@ -90,11 +105,11 @@ function banner(color, text, leadText = "", playedText = "") {
 function updateTurnBanner() {
   const { history, offset, remaining, side, played } = session;
   const color = side === "w" ? "White" : "Black";
-  const leadText = remaining > 0 ? notation(history, offset) : "";
+  const leadChunks = remaining > 0 ? notationMoves(history, offset) : [];
   const allFrames = history.concat(played.slice(1));
-  const playedText = played.length > 1 ? notation(allFrames, history.length - 1) : "";
-  const hasAfter = Boolean(leadText || playedText);
-  banner(side, hasAfter ? color + " to play AFTER" : color + " to play", leadText, playedText);
+  const playedChunks = played.length > 1 ? notationMoves(allFrames, history.length - 1) : [];
+  const hasAfter = leadChunks.length > 0 || playedChunks.length > 0;
+  banner(side, hasAfter ? color + " to play AFTER" : color + " to play", leadChunks, playedChunks);
 }
 
 function buildVisualizeAnalysisLinks() {
@@ -206,6 +221,28 @@ function recordFailure(ply = 0) {
   ).catch(() => {});
 }
 
+function handleSelectChange(source) {
+  if (source) {
+    feedback(`From ${source} → click destination square (or press Esc to cancel).`, "info");
+  } else if (session?.phase === "study" || session?.phase === "solve") {
+    updateFeedbackPrompt();
+  }
+}
+
+function updateFeedbackPrompt() {
+  if (!session) return;
+  const { remaining, phase, mode } = session;
+  if (phase === "study") {
+    feedback(mode === "blind"
+      ? "Study the board. First click or drag hides pieces."
+      : "Visualize the moves, then click or drag start → end.");
+  } else {
+    feedback(remaining
+      ? "Select or drag start → end square (even if it looks empty)."
+      : "Make the best move on the board.");
+  }
+}
+
 function load(n = index) {
   board?.destroy();
   index = Math.max(0, Math.min(deck.length - 1, n));
@@ -223,6 +260,7 @@ function load(n = index) {
     onFrame: showFrame,
     onInteract: () => { if (training) startTimer(); },
     onStart: () => updateCopy(false),
+    onSelectChange: handleSelectChange,
   });
 
   $("page-title").textContent = payload.title || "Visualize";
@@ -230,6 +268,7 @@ function load(n = index) {
   $("jump").value = index;
   $("prev").disabled = index === 0;
   $("next").disabled = index === deck.length - 1;
+  $("next").hidden = false;
   $("advance").hidden = true;
   $("count").textContent = (index + 1) + " / " + deck.length;
   $("deck-bar").style.width = ((index + 1) / deck.length) * 100 + "%";
@@ -239,12 +278,17 @@ function load(n = index) {
   $("deck-label").textContent = payload.pack === "proto" ? "Learning examples" : "Set progress";
   $("line").hidden = true;
   $("solution").textContent = "Solution";
-  const modeHint = depth === 0
-    ? "Click the piece's square, then its destination square (no helper dots). Keep going until solved."
-    : session.mode === "blind"
-      ? "Study the board, then click the piece's square (pieces hide) and its destination square — no helper dots. Keep going until solved."
-      : "Click the piece's square (even if it looks empty), then its destination square — no helper dots. Keep going until solved.";
-  $("subtitle").textContent = modeHint;
+  const calloutSub = $("v-move-callout-sub");
+  if (calloutSub) {
+    calloutSub.textContent = depth === 0
+      ? "Live board — click or drag your piece to its target square."
+      : session.mode === "blind"
+        ? "Pieces hide on your first click · Drag outside board to orbit (3D)."
+        : "Even on empty squares · Drag outside board to orbit (3D).";
+  }
+  const callout = $("v-move-callout");
+  if (callout) callout.hidden = false;
+  $("subtitle").textContent = "";
   updateTagUI(item, false);
   for (const button of document.querySelectorAll(".move-nav button")) button.disabled = true;
 
@@ -277,18 +321,14 @@ function updateCopy(redrawBoard = true) {
       ? `${remaining} ${remaining === 1 ? "ply" : "plies"} left`
       : (session.mode === "blind" ? "Study · Blindfold" : "Study · Frozen board");
     updateTurnBanner();
-    feedback(session.mode === "blind"
-      ? "Study the board. Click a square to start (pieces will hide)."
-      : "Visualize the moves, then click to play directly.");
+    updateFeedbackPrompt();
   } else {
     $("heading").textContent = "Find the tactic";
     updateTurnBanner();
     if (!remaining) $("position").textContent = isLive ? "Live board" : "Position revealed";
     else if (session.mode === "blind") $("position").textContent = "Blindfold";
     else $("position").textContent = "Frozen board";
-    feedback(remaining
-      ? "Select the origin and destination squares, even if they look empty."
-      : "Make the best move on the board.");
+    updateFeedbackPrompt();
   }
 }
 
@@ -330,12 +370,15 @@ function finish(result) {
       "solved",
     ).catch(() => {});
   }
+  const callout = $("v-move-callout");
+  if (callout) callout.hidden = true;
   if (session.history.length > 1) {
     $("history-box").hidden = false;
     $("history").textContent = notation(session.history);
   }
   showLine(session.line, "Tactic");
   $("one").disabled = $("reveal").disabled = true;
+  $("next").hidden = index !== deck.length - 1;
   $("advance").hidden = index === deck.length - 1;
   $("solution").textContent = "Replay";
   const heading = puzzle.track_label || puzzle.chapter;
@@ -453,6 +496,7 @@ if (toggle3dBtn) {
         onFrame: showFrame,
         onInteract: () => { if (training) startTimer(); },
         onStart: () => updateCopy(false),
+        onSelectChange: handleSelectChange,
       });
       if (session.phase === "review") board.step(cursor);
       else board.render(false);
@@ -473,8 +517,63 @@ document.addEventListener("visibilitychange", () => {
     startedAt = Date.now();
   }
 });
+function closeVMenu() {
+  $("v-menu")?.classList.add("hidden");
+  $("v-menu-btn")?.setAttribute("aria-expanded", "false");
+}
+
+function closeVSettings() {
+  $("v-settings-menu")?.classList.add("hidden");
+  $("v-settings-btn")?.setAttribute("aria-expanded", "false");
+}
+
+function setVFullscreen(on) {
+  document.body.classList.toggle("play-fullscreen", on);
+  const btn = $("v-fullscreen-btn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(on));
+    btn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+    btn.title = on ? "Exit full screen (Esc)" : "Full screen";
+    btn.classList.toggle("is-active", on);
+  }
+}
+
+$("v-menu-btn")?.addEventListener("click", event => {
+  event.stopPropagation();
+  const menu = $("v-menu");
+  const open = menu.classList.contains("hidden");
+  closeVSettings();
+  menu.classList.toggle("hidden", !open);
+  $("v-menu-btn").setAttribute("aria-expanded", String(open));
+});
+$("v-settings-btn")?.addEventListener("click", event => {
+  event.stopPropagation();
+  const menu = $("v-settings-menu");
+  const open = menu.classList.contains("hidden");
+  closeVMenu();
+  menu.classList.toggle("hidden", !open);
+  $("v-settings-btn").setAttribute("aria-expanded", String(open));
+});
+$("v-fullscreen-btn")?.addEventListener("click", () => {
+  setVFullscreen(!document.body.classList.contains("play-fullscreen"));
+});
+document.addEventListener("click", event => {
+  const menu = $("v-menu");
+  if (menu && !menu.classList.contains("hidden") && !menu.contains(event.target) && !$("v-menu-btn")?.contains(event.target)) {
+    closeVMenu();
+  }
+  const sMenu = $("v-settings-menu");
+  if (sMenu && !sMenu.classList.contains("hidden") && !sMenu.contains(event.target) && !$("v-settings-btn")?.contains(event.target)) {
+    closeVSettings();
+  }
+});
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") board?.clearInput();
+  if (event.key === "Escape") {
+    if (document.body.classList.contains("play-fullscreen")) setVFullscreen(false);
+    closeVMenu();
+    closeVSettings();
+    board?.clearInput();
+  }
   if (session?.phase !== "review" || event.target.matches("select")) return;
   if (event.key === "ArrowLeft") $("back").click();
   if (event.key === "ArrowRight") $("forward").click();
