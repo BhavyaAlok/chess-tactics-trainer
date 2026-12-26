@@ -14,50 +14,88 @@
   </form>
 </dialog>
 <div class="play-wrap tactics-play">
-  <div class="play-head">
-    <div class="play-head-main">
-      <a class="btn sm ghost" id="play-back-link" href="{{ url('/phase2' if pack == 'p2_1' else ('/phase1' if pack in ('p1_tagged', 'p1_mixed') else ('/phase3/1' if pack == 'p3_1' else ('/phase3/2' if pack == 'p3_2' else ('/phase3/3' if pack == 'p3_3' else ('/prealignment' if pack == 'pre' else '/review')))))) }}">← Back</a>
-      <div>
-        <h1 id="play-title">{{ title }}</h1>
-        <p class="play-count tiny muted" id="play-count"></p>
-        <p class="sub hidden" id="play-subtitle">{{ subtitle }}</p>
+  <div class="play-rail-left">
+    <a class="btn sm ghost play-back" id="play-back-link" href="{{ url('/phase2' if pack == 'p2_1' else ('/phase1' if pack in ('p1_tagged', 'p1_mixed') else ('/phase3/1' if pack == 'p3_1' else ('/phase3/2' if pack == 'p3_2' else ('/phase3/3' if pack == 'p3_3' else ('/prealignment' if pack == 'pre' else '/review')))))) }}">← Back</a>
+    <div class="play-title-block">
+      <h1 id="play-title">{{ title }}</h1>
+      <div class="play-meta-stack">
+        <span class="play-count tiny muted" id="play-count"></span>
+        <span class="badge play-rating" id="play-rating" hidden></span>
+        <span class="badge blue play-tag" id="play-tag" hidden></span>
       </div>
+      <p class="sub hidden" id="play-subtitle">{{ subtitle }}</p>
     </div>
-    <div class="play-head-tools">
+  </div>
+
+  <div class="play-rail-right">
+    <div class="play-rail-tools">
       <div class="timer" id="timer">0:00</div>
-      <button class="btn sm" id="fullscreen-btn" type="button" aria-pressed="false" title="Full screen">Full screen</button>
-      <div class="play-settings">
-        <button class="btn sm" id="play-settings-btn" type="button" aria-expanded="false" aria-controls="play-settings-menu" title="Play settings">Settings</button>
-        <div class="play-settings-menu hidden" id="play-settings-menu">
-          <span class="badge {% if pack in ('p3_3', 'p1_mixed') %}purple{% elif pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% elif pack == 'pre' %}yellow{% else %}green{% endif %}" id="deck-badge">
-            {% if mode %}{{ mode }}{% elif pack == 'p1_tagged' %}TAGGED CHECK{% elif pack == 'p1_mixed' %}UNTAGGED TEST{% elif pack == 'p2_1' %}PRACTICE{% elif pack in ('p3_1', 'p3_2', 'p3_3') %}SET {{ set_no }}{% elif pack == 'pre' %}PRE · SET {{ set_no }}{% elif pack %}{{ pack | upper }}{% else %}review{% endif %}
-          </span>
-          <span class="badge{% if not mode %} hidden{% endif %}" id="filter-badge">{{ filter }}</span>
-          <label class="play-settings-filter">Filter
-            <select class="badge filter-select{% if mode %} hidden{% endif %}" id="filter-select" aria-label="Filter this deck">
-              {% for value, label in [('all','all puzzles'), ('new','new only'), ('unsolved','unsolved'), ('failed','failed'), ('solved','solved')] %}
-              <option value="{{ value }}" {% if filter == value %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </label>
-          <span class="badge blue" id="run-state" aria-live="polite"></span>
-          <button class="btn sm" id="restart-run" hidden>Restart run</button>
-          <button class="btn sm" id="browse-deck-head-btn" type="button">Browse set</button>
-          <div class="analysis">
-            <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
-            <div class="analysis-panel hidden" id="analysis-panel">
-              <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
-              <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
-              <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
-              <button type="button" id="analysis-copy-fen">Copy FEN</button>
-              <span class="hint-line">Opens an external site. No data leaves the app until you click.</span>
+      <div class="play-icon-tools">
+        <button class="btn sm play-icon-btn" id="fullscreen-btn" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen">
+          <svg class="ico-expand" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+          <svg class="ico-compress" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+        </button>
+
+        <div class="play-menu-wrap">
+          <button class="btn sm play-icon-btn" id="play-menu-btn" type="button" aria-expanded="false" aria-controls="play-menu" aria-label="Set menu" title="Set menu &amp; actions">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="play-dropdown hidden" id="play-menu">
+            <span class="badge {% if pack in ('p3_3', 'p1_mixed') %}purple{% elif pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% elif pack == 'pre' %}yellow{% else %}green{% endif %}" id="deck-badge">
+              {% if mode %}{{ mode }}{% elif pack == 'p1_tagged' %}TAGGED CHECK{% elif pack == 'p1_mixed' %}UNTAGGED TEST{% elif pack == 'p2_1' %}PRACTICE{% elif pack in ('p3_1', 'p3_2', 'p3_3') %}SET {{ set_no }}{% elif pack == 'pre' %}PRE · SET {{ set_no }}{% elif pack %}{{ pack | upper }}{% else %}review{% endif %}
+            </span>
+            <span class="badge{% if not mode %} hidden{% endif %}" id="filter-badge">{{ filter }}</span>
+            <label class="play-settings-filter">Filter
+              <select class="badge filter-select{% if mode %} hidden{% endif %}" id="filter-select" aria-label="Filter this deck">
+                {% for value, label in [('all','all puzzles'), ('new','new only'), ('unsolved','unsolved'), ('failed','failed'), ('solved','solved')] %}
+                <option value="{{ value }}" {% if filter == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <span class="badge blue" id="run-state" aria-live="polite"></span>
+            <button class="btn sm" id="restart-run" hidden>Restart run</button>
+            <button class="btn sm" id="browse-deck-head-btn" type="button">Browse set</button>
+            <div class="play-menu-jump">
+              <input class="deck-jump-input" id="deck-jump-input" type="number" min="1" placeholder="#" aria-label="Jump to puzzle number">
+              <button class="btn sm" id="deck-jump-btn" type="button">Go</button>
+            </div>
+            <div class="analysis">
+              <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
+              <div class="analysis-panel hidden" id="analysis-panel">
+                <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
+                <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
+                <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
+                <button type="button" id="analysis-copy-fen">Copy FEN</button>
+                <span class="hint-line">Opens an external site. No data leaves the app until you click.</span>
+              </div>
             </div>
           </div>
-          <button class="btn sm" id="toggle-3d-btn" type="button" aria-pressed="false" title="Toggle interactive 3D wooden board">3D board</button>
-          <button class="btn sm" id="flip-btn" type="button">⇅ Flip board</button>
-          <button class="btn sm" id="sound-btn" type="button">♪ Sound</button>
+        </div>
+
+        <div class="play-menu-wrap">
+          <button class="btn sm play-icon-btn" id="play-settings-btn" type="button" aria-expanded="false" aria-controls="play-settings-menu" aria-label="Board settings" title="Board settings">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.68.26 1.13.92 1.13 1.65v.01c0 .73-.45 1.39-1.13 1.65z"/></svg>
+          </button>
+          <div class="play-dropdown hidden" id="play-settings-menu">
+            <button class="btn sm" id="toggle-3d-btn" type="button" aria-pressed="false" title="Toggle interactive 3D wooden board">3D board</button>
+            <button class="btn sm" id="flip-btn" type="button">⇅ Flip board</button>
+            <button class="btn sm" id="sound-btn" type="button">♪ Sound</button>
+          </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="play-status-stack">
+    <div class="feedback info play-feedback" id="feedback">Loading…</div>
+    <span class="badge play-last-move" id="last-move" hidden>—</span>
+    <div class="puzzle-note before hidden" id="note-before-box">
+      <span class="note-label">Note</span>
+      <div id="note-before-text"></div>
+    </div>
+    <div class="puzzle-note after hidden" id="note-after-box">
+      <span class="note-label">Takeaway</span>
+      <div id="note-after-text"></div>
     </div>
   </div>
 
@@ -73,8 +111,12 @@
   >
     <div class="board-column">
       <div class="turn-banner turn-bar" id="turn-bar">
+        <button class="btn sm ghost turn-prev" id="prev-puzzle-btn" type="button" title="Previous puzzle in set">← Prev</button>
         <span class="turn-label" id="turn-badge">Loading…</span>
-        <button class="btn sm primary turn-next" id="turn-next-btn" type="button" hidden>Next →</button>
+        <div class="turn-right">
+          <button class="btn sm ghost turn-skip" id="skip-btn" type="button" title="Skip puzzle">Skip →</button>
+          <button class="btn sm primary turn-next" id="next-btn" type="button" hidden>Next →</button>
+        </div>
       </div>
       <div class="board-shell" id="board-shell">
         <div id="board"></div>
@@ -87,65 +129,34 @@
           </div>
         </div>
       </div>
-      <div class="feedback info play-feedback" id="feedback">Loading…</div>
       <div class="board-toolbar">
-        <div class="panel-actions board-solve-actions">
-          <button class="btn" id="hint-btn" type="button">Hint <span class="tiny muted">H</span></button>
-          <button class="btn" id="solution-btn" type="button">Solution <span class="tiny muted">S</span></button>
-          <button class="btn ghost" id="skip-btn" type="button">Skip <span class="tiny muted">→</span></button>
-          <button class="btn primary" id="next-btn" type="button" hidden>Next <span class="tiny" style="opacity:.6">N</span></button>
+        <div class="board-solve-actions">
+          <button class="btn sm" id="hint-btn" type="button">Hint <span class="tiny muted">H</span></button>
+          <button class="btn sm" id="solution-btn" type="button">Solution <span class="tiny muted">S</span></button>
         </div>
-        <div class="board-toolbar-group">
-          <span class="badge" id="last-move">—</span>
-          <div class="move-nav" aria-label="Move navigation">
-            <button class="btn sm ghost" id="nav-first" type="button" title="Start position" disabled>⏮</button>
-            <button class="btn sm ghost" id="nav-prev" type="button" title="Previous move (←)" disabled>◀</button>
-            <button class="btn sm ghost" id="nav-next" type="button" title="Next move (→)" disabled>▶</button>
-            <button class="btn sm ghost" id="nav-last" type="button" title="Latest position" disabled>⏭</button>
-          </div>
-          <button class="btn sm ghost" id="clear-arrows-btn" type="button" title="Clear drawn arrows and circles (C)">Clear arrows</button>
+        <div class="move-nav" aria-label="Move navigation">
+          <button class="btn sm ghost" id="nav-first" type="button" title="Start position" disabled>⏮</button>
+          <button class="btn sm ghost" id="nav-prev" type="button" title="Previous move (←)" disabled>◀</button>
+          <button class="btn sm ghost" id="nav-next" type="button" title="Next move (→)" disabled>▶</button>
+          <button class="btn sm ghost" id="nav-last" type="button" title="Latest position" disabled>⏭</button>
         </div>
+        <button class="btn sm ghost" id="clear-arrows-btn" type="button" title="Clear drawn arrows and circles (C)">Clear arrows</button>
       </div>
     </div>
 
-    <div class="trainer-side">
-    <aside class="trainer-panel">
-      <div class="panel-head hidden">
-        <div>
-          <span class="badge" id="puzzle-badge">…</span>
-          <h2 id="puzzle-title">Loading deck…</h2>
-        </div>
-      </div>
-
-      <div class="meta-row" id="meta-row"></div>
-      <div class="prompt" id="prompt">Find the best move for the side to move.</div>
-      <div class="puzzle-note before hidden" id="note-before-box">
-        <span class="note-label">Note</span>
-        <div id="note-before-text"></div>
-      </div>
-      <div class="puzzle-note after hidden" id="note-after-box">
-        <span class="note-label">Takeaway</span>
-        <div id="note-after-text"></div>
-      </div>
-
-      <div>
-        <div class="deck-line"><span id="deck-label">Puzzle —</span><span id="deck-count">— / —</span></div>
-        <div class="bar blue"><span id="deck-bar" style="width:0%"></span></div>
-        <div class="deck-nav-row">
-          <button class="btn sm ghost" id="prev-puzzle-btn" type="button" title="Previous puzzle in set">← Prev</button>
-          <button class="btn sm ghost" id="browse-deck-btn" type="button">Browse set</button>
-          <input class="deck-jump-input" id="deck-jump-input" type="number" min="1" placeholder="#" aria-label="Jump to puzzle number">
-          <button class="btn sm ghost" id="deck-jump-btn" type="button">Go</button>
-        </div>
-      </div>
-
-      <div class="move-progress" id="move-progress"></div>
-
-      <div class="session-stats">
-        <span>Solved <b id="s-solved">0</b></span>
-        <span>Failed <b id="s-missed">0</b></span>
-      </div>
-    </aside>
+    <div hidden aria-hidden="true">
+      <button type="button" id="turn-next-btn" hidden></button>
+      <span id="puzzle-badge"></span>
+      <h2 id="puzzle-title"></h2>
+      <div id="meta-row"></div>
+      <div id="prompt"></div>
+      <span id="deck-label"></span>
+      <span id="deck-count"></span>
+      <span id="deck-bar"></span>
+      <button type="button" id="browse-deck-btn"></button>
+      <div id="move-progress"></div>
+      <b id="s-solved">0</b>
+      <b id="s-missed">0</b>
     </div>
   </div>
 </div>

@@ -219,14 +219,12 @@ def test_3d_board_loads_assets_and_accepts_move(runtime):
         # Actually click origin and destination on the 3D WebGL canvas to solve the Mate in 1.
         page.goto(_url(base, mode, "/play", "?pack=p2_1&track=mate_in_1"), wait_until="networkidle")
         page.wait_for_selector(".board3d-loading.hidden", state="attached", timeout=30000)
+        page.locator("#feedback").filter(has_text="Your move.").wait_for(timeout=10000)
+        # Let any orientation camera transition settle before projecting click coordinates.
+        page.wait_for_timeout(500)
 
         move_uci = page.evaluate("""async () => {
-          const b = window.__ctpBoard.instance;
-          // Fetch the current puzzle's first solution move via the trainer's own endpoint / static pack.
           const isStatic = Boolean(window.CTP?.staticMode);
-          const id = document.querySelector('#puzzle-id, [data-puzzle-id]')?.textContent?.trim()
-            || document.querySelector('#meta-id')?.textContent?.trim()
-            || "";
           if (isStatic) {
             const pack = await fetch('/tactics/data/packs/p2_1.json').then(r => r.json());
             const p = pack.entries.find(e => e.track === 'mate_in_1' && e.track_index === 0)
@@ -234,7 +232,10 @@ def test_3d_board_loads_assets_and_accepts_move(runtime):
             return p.moves[1];
           }
           const deck = await fetch('/api/deck?pack=p2_1&track=mate_in_1&filter=all').then(r => r.json());
-          const sol = await fetch('/api/solution?puzzle_id=' + encodeURIComponent(deck.items[0].id) + '&ply=0').then(r => r.json());
+          const cols = await fetch('/api/collections').then(r => r.json());
+          const col = cols.find(c => c.key === 'p2_1:mate_in_1');
+          const curId = col?.data?.active?.resume_at || deck.items[0].id;
+          const sol = await fetch('/api/solution?puzzle_id=' + encodeURIComponent(curId) + '&ply=0').then(r => r.json());
           return sol.moves[0].uci;
         }""")
         assert move_uci and len(move_uci) >= 4
@@ -302,3 +303,95 @@ def test_mobile_viewport_play_and_visualize(runtime):
 
         browser.close()
     assert not errors, f"{mode} mobile errors: {errors}"
+
+
+def test_quiet_play_layout_menus_rating_and_single_row_next(live_server):
+    pw_api = pytest.importorskip("playwright.sync_api")
+    with pw_api.sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.set_default_timeout(10000)
+        errors = track_errors(page)
+
+        # p1_tagged shows rating + motif tag on separate lines, Prev/Skip inside turn bar, and single toolbar row.
+        page.goto(f"{live_server}/play?pack=p1_tagged", wait_until="networkidle")
+        page.locator("#board svg.cm-chessboard").wait_for(state="visible")
+        assert page.locator("#turn-bar #prev-puzzle-btn").is_visible()
+        assert page.locator("#turn-bar #skip-btn").is_visible()
+        assert page.locator("#turn-bar #next-btn").is_hidden()
+        assert page.locator("#play-rating").is_visible()
+        assert page.locator("#play-rating").inner_text().startswith("◆ ")
+        assert page.locator("#play-tag").is_visible()
+        assert len(page.locator("#play-tag").inner_text().strip()) > 0
+        # Rating sits on its own line below count.
+        assert page.locator("#play-rating").bounding_box()["y"] > page.locator("#play-count").bounding_box()["y"]
+        assert page.locator("#play-tag").bounding_box()["y"] > page.locator("#play-rating").bounding_box()["y"]
+        # Hint, Solution, move nav, and Clear arrows share one horizontal row on desktop.
+        hint_box = page.locator("#hint-btn").bounding_box()
+        sol_box = page.locator("#solution-btn").bounding_box()
+        nav_box = page.locator(".board-toolbar .move-nav").bounding_box()
+        clear_box = page.locator("#clear-arrows-btn").bounding_box()
+        assert abs(hint_box["y"] - sol_box["y"]) < 4
+        assert abs(hint_box["y"] - nav_box["y"]) < 6
+        assert abs(hint_box["y"] - clear_box["y"]) < 4
+
+        # Verify Set menu vs Settings gear separation, z-index stacking over board, and mutual close.
+        page.click("#play-menu-btn")
+        assert page.locator("#play-menu").is_visible()
+        assert page.locator("#play-settings-menu").is_hidden()
+        assert page.locator("#play-menu #deck-badge").inner_text().strip() == "TAGGED CHECK"
+        assert page.locator("#play-menu #browse-deck-head-btn").is_visible()
+        assert page.locator("#play-menu #deck-jump-input").is_visible()
+        assert page.locator("#play-menu #analysis-btn").is_visible()
+        menu_on_top = page.evaluate("""() => {
+          const m = document.getElementById('play-menu');
+          const r = m.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 16);
+          return m.contains(hit);
+        }""")
+        assert menu_on_top, "#play-menu is obscured behind another element"
+
+        page.click("#play-settings-btn")
+        assert page.locator("#play-settings-menu").is_visible()
+        assert page.locator("#play-menu").is_hidden()
+        assert page.locator("#play-settings-menu #toggle-3d-btn").is_visible()
+        assert page.locator("#play-settings-menu #flip-btn").is_visible()
+        assert page.locator("#play-settings-menu #sound-btn").is_visible()
+        settings_on_top = page.evaluate("""() => {
+          const m = document.getElementById('play-settings-menu');
+          const r = m.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 16);
+          return m.contains(hit);
+        }""")
+        assert settings_on_top, "#play-settings-menu is obscured behind another element"
+        page.keyboard.press("Escape")
+        assert page.locator("#play-settings-menu").is_hidden()
+        assert page.locator("#last-move").is_hidden()
+
+        # Solve/reveal so Next replaces Skip inside #turn-bar.
+        page.on("dialog", lambda d: d.accept())
+        page.click("#solution-btn")
+        page.locator("#next-btn").wait_for(state="visible")
+        assert page.locator("#skip-btn").is_hidden()
+        assert page.locator("#turn-bar #next-btn").is_visible()
+
+        # Hidden-rating / hidden-tag pack (p1_mixed) must keep both hidden.
+        page.goto(f"{live_server}/play?pack=p1_mixed", wait_until="networkidle")
+        page.locator("#board svg.cm-chessboard").wait_for(state="visible")
+        assert page.locator("#play-rating").is_hidden()
+        assert page.locator("#play-tag").is_hidden()
+
+        # Visualize renders atomic .turn-move chunks on a new line below AFTER.
+        page.goto(f"{live_server}/visualize/play?pack=pv_1&set=1", wait_until="networkidle")
+        page.click("#v-menu-btn")
+        page.select_option("#jump", "8")  # 7 plies
+        page.keyboard.press("Escape")
+        moves = page.locator("#turn-after .turn-move")
+        assert moves.count() >= 4
+        # Every chunk starts cleanly and never splits move number from SAN.
+        for i in range(moves.count()):
+            txt = moves.nth(i).inner_text()
+            assert not txt.endswith("."), f"Split move number in chunk: {txt!r}"
+
+        browser.close()
+    assert not errors, f"Quiet play UI errors: {errors}"
