@@ -30,7 +30,6 @@ CORE_PAGES = (
     "/phase3/1",
     "/phase3/2",
     "/phase3/3",
-    "/prealignment",
     "/play?pack=p2_1&track=mate_in_1",
     "/play?pack=p3_1&set=1",
     "/play?pack=p3_2&set=1",
@@ -43,7 +42,7 @@ CORE_PAGES = (
     "/admin/phase1",
 )
 
-CORE_PACKS = ("p1_tagged", "p1_mixed", "p2_1", "p3_1", "p3_2", "p3_3", "pre")
+CORE_PACKS = ("p1_tagged", "p1_mixed", "p2_1", "p3_1", "p3_2", "p3_3")
 
 
 def _single_move_p3_2_id(http, *, skip: int = 0) -> str:
@@ -180,34 +179,6 @@ def test_phase3_2_and_3_3_have_starter_then_nine_puzzle_sets(http):
                 ids.append(item["id"])
         assert len(ids) == len(set(ids)) == 1101
         assert http.get("/api/deck", params={"pack": pack, "set": 124}).status_code == 404
-
-
-def test_disabled_feature_hides_prealignment_everywhere(state_dir, monkeypatch):
-    monkeypatch.setenv(features.ENV_VAR, "prealignment=off")
-    try:
-        with TestClient(app) as client:
-            assert "pre" not in store.packs
-            assert client.get("/prealignment").status_code == 404
-            assert client.get("/play?pack=pre").status_code == 404
-            assert client.get("/api/deck?pack=pre").status_code == 404
-            assert "Pre-alignment" not in client.get("/").text
-            assert client.get("/play?pack=p3_2&set=1").status_code == 200
-    finally:
-        monkeypatch.undo()
-        store.load()
-
-
-def test_prealignment_hides_rating_and_tags_until_tried(http):
-    deck = http.get("/api/deck", params={"pack": "pre", "set": 2}).json()
-    assert deck["count"] == 6
-    first_id = deck["items"][0]["id"]
-    before = http.get(f"/api/puzzle/{first_id}").json()["puzzle"]
-    assert before["rating"] is None and before["themes"] is None and before["track"] is None
-
-    _play_solution(http, first_id)
-
-    after = http.get(f"/api/puzzle/{first_id}").json()["puzzle"]
-    assert after["rating"] is not None and after["themes"]
 
 
 # ------------------------------------------------------------------ chess rules & analysis
@@ -602,22 +573,15 @@ def test_static_build_excludes_admin_and_respects_disabled_feature(tmp_path, mon
         + sum(meta.get("phase_v_totals", {}).values())
     )
     assert len(meta["active_example_ids"]) == 65
-
-    monkeypatch.setenv(features.ENV_VAR, "prealignment=off")
-    out_off = tmp_path / "dist_off"
-    try:
-        build_static(out_off)
-    finally:
-        monkeypatch.undo()
-        store.load()
-    assert not (out_off / "prealignment").exists()
-    assert not (out_off / "data/packs/pre.json").exists()
+    assert not (out_on / "prealignment").exists()
+    assert not (out_on / "data/packs/pre.json").exists()
 
 
 def test_js_packs_matches_python_packs():
     """Guard against drift between app/domain/packs.py and app/static/js/packs.js."""
     from pathlib import Path
     from app.domain import packs
+    from app.progress import rating
 
     js = (Path(__file__).resolve().parents[1] / "app/static/js/packs.js").read_text(encoding="utf-8")
 
@@ -631,10 +595,19 @@ def test_js_packs_matches_python_packs():
         assert m, f"Missing {name} in packs.js"
         return dict(re.findall(r'^\s*(\w+):\s*"([^"]+)",?\s*$', m.group(1), re.MULTILINE))
 
+    def _js_num(name: str) -> int:
+        m = re.search(rf"export const {name} = (\d+);", js)
+        assert m, f"Missing {name} in packs.js"
+        return int(m.group(1))
+
+    assert _js_num("K_FACTOR") == rating.K_FACTOR
+    assert _js_num("K_FACTOR_P2") == rating.K_FACTOR_P2
+    assert _js_num("START_RATING") == rating.START_RATING
     assert _js_obj("LEGACY_PACK_MAP") == packs.LEGACY_PACK_MAP
     assert _js_obj("PACK_TITLES") == packs.PACK_TITLES
+    assert _js_obj("PACK_SUBTITLES") == packs.PACK_SUBTITLES
+    assert _js_obj("PACK_CODES") == packs.PACK_CODES
     assert _js_set("SET_PACKS") == set(packs.SET_PACKS)
     assert _js_set("THEMES_VISIBLE") == set(packs._THEMES_VISIBLE)
     assert _js_set("RATING_HIDDEN") == set(packs._RATING_HIDDEN)
-    assert _js_set("REVEAL_WHEN_TRIED") == set(packs._REVEAL_WHEN_TRIED)
 

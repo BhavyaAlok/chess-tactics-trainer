@@ -20,8 +20,10 @@ from .config import (
     PART3_HI,
     PART3_LO,
     SCHEMA_VERSION,
+    SAMPLE_SIZE,
 )
 from .models import Selected
+from .phase3 import ladder_pack
 
 
 def sha256_file(path: Path) -> str:
@@ -97,7 +99,7 @@ def _pack_meta(
         "source": "Lichess/chess-puzzles (Hugging Face Parquet mirror)",
         "source_url": "https://huggingface.co/datasets/Lichess/chess-puzzles",
         "source_license": "CC0",
-        "sample_rows": 100_000,
+        "sample_rows": SAMPLE_SIZE,
         "source_sha256": source_sha,
         "sample_sha256": sample_sha,
     }
@@ -118,8 +120,8 @@ def _part1_meta(
         for t in PART1_TRACKS
     ]
     return _pack_meta(
-        "p1",
-        "Part 1 — Categorised tactics",
+        "p2_1",
+        "Thematic Practice",
         f"{PART1_TOTAL:,} basic tactics in {len(PART1_TRACKS)} difficulty ladders.",
         PART1_TOTAL,
         min(t.lo for t in PART1_TRACKS),
@@ -133,6 +135,21 @@ def _part1_meta(
     )
 
 
+def _write_pack(meta: dict, items: list[Selected]) -> dict:
+    key = meta["pack"]
+    path = PACK_FILES[key]
+    payload = {"meta": meta, "puzzles": [selected_to_dict(item) for item in items]}
+    if key in ("p3_2", "p3_3"):
+        payload = ladder_pack(key, payload)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {
+        "file": path.name,
+        "count": len(items),
+        "sha256": sha256_file(path),
+        "bytes": path.stat().st_size,
+    }
+
+
 def write_part1_pack(
     part1: list[Selected],
     part1_report: dict,
@@ -141,22 +158,13 @@ def write_part1_pack(
     source_sha: str | None = None,
     sample_sha: str | None = None,
 ) -> dict:
-    """Rewrite only ``part1.json`` and update its entry in ``manifest.json``."""
+    """Rewrite only Thematic Practice and update its entry in ``manifest.json``."""
     PACK_DIR.mkdir(parents=True, exist_ok=True)
-    path = PACK_FILES["p1"]
     meta1 = _part1_meta(
         part1_report,
         seed=seed,
         source_sha=source_sha,
         sample_sha=sample_sha,
-    )
-    payload = {
-        "meta": meta1,
-        "puzzles": [selected_to_dict(s) for s in part1],
-    }
-    path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=1),
-        encoding="utf-8",
     )
     manifest = (
         json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -164,12 +172,9 @@ def write_part1_pack(
         else {"schema_version": SCHEMA_VERSION, "packs": {}, "report": {}}
     )
     manifest["generated_at"] = datetime.now(timezone.utc).isoformat()
-    manifest.setdefault("packs", {})["p1"] = {
-        "file": path.name,
-        "count": len(part1),
-        "sha256": sha256_file(path),
-        "bytes": path.stat().st_size,
-    }
+    packs = manifest.setdefault("packs", {})
+    packs.pop("p1", None)
+    packs["p2_1"] = _write_pack(meta1, part1)
     manifest.setdefault("report", {})["part1"] = part1_report
     MANIFEST_PATH.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=1),
@@ -195,9 +200,9 @@ def write_packs(
         sample_sha=sample_sha,
     )
     meta2 = _pack_meta(
-        "p2",
-        "Part 2 — Mixed ladder",
-        "1,101 uncategorised tactics, ordered by difficulty.",
+        "p3_2",
+        "Mixed Ladder",
+        f"{PART2_COUNT:,} uncategorised tactics, ordered by difficulty.",
         PART2_COUNT,
         PART2_LO,
         PART2_HI,
@@ -209,9 +214,9 @@ def write_packs(
         extra={"mode": "ladder", "shuffled": False},
     )
     meta3 = _pack_meta(
-        "p3",
-        "Part 3 — Test",
-        "1,101 shuffled tactics for a practice test.",
+        "p3_3",
+        "Final Practice Test",
+        f"{PART3_COUNT:,} shuffled tactics for a practice test.",
         PART3_COUNT,
         PART3_LO,
         PART3_HI,
@@ -223,27 +228,10 @@ def write_packs(
         extra={"mode": "test", "shuffled": True},
     )
 
-    payloads = {
-        "p1": (PACK_FILES["p1"], meta1, result.part1),
-        "p2": (PACK_FILES["p2"], meta2, result.part2),
-        "p3": (PACK_FILES["p3"], meta3, result.part3),
+    pack_info = {
+        meta["pack"]: _write_pack(meta, items)
+        for meta, items in ((meta1, result.part1), (meta2, result.part2), (meta3, result.part3))
     }
-    pack_info: dict[str, dict] = {}
-    for key, (path, meta, items) in payloads.items():
-        payload = {
-            "meta": meta,
-            "puzzles": [selected_to_dict(s) for s in items],
-        }
-        path.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=1),
-            encoding="utf-8",
-        )
-        pack_info[key] = {
-            "file": path.name,
-            "count": len(items),
-            "sha256": sha256_file(path),
-            "bytes": path.stat().st_size,
-        }
 
     manifest = {
         "schema_version": SCHEMA_VERSION,
@@ -252,7 +240,7 @@ def write_packs(
         "source": "Lichess/chess-puzzles (Hugging Face Parquet mirror)",
         "source_url": "https://huggingface.co/datasets/Lichess/chess-puzzles",
         "source_license": "CC0",
-        "sample_rows": 100_000,
+        "sample_rows": SAMPLE_SIZE,
         "source_sha256": source_sha,
         "sample_sha256": sample_sha,
         "packs": pack_info,

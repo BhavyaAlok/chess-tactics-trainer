@@ -6,6 +6,7 @@ import json
 from app import progress
 from app.content.store import store
 from app.domain import packs
+from app.progress.dashboard import is_open_mistake
 from tactics.config import (
     PART1_TRACKS,
     PV_0_PLIES,
@@ -16,7 +17,66 @@ from tactics.config import (
 )
 from tactics.visualize import exercise
 
+HUBS = {
+    "phase1": {"title": "1. Learning", "next_url": "/phase2", "next_label": "Go to Thematic Practice"},
+    "phase2": {
+        "title": f"{packs.PACK_CODES[packs.P2_1]} {packs.PACK_TITLES[packs.P2_1]}",
+        "analysis": "Analysis",
+        "next_url": "/phase3",
+        "next_label": "Go to Apply the Concepts",
+    },
+    "review": {"title": packs.MODE_TITLES["mistakes"]},
+    "stats": {"title": "Progress", "analysis": "Category analysis"},
+}
+
 PHASE1_RATING_RANGE = (800, 1900)
+VISUALIZE_PLAY_SUBTITLE = (
+    "How to play: click the piece's square, then its destination square "
+    "(no helper dots). Repeat until solved."
+)
+
+
+def _proto_payload() -> dict:
+    return {
+        "pack": "proto",
+        "track": None,
+        "set": None,
+        "title": "Visualize · Prototype",
+        "subtitle": "65 Phase 1 Learning examples (unrecorded).",
+        "show_tags": False,
+        "can_show_tag": False,
+        "lock_depth": False,
+        "tracked": False,
+        "items": visualize_deck(),
+    }
+
+
+def phase1_chapter_cards(completed_by_track: dict[str, set[str]] | None = None) -> list[dict]:
+    """Chapter summary cards shared by Phase 1 routes and static builds."""
+    completed = completed_by_track or {}
+    cards = []
+    for chapter in store.phase1_chapters():
+        done_ids = completed.get(chapter["track"], set())
+        examples = chapter.get("examples", [])
+        ratings = [e["rating"] for e in examples]
+        concepts = chapter.get("concepts", [])
+        approved = sum(1 for c in concepts if c.get("status") == "approved")
+        cards.append(
+            {
+                "track": chapter["track"],
+                "chapter_index": chapter["chapter_index"],
+                "title": chapter["title"],
+                "tagline": chapter["tagline"],
+                "concept_count": len(concepts),
+                "approved_concepts": approved,
+                "all_approved": bool(concepts) and approved == len(concepts),
+                "example_count": len(examples),
+                "done_count": sum(1 for e in examples if e["id"] in done_ids),
+                "min_rating": min(ratings) if ratings else PHASE1_RATING_RANGE[0],
+                "max_rating": max(ratings) if ratings else PHASE1_RATING_RANGE[1],
+            }
+        )
+    return cards
 
 
 def visualize_deck() -> list[dict]:
@@ -89,7 +149,6 @@ def visualize_overview() -> dict:
         "v1_total": sum(b["count"] for b in v1_bands),
         "v1_plies": list(PV_1_PLIES),
         "totals_map": totals_map,
-        "proto_count": 65,
     }
 
 
@@ -106,98 +165,58 @@ def _serialize_pv_item(entry: dict, labels: dict[str, str]) -> dict:
         "chapter": tlabel,
         "band": entry.get("band"),
         "set_index": entry.get("set_index"),
+        "band_index": entry.get("band_index"),
         "set_position": entry.get("set_position"),
     }
 
 
+def _visualize_options(pack: str) -> dict:
+    return {
+        "pack": pack,
+        "subtitle": VISUALIZE_PLAY_SUBTITLE,
+        "show_tags": pack == packs.PV_0,
+        "can_show_tag": pack == packs.PV_1,
+        "lock_depth": True,
+        "tracked": True,
+    }
+
+
 def visualize_bundle() -> dict:
-    """Phase V decks serialized once for the static GitHub Pages bundle (no dev prototype)."""
+    """Ship each exercise once, with the same mode flags as the local player."""
     labels = track_labels()
-    v0 = [
-        _serialize_pv_item(e, labels)
-        for e in (store.ordered(packs.PV_0) if packs.PV_0 in store.packs else [])
-        if e["id"] in store.pv_histories
-    ]
-    v1 = [
-        _serialize_pv_item(e, labels)
-        for e in (store.ordered(packs.PV_1) if packs.PV_1 in store.packs else [])
-        if e["id"] in store.pv_histories
-    ]
-    return {"pv_0": v0, "pv_1": v1}
+    bundle = {"options": {}, "default_track": PV_0_TRACKS[0]}
+    for pack in (packs.PV_0, packs.PV_1):
+        bundle["options"][pack] = _visualize_options(pack)
+        entries = store.ordered(pack) if pack in store.packs else []
+        bundle[pack] = [_serialize_pv_item(e, labels) for e in entries if e["id"] in store.pv_histories]
+    return bundle
 
 
 def visualize_play_payload(pack: str, track: str | None = None, set_no: int | None = None) -> dict:
+    if pack not in (packs.PV_0, packs.PV_1) or pack not in store.packs:
+        return _proto_payload()
     labels = track_labels()
-    if pack == "proto":
-        return {
-            "pack": "proto",
-            "track": None,
-            "set": None,
-            "title": "Visualize · Prototype",
-            "subtitle": "65 Phase 1 Learning examples (unrecorded).",
-            "show_tags": False,
-            "can_show_tag": False,
-            "lock_depth": False,
-            "tracked": False,
-            "items": visualize_deck(),
-        }
-    if pack == packs.PV_0 and packs.PV_0 in store.packs:
-        selected_track = track or PV_0_TRACKS[0]
-        if selected_track == "all":
-            entries = store.ordered(packs.PV_0)
-            title = "V.0 · All Trial Themes"
-        else:
-            entries = store.ordered(packs.PV_0, track=selected_track)
-            title = f"V.0 · {labels.get(selected_track, selected_track)}"
-        items = [_serialize_pv_item(e, labels) for e in entries if e["id"] in store.pv_histories]
-        return {
-            "pack": packs.PV_0,
-            "track": selected_track,
-            "set": None,
-            "title": title,
-            "subtitle": "How to play: click the piece's square, then its destination square (no helper dots). Repeat until solved.",
-            "show_tags": True,
-            "can_show_tag": False,
-            "lock_depth": True,
-            "tracked": True,
-            "items": items,
-        }
-    if pack == packs.PV_1 and packs.PV_1 in store.packs:
-        set_num = int(set_no or 1)
-        entries = store.ordered(packs.PV_1, set_no=set_num)
-        items = [_serialize_pv_item(e, labels) for e in entries if e["id"] in store.pv_histories]
-        band = entries[0].get("band", "") if entries else ""
-        bidx = entries[0].get("band_index", set_num) if entries else set_num
-        return {
-            "pack": packs.PV_1,
-            "track": None,
-            "set": set_num,
-            "title": f"V.1 · {band} · Set {bidx}",
-            "subtitle": "How to play: click the piece's square, then its destination square (no helper dots). Repeat until solved.",
-            "show_tags": False,
-            "can_show_tag": True,
-            "lock_depth": True,
-            "tracked": True,
-            "items": items,
-        }
+    code = packs.PACK_CODES[pack]
+    if pack == packs.PV_0:
+        track, set_no = track or PV_0_TRACKS[0], None
+        entries = store.ordered(pack) if track == "all" else store.ordered(pack, track=track)
+        title = "All Trial Themes" if track == "all" else labels.get(track, track)
+    else:
+        track, set_no = None, int(set_no or 1)
+        entries = store.ordered(pack, set_no=set_no)
+        first = entries[0] if entries else {}
+        title = f"{first.get('band', '')} · Set {first.get('band_index', set_no)}"
     return {
-        "pack": "proto",
-        "track": None,
-        "set": None,
-        "title": "Visualize · Prototype",
-        "subtitle": "65 Phase 1 Learning examples (unrecorded).",
-        "show_tags": False,
-        "can_show_tag": False,
-        "lock_depth": False,
-        "tracked": False,
-        "items": visualize_deck(),
+        **_visualize_options(pack),
+        "track": track,
+        "set": set_no,
+        "title": f"{code} · {title}",
+        "items": [_serialize_pv_item(e, labels) for e in entries if e["id"] in store.pv_histories],
     }
 
 
 def track_labels() -> dict[str, str]:
-    labels = {t.key: t.label for t in PART1_TRACKS}
-    labels["extra"] = "Extra tactics"
-    return labels
+    return {item["key"]: item["label"] for item in store.track_labels()}
 
 
 def home_cards(
@@ -244,44 +263,6 @@ def home_cards(
             "meta": {"count": p3_total},
         },
     ]
-
-
-def prealignment_overview(states: dict[str, dict]) -> dict:
-    """Hub data: per-set progress, merged totals and the next unfinished set."""
-    in_pack = packs.PRE in store.packs
-    entries = store.entries(packs.PRE) if in_pack else []
-    limit = store.meta(packs.PRE).get("time_limit_seconds", 600) if in_pack else 600
-    sets = []
-    for info in store.pre_sets():
-        items = [e for e in entries if e.get("set_index") == info["set_index"]]
-        set_states = [states.get(e["id"]) for e in items]
-        sets.append(
-            {
-                **info,
-                "number": info["set_index"],
-                "solved": sum(1 for s in set_states if s and s["status"] == "solved"),
-                "attempted": sum(1 for s in set_states if s),
-                "mistakes": sum(1 for s in set_states if s and s["times_failed"] and s["recovery_count"] < 2),
-                "seconds_per_puzzle": limit,
-                "total_seconds": limit * info["count"],
-            }
-        )
-    merged = {
-        "total": sum(s["count"] for s in sets),
-        "solved": sum(s["solved"] for s in sets),
-        "attempted": sum(s["attempted"] for s in sets),
-        "mistakes": sum(s["mistakes"] for s in sets),
-    }
-    next_set = next(
-        (s["number"] for s in sets if s["solved"] < s["count"]),
-        sets[0]["number"] if sets else 1,
-    )
-    return {
-        "sets": sets,
-        "merged": merged,
-        "next_set": next_set,
-        "meta": store.meta(packs.PRE) if in_pack else {},
-    }
 
 
 def phase2_overview(
@@ -361,7 +342,7 @@ def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
                 "count": len(items),
                 "solved": sum(1 for s in set_states if s and s["status"] == "solved"),
                 "attempted": sum(1 for s in set_states if s),
-                "mistakes": sum(1 for s in set_states if s and s["times_failed"] and s["recovery_count"] < 2),
+                "mistakes": sum(1 for s in set_states if s and is_open_mistake(s)),
             }
         )
 

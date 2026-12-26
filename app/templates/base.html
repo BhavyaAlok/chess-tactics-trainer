@@ -29,11 +29,12 @@
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/arrows/arrows.css') }}">
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/markers/markers.css') }}">
   <script type="importmap">
-    {% set modules = ['board_utils', 'database', 'runs', 'training', 'backend', 'settings'] %}
+    {% set modules = ['packs', 'board_utils', 'database', 'runs', 'training', 'backend', 'settings', 'trainer_chrome'] %}
     {% if features.visualize %}
       {% set modules = modules + ['visualize/session', 'visualize/board', 'visualize_demo'] %}
     {% endif %}
     {% set imports = {} %}
+    {% if show_admin %}{% set modules = modules + ['admin_utils'] %}{% endif %}
     {% for module in modules %}
       {% set path = url('/static/js/' ~ module ~ '.js') %}
       {% set _ = imports.update({path: path ~ '?v=' ~ asset_v}) %}
@@ -68,9 +69,6 @@
           <div class="value" id="sidebar-rating-value">{{ rating }}</div>
           <div class="sub">Puzzle Elo estimate</div>
         </div>
-        {% if features.prealignment %}
-        <a class="sidebar-note" style="display:block; margin-bottom:8px; text-decoration:none" href="{{ url('/prealignment') }}">◆ Pre-alignment</a>
-        {% endif %}
         <div class="sidebar-note">{% if static_mode %}Browser-saved · Lichess CC0 data{% else %}Offline · Lichess CC0 data{% endif %}</div>
       </div>
     </aside>
@@ -100,7 +98,7 @@
   {% if static_mode %}
   <script type="module" src="{{ url('/static/js/static_hydrate.js') }}?v={{ asset_v }}"></script>
   {% endif %}
-  {% if active in ('home','phase1','phase2','phase3','pre','review','stats') %}
+  {% if active in ('home','phase1','phase2','phase3','review','stats') %}
   <script type="module" src="{{ url('/static/js/dashboard.js') }}?v={{ asset_v }}"></script>
   {% endif %}
   {% block scripts %}{% endblock %}

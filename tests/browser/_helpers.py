@@ -4,9 +4,11 @@ from __future__ import annotations
 import contextlib
 import http.server
 import threading
-from functools import partial
 from pathlib import Path
 
+import pytest
+
+from app.content import admin_state
 from scripts.build_static import build_static
 
 WEBGL_ARGS = [
@@ -41,7 +43,11 @@ def serve_static(out_root: Path, base_path: str = "/tactics"):
     """Build and serve the static bundle on a free local port under `base_path`."""
     sub = base_path.strip("/")
     target = out_root / sub if sub else out_root
-    build_static(target, base_path=base_path)
+    # Match live_server: private Admin swaps must not affect test decks.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(admin_state, "PATH", out_root / "admin.json")
+        patch.setattr(admin_state, "_state", None)
+        build_static(target, base_path=base_path)
 
     class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
@@ -64,12 +70,12 @@ def serve_static(out_root: Path, base_path: str = "/tactics"):
             thread.join()
 
 
-def click_2d_move(page, uci: str) -> None:
+def click_2d_move(page, uci: str, *, board="#board", promotion="#promotion") -> None:
     """Click origin and destination on a 2D cm-chessboard (handling promotions)."""
-    page.locator(f'#board [data-square="{uci[:2]}"]').first.click()
-    page.locator(f'#board [data-square="{uci[2:4]}"]').first.click()
+    page.locator(f'{board} [data-square="{uci[:2]}"]').first.click()
+    page.locator(f'{board} [data-square="{uci[2:4]}"]').first.click()
     if len(uci) == 5:
-        promo = page.locator(f'#promotion [data-promo="{uci[4]}"]')
+        promo = page.locator(f'{promotion} [data-promo="{uci[4]}"]')
         if promo.is_visible():
             promo.click()
 

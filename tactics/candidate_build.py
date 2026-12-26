@@ -46,15 +46,6 @@ CREATE INDEX idx_theme ON candidate_themes(theme, candidate_id);
 """
 
 
-def _quality_ok(p: Puzzle) -> bool:
-    q = RELAXED_QUALITY
-    return (
-        p.popularity >= q.min_popularity
-        and p.plays >= q.min_plays
-        and p.rd <= q.max_rd
-    )
-
-
 def write_candidate_db(
     puzzles: Iterable[Puzzle],
     out_path: Path,
@@ -85,7 +76,7 @@ def write_candidate_db(
         if p.solver_move_count < 1 or p.solver_move_count > MAX_ANY_SOLVER_MOVES:
             skipped["bounds"] += 1
             continue
-        if not _quality_ok(p):
+        if not RELAXED_QUALITY.accepts(p.popularity, p.plays, p.rd):
             skipped["quality"] += 1
             continue
         old = keep.get(p.norm_fen)
@@ -156,7 +147,7 @@ def write_candidate_db(
         "rows_scanned": (source_meta or {}).get("rows_scanned"),
         "elapsed_sec": round(time.time() - started, 1),
     }
-    meta_path = out_path.with_name(out_path.stem + ".meta.json")
+    meta_path = candidate_meta_path(out_path)
     meta_path.write_text(json.dumps(meta, indent=1), encoding="utf-8")
     return meta
 

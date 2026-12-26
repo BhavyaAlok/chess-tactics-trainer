@@ -196,13 +196,11 @@ def put_custom(entry: dict) -> str:
         return puzzle_id
 
 
-def get_note(puzzle_id: str) -> dict[str, str]:
-    with _lock:
-        entry = load()["notes"].get(puzzle_id) or {}
-        return {
-            "before": str(entry.get("before") or ""),
-            "after": str(entry.get("after") or ""),
-        }
+def _clean_note(entry: dict) -> dict[str, str]:
+    return {
+        "before": str(entry.get("before") or ""),
+        "after": str(entry.get("after") or ""),
+    }
 
 
 def note_for(puzzle: dict) -> dict[str, str]:
@@ -211,11 +209,7 @@ def note_for(puzzle: dict) -> dict[str, str]:
         notes = load()["notes"]
         pid = str(puzzle.get("id") or "")
         if pid in notes:
-            entry = notes[pid]
-            return {
-                "before": str(entry.get("before") or ""),
-                "after": str(entry.get("after") or ""),
-            }
+            return _clean_note(notes[pid])
     return {
         "before": str(puzzle.get("note_before") or ""),
         "after": str(puzzle.get("note_after") or ""),

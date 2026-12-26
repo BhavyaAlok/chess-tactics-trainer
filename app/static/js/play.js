@@ -1,19 +1,33 @@
 import { rememberExit } from "./database.js";
 import { perCorrect } from "./runs.js";
 import { Training } from "./training.js";
-const training = new Training();
-import {
-  FEN,
-  INPUT_EVENT_TYPE,
-} from "../vendor/cm-chessboard/src/Chessboard.js";
+import { FEN } from "../vendor/cm-chessboard/src/Chessboard.js";
 import { Chess } from "../vendor/chess.js";
 import { readSettings, writeSettings } from "./settings.js";
-import { SET_PACKS, normalizePack, showsThemes } from "./packs.js";
+import {
+  MODE_SUBTITLES,
+  MODE_TITLES,
+  PACK_META,
+  PACK_SUBTITLES,
+  PACK_TITLES,
+  SET_PACKS,
+  normalizePack,
+  packBackUrl,
+  packBadge,
+  packNavUrl,
+  showsThemes,
+} from "./packs.js";
+import {
+  bindBoard3DToggle,
+  buildNumberedMoveRows,
+  copyTextWithToast,
+  fmtClock,
+  mountTrainerChrome,
+} from "./trainer_chrome.js";
 import {
   apiJson,
   appUrl,
   clientRating,
-
   isStaticMode,
   setLabel,
 } from "./backend.js";
@@ -22,10 +36,10 @@ import {
   clearAnnotations,
   clearLegalMoveHints,
   createBoard,
-  showLegalMoveHints,
-  showPromotionDialog,
-  tryProbeMove,
+  bindChessInput,
 } from "./board_utils.js";
+
+const training = new Training();
 
 const TRACK_LABELS = {
   mate_in_1: "Mate in 1",
@@ -115,7 +129,6 @@ let flipped = false;
 let startedAt = 0;
 let timerId = null;
 let advanceTimer = null;
-let pendingPromotion = null;
 let audioCtx = null;
 let session = null;
 let missed = [];
@@ -123,8 +136,6 @@ let analysisCache = null;
 let history = [];
 let viewIdx = 0;
 let deckMeta = {};
-let timeLimit = 0;
-let timedOut = false;
 
 const el = {
   timer: $("timer"),
@@ -196,8 +207,7 @@ function wait(ms) {
 }
 
 function fmtTime(seconds) {
-  const s = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return fmtClock(seconds * 1000);
 }
 
 function elapsedSeconds() {
@@ -244,14 +254,8 @@ function shake() {
 }
 
 function updateTimerLabel() {
-  if (!timeLimit) {
-    el.timer.textContent = fmtTime(elapsedSeconds());
-    el.timer.classList.remove("low");
-    return;
-  }
-  const left = Math.max(0, timeLimit - elapsedSeconds());
-  el.timer.textContent = fmtTime(Math.ceil(left));
-  el.timer.classList.toggle("low", left <= 60);
+  el.timer.textContent = fmtTime(elapsedSeconds());
+  el.timer.classList.remove("low");
 }
 
 function startTimer() {
@@ -260,24 +264,12 @@ function startTimer() {
   timerId = setInterval(() => {
     if (!startedAt || solved) return;
     updateTimerLabel();
-    if (timeLimit && !timedOut && !locked && elapsedSeconds() >= timeLimit) {
-      expirePuzzle();
-    }
   }, 250);
 }
 
 function stopTimer() {
   if (timerId) clearInterval(timerId);
   timerId = null;
-}
-
-function expirePuzzle() {
-  if (solved || timedOut || !puzzle) return;
-  timedOut = true;
-  stopTimer();
-  setFeedback("bad", "Time's up — revealing the solution.");
-  tone(220, 0.2, "square");
-  revealSolution(true);
 }
 
 function setupBoard() {
@@ -303,25 +295,20 @@ function updateSessionStats() {
 
 function deckTitle() {
   if (cfg.trial) return "Trial · Set " + cfg.trial;
-  if (cfg.mode) return "Mistake Notebook";
-  if (cfg.pack === "p1_tagged") return "Tagged check";
-  if (cfg.pack === "p1_mixed") return "Untagged test";
-  if (cfg.pack === "pre") {
-    return cfg.set ? `Pre-alignment · Set ${cfg.set}` : "Pre-alignment";
-  }
+  if (cfg.mode) return MODE_TITLES[cfg.mode] || "Mistake Notebook";
   if (cfg.pack === "p2_1") {
     return cfg.track && cfg.track !== "all"
-      ? TRACK_LABELS[cfg.track] || "Thematic Practice"
+      ? TRACK_LABELS[cfg.track] || PACK_TITLES.p2_1
       : "All Thematic Practice";
   }
-  if (cfg.pack === "p3_1") return `Daily Mixed Sets · Set ${cfg.set || 1}`;
-  if (cfg.pack === "p3_2") return `Mixed Ladder · ${setLabel(cfg.pack, cfg.set || 1)}`;
-  if (cfg.pack === "p3_3") return `Final Practice Test · ${setLabel(cfg.pack, cfg.set || 1)}`;
-  return cfg.pack || "Review";
+  if (SET_PACKS.has(cfg.pack)) {
+    return `${PACK_TITLES[cfg.pack]} · ${setLabel(cfg.pack, cfg.set || 1)}`;
+  }
+  return PACK_TITLES[cfg.pack] || cfg.pack || "Review";
 }
 
 function primaryTagInfo(p) {
-  if (!p || (p.pack !== "p2_1" && p.pack !== "p1_tagged" && p.pack !== "pre")) {
+  if (!p || (p.pack !== "p2_1" && p.pack !== "p1_tagged")) {
     return { label: "", theme: null };
   }
   const sub = p.subtheme ? SUBTHEME_LABELS[p.subtheme] : null;
@@ -486,27 +473,11 @@ function renderMoveList() {
     el.playMovesList.append(empty);
     return;
   }
-  // Build standard numbered rows using the starting position's side & move number.
-  const fields = (history[0]?.fen || "").split(" ");
-  let moveNum = Number(fields[5]) || 1;
-  let whiteToMove = fields[1] !== "b";
-  const rows = [];
-  plies.forEach((item, i) => {
-    const stepIdx = i + 1;
-    const text = formatMoveToken(item);
-    if (whiteToMove) {
-      rows.push({ num: moveNum, white: { text, idx: stepIdx }, black: null });
-      whiteToMove = false;
-    } else {
-      if (!rows.length) {
-        rows.push({ num: moveNum, white: null, black: { text, idx: stepIdx } });
-      } else {
-        rows[rows.length - 1].black = { text, idx: stepIdx };
-      }
-      whiteToMove = true;
-      moveNum += 1;
-    }
-  });
+  const items = plies.map((item, i) => ({
+    text: formatMoveToken(item),
+    idx: i + 1,
+  }));
+  const rows = buildNumberedMoveRows(history[0]?.fen || "", items);
   rows.forEach((row) => {
     const div = document.createElement("div");
     div.className = "play-move-row";
@@ -589,7 +560,7 @@ async function showHistoryStep(nextIdx) {
   if (atLatest) {
     setLastMove(step.label || "—");
     if (!solved && !locked) {
-      board.enableMoveInput(handleInput, puzzle.orientation);
+      chessInput.enable();
     }
   } else {
     board.disableMoveInput();
@@ -601,35 +572,11 @@ async function showHistoryStep(nextIdx) {
 function syncPlayHeader(data) {
   const backLink = $("play-back-link");
   if (backLink) {
-    const dest =
-      cfg.pack === "pre"
-        ? "/prealignment"
-        : cfg.pack === "p2_1"
-          ? "/phase2"
-          : cfg.pack === "p1_tagged" || cfg.pack === "p1_mixed"
-            ? "/phase1"
-            : cfg.pack === "p3_1"
-              ? "/phase3/1"
-              : cfg.pack === "p3_2"
-                ? "/phase3/2"
-                : cfg.pack === "p3_3"
-                  ? "/phase3/3"
-                  : "/review";
+    const dest = packBackUrl(cfg.pack);
     backLink.href = appUrl(dest);
     if (el.playBackMobile) el.playBackMobile.href = appUrl(dest);
   }
-  const navTarget =
-    cfg.mode === "mistakes"
-      ? "/review"
-      : cfg.pack === "p1_tagged" || cfg.pack === "p1_mixed"
-        ? "/phase1"
-        : cfg.pack === "p2_1"
-          ? "/phase2"
-          : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p3_3"
-            ? "/phase3"
-            : cfg.pack === "pre"
-              ? "/prealignment"
-              : null;
+  const navTarget = cfg.mode === "mistakes" ? "/review" : packNavUrl(cfg.pack);
   if (navTarget) {
     const targetPath = appUrl(navTarget).replace(/\/+$/, "") || "/";
     document.querySelectorAll(".sidebar .nav a").forEach((a) => {
@@ -638,29 +585,7 @@ function syncPlayHeader(data) {
     });
   }
   const deckBadge = $("deck-badge");
-  const badgeTone =
-    cfg.pack === "p3_3" || cfg.pack === "p1_mixed"
-      ? "purple"
-      : cfg.pack === "pre"
-        ? "yellow"
-        : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p1_tagged"
-          ? "blue"
-          : "green";
-  const badgeText = cfg.mode
-    ? cfg.mode
-    : cfg.pack === "p1_tagged"
-      ? "TAGGED CHECK"
-      : cfg.pack === "p1_mixed"
-        ? "UNTAGGED TEST"
-        : cfg.pack === "p2_1"
-          ? "PRACTICE"
-          : cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p3_3"
-            ? `SET ${cfg.set || 1}`
-            : cfg.pack === "pre"
-              ? `PRE · SET ${cfg.set || 1}`
-              : cfg.pack
-                ? cfg.pack.toUpperCase()
-                : "review";
+  const { tone: badgeTone, text: badgeText } = packBadge(cfg.pack, cfg.set, cfg.mode);
   if (el.badge) {
     el.badge.className = `badge ${badgeTone}`;
     el.badge.textContent = badgeText;
@@ -694,21 +619,15 @@ function syncPlayHeader(data) {
   if (sub) sub.classList.add("hidden");
   if (sub && hasQsCfg) {
     if (cfg.mode === "mistakes") {
-      sub.textContent = "Solve independently twice to resolve a failure.";
+      sub.textContent = MODE_SUBTITLES.mistakes;
       sub.classList.remove("hidden");
+    } else if (SET_PACKS.has(cfg.pack)) {
+      const totalSets = deckMeta.sets || PACK_META[cfg.pack]?.defaultSets || 123;
+      sub.textContent = `Set ${cfg.set || 1} of ${totalSets} · ${deck.length} puzzles`;
     } else if (cfg.pack === "p2_1" && cfg.track === "all") {
       sub.textContent = "All tracks interleaved by ascending rating.";
-    } else if (cfg.pack === "p2_1") {
-      sub.textContent = "Sorted by ascending rating with a gradual ramp toward the top.";
-    } else if (cfg.pack === "p1_tagged") {
-      sub.textContent = "Unrated 50-puzzle motif check.";
-    } else if (cfg.pack === "p1_mixed") {
-      sub.textContent = "Unrated 100-puzzle shuffled test.";
-    } else if (cfg.pack === "pre") {
-      sub.textContent = `Rated set ${cfg.set || 1} of 10 · 6 puzzles · 10:00 per puzzle.`;
-    } else if (cfg.pack === "p3_1" || cfg.pack === "p3_2" || cfg.pack === "p3_3") {
-      const totalSets = deckMeta.sets || (cfg.pack === "p3_1" ? 180 : 123);
-      sub.textContent = `Set ${cfg.set || 1} of ${totalSets} · ${deck.length} puzzles`;
+    } else {
+      sub.textContent = PACK_SUBTITLES[cfg.pack] || "";
     }
   }
 }
@@ -830,13 +749,7 @@ async function loadPuzzle() {
   hints = 0;
   solved = false;
   locked = false;
-  timedOut = false;
-  timeLimit =
-    puzzle.pack === "pre"
-      ? Number(deckMeta.time_limit_seconds || 600)
-      : 0;
-  pendingPromotion = null;
-  el.promo.classList.add("hidden");
+  chessInput.cancelPromotion();
   analysisCache = null;
   closeAnalysis();
 
@@ -849,7 +762,7 @@ async function loadPuzzle() {
   flipped = false;
   await board.setPosition(puzzle.start_fen, false);
   setOrientation();
-  board.enableMoveInput(handleInput, puzzle.orientation);
+  chessInput.enable();
 
   el.badge.textContent = cfg.trial ? "TRIAL · SET " + cfg.trial :
     SET_PACKS.has(puzzle.pack)
@@ -889,7 +802,7 @@ async function loadPuzzle() {
   el.skip.hidden = false;
   el.next.hidden = true;
   el.turnNext.hidden = true;
-  el.timer.textContent = timeLimit ? fmtTime(timeLimit) : "0:00";
+  el.timer.textContent = "0:00";
   el.timer.classList.remove("low");
   setFeedback("info", puzzle.pack === "p3_3" ? "First attempt is scored. Your move." : "Your move.");
 
@@ -897,47 +810,13 @@ async function loadPuzzle() {
   startTimer();
 }
 
-function handleInput(event) {
-  if (event.type === INPUT_EVENT_TYPE.moveInputStarted) {
-    showLegalMoveHints(board, game, event.squareFrom);
-    return true;
-  }
-  if (
-    event.type === INPUT_EVENT_TYPE.moveInputFinished ||
-    event.type === INPUT_EVENT_TYPE.moveInputCanceled
-  ) {
-    clearLegalMoveHints(board);
-    return false;
-  }
-  if (event.type !== INPUT_EVENT_TYPE.validateMoveInput) return false;
-  clearLegalMoveHints(board);
-  if (locked || solved || !puzzle) return false;
-
-  const { squareFrom: from, squareTo: to } = event;
-  const probe = tryProbeMove(game, from, to);
-  if (!probe) return false;
-
-  if (probe.isPromotion) {
-    pendingPromotion = { from, to };
-    showPromotion();
-    return false;
-  }
-  submitMove(from, to, null);
-  return true;
-}
-
-function showPromotion() {
-  showPromotionDialog(el.promo, puzzle.orientation);
-}
-
-el.promo.querySelectorAll("[data-promo]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    if (!pendingPromotion) return;
-    const { from, to } = pendingPromotion;
-    pendingPromotion = null;
-    el.promo.classList.add("hidden");
-    submitMove(from, to, btn.dataset.promo);
-  });
+const chessInput = bindChessInput({
+  getBoard: () => board,
+  getGame: () => game,
+  canMove: () => !locked && !solved && !!puzzle,
+  orientation: () => puzzle.orientation,
+  promoEl: el.promo,
+  submitMove,
 });
 
 async function submitMove(from, to, promotion) {
@@ -982,7 +861,7 @@ async function submitMove(from, to, promotion) {
       shake();
       tone(170, 0.12, "square");
       locked = false;
-      board.enableMoveInput(handleInput, puzzle.orientation);
+      chessInput.enable();
       return;
     }
 
@@ -1016,17 +895,17 @@ async function submitMove(from, to, promotion) {
       renderPips();
       setFeedback("info", "Your move.");
       locked = false;
-      board.enableMoveInput(handleInput, puzzle.orientation);
+      chessInput.enable();
     } else {
       ply = v.next_ply;
       locked = false;
-      board.enableMoveInput(handleInput, puzzle.orientation);
+      chessInput.enable();
     }
   } catch (err) {
     await board.setPosition(preFen, false);
     setFeedback("bad", err.message || "Move failed. Try again.");
     locked = false;
-    board.enableMoveInput(handleInput, puzzle.orientation);
+    chessInput.enable();
   }
 }
 
@@ -1062,7 +941,7 @@ async function handleSolved(data) {
           : "wrong move";
     missed.push({
       label:
-        puzzle.pack === "p2_1" || puzzle.pack === "pre"
+        puzzle.pack === "p2_1"
           ? puzzleTitle()
           : puzzle.pack.toUpperCase(),
       rating: data.rating ?? puzzle.rating,
@@ -1187,7 +1066,7 @@ async function revealSolution(force = false) {
     renderMeta({ themes: fdata.themes, rating: fdata.rating });
     missed.push({
       label:
-        puzzle.pack === "p2_1" || puzzle.pack === "pre"
+        puzzle.pack === "p2_1"
           ? puzzleTitle()
           : puzzle.pack.toUpperCase(),
       rating: fdata.rating ?? puzzle.rating,
@@ -1205,7 +1084,7 @@ async function revealSolution(force = false) {
   } catch (err) {
     setFeedback("bad", err.message || "Could not reveal the solution");
     locked = false;
-    board.enableMoveInput(handleInput, puzzle.orientation);
+    chessInput.enable();
   }
 }
 
@@ -1313,17 +1192,13 @@ async function showSummary() {
     nextHref = "/review";
     nextLabel = "Back to review";
   } else if (SET_PACKS.has(cfg.pack)) {
-    const setCount = Number(deckMeta.sets || (cfg.pack === "pre" ? 10 : 51));
+    const setCount = Number(deckMeta.sets || PACK_META[cfg.pack]?.defaultSets || 123);
     const nextSet = Number(cfg.set || 1) + 1;
     if (nextSet <= setCount) {
       nextHref = `/play?pack=${cfg.pack}&set=${nextSet}`;
       nextLabel = `Start set ${nextSet}`;
-    } else if (cfg.pack === "pre") {
-      nextHref = "/prealignment";
-      nextLabel = "Back to Pre-alignment";
     } else {
-      const sub = cfg.pack.split("_")[1] || "1";
-      nextHref = `/phase3/${sub}`;
+      nextHref = packBackUrl(cfg.pack);
       nextLabel = "Back to sets";
     }
   } else {
@@ -1368,7 +1243,7 @@ async function jumpToPuzzle(targetIdx) {
   const bounded = Math.max(0, Math.min(targetIdx, deck.length - 1));
   idx = bounded;
   el.deckBrowser?.classList.add("hidden");
-  closePlayMenu();
+  chrome.closeMenu();
   await loadPuzzle();
 }
 
@@ -1433,31 +1308,17 @@ $("flip-btn").addEventListener("click", () => {
   setOrientation();
 });
 
-const toggle3dBtn = $("toggle-3d-btn");
-function update3dButton() {
-  if (!toggle3dBtn) return;
-  const on = Boolean(settings.board3d);
-  toggle3dBtn.setAttribute("aria-pressed", String(on));
-  toggle3dBtn.classList.toggle("primary", on);
-  toggle3dBtn.textContent = on ? "2D board" : "3D board";
-}
-if (toggle3dBtn) {
-  update3dButton();
-  toggle3dBtn.addEventListener("click", () => {
-    settings.board3d = !settings.board3d;
-    writeSettings(settings);
-    update3dButton();
-    const curFen = history[viewIdx]?.fen || game?.fen() || puzzle?.start_fen || FEN.empty;
-    const curOrientation = board?.getOrientation?.() || (puzzle?.orientation ?? "w");
-    board?.destroy?.();
-    setupBoard();
-    board.setOrientation(curOrientation, false);
-    board.setPosition(curFen, false);
-    if (puzzle && !solved && !locked && viewIdx === history.length - 1) {
-      board.enableMoveInput(handleInput, puzzle.orientation);
-    }
-  });
-}
+bindBoard3DToggle($("toggle-3d-btn"), settings, writeSettings, () => {
+  const curFen = history[viewIdx]?.fen || game?.fen() || puzzle?.start_fen || FEN.empty;
+  const curOrientation = board?.getOrientation?.() || (puzzle?.orientation ?? "w");
+  board?.destroy?.();
+  setupBoard();
+  board.setOrientation(curOrientation, false);
+  board.setPosition(curFen, false);
+  if (puzzle && !solved && !locked && viewIdx === history.length - 1) {
+    chessInput.enable();
+  }
+});
 
 $("sound-btn").addEventListener("click", () => {
   settings.sound = !settings.sound;
@@ -1481,26 +1342,25 @@ window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") el.deckBrowser.classList.add("hidden");
     return;
   }
-  if (event.key === "Escape" && $("play-panel")?.classList.contains("is-open")) {
-    setPlayDrawer(false);
+  if (event.key === "Escape" && chrome.isDrawerOpen()) {
+    chrome.setDrawer(false);
     return;
   }
-  if (event.key === "Escape" && document.body.classList.contains("play-fullscreen")) {
-    setPlayFullscreen(false);
+  if (event.key === "Escape" && chrome.isFullscreen()) {
+    chrome.setFullscreen(false);
     return;
   }
-  if (event.key === "Escape" && !$("play-menu")?.classList.contains("hidden")) {
-    closePlayMenu();
+  if (event.key === "Escape" && chrome.isMenuOpen()) {
+    chrome.closeMenu();
     return;
   }
-  if (event.key === "Escape" && !$("play-settings-menu")?.classList.contains("hidden")) {
-    closePlaySettings();
+  if (event.key === "Escape" && chrome.isSettingsOpen()) {
+    chrome.closeSettings();
     return;
   }
   if (!el.promo.classList.contains("hidden")) {
     if (event.key === "Escape") {
-      el.promo.classList.add("hidden");
-      pendingPromotion = null;
+      chessInput.cancelPromotion();
     }
     return;
   }
@@ -1521,9 +1381,18 @@ window.addEventListener("keydown", (event) => {
     nextPuzzle();
 });
 
+const chrome = mountTrainerChrome({
+  menuBtnId: "play-menu-btn",
+  menuId: "play-menu",
+  settingsBtnId: "play-settings-btn",
+  settingsId: "play-settings-menu",
+  fullscreenBtnId: "fullscreen-btn",
+  mobileToolsId: "play-mobile-tools",
+  iconToolsId: "play-icon-tools",
+});
+
 function closeAnalysis() {
-  el.analysisPanel.classList.add("hidden");
-  el.analysisBtn.setAttribute("aria-expanded", "false");
+  chrome.closeAnalysis();
 }
 
 async function ensureAnalysis() {
@@ -1542,6 +1411,7 @@ el.analysisBtn.addEventListener("click", async () => {
     closeAnalysis();
     return;
   }
+  chrome.closeSettings();
   el.analysisBtn.disabled = true;
   try {
     const data = await ensureAnalysis();
@@ -1560,104 +1430,10 @@ el.analysisBtn.addEventListener("click", async () => {
 el.analysisCopyFen.addEventListener("click", async () => {
   try {
     const data = await ensureAnalysis();
-    await navigator.clipboard.writeText(data.fen);
-    window.toast("FEN copied");
+    await copyTextWithToast(data.fen, "FEN copied");
     closeAnalysis();
   } catch (err) {
     window.toast(err.message || "Could not copy the FEN", true);
-  }
-});
-
-document.addEventListener("click", (event) => {
-  if (el.analysisPanel.classList.contains("hidden")) return;
-  if (el.analysisPanel.contains(event.target) || el.analysisBtn.contains(event.target))
-    return;
-  closeAnalysis();
-});
-
-function closePlayMenu() {
-  $("play-menu")?.classList.add("hidden");
-  $("play-menu-btn")?.setAttribute("aria-expanded", "false");
-}
-
-function closePlaySettings() {
-  $("play-settings-menu")?.classList.add("hidden");
-  $("play-settings-btn")?.setAttribute("aria-expanded", "false");
-}
-
-function setPlayFullscreen(on) {
-  document.body.classList.toggle("play-fullscreen", on);
-  const btn = $("fullscreen-btn");
-  if (btn) {
-    btn.setAttribute("aria-pressed", String(on));
-    btn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
-    btn.title = on ? "Exit full screen (Esc)" : "Full screen";
-    btn.classList.toggle("is-active", on);
-  }
-}
-
-$("play-menu-btn")?.addEventListener("click", (event) => {
-  event.stopPropagation();
-  const menu = $("play-menu");
-  const open = menu.classList.contains("hidden");
-  closePlaySettings();
-  menu.classList.toggle("hidden", !open);
-  $("play-menu-btn").setAttribute("aria-expanded", String(open));
-});
-$("play-settings-btn")?.addEventListener("click", (event) => {
-  event.stopPropagation();
-  const menu = $("play-settings-menu");
-  const open = menu.classList.contains("hidden");
-  closePlayMenu();
-  menu.classList.toggle("hidden", !open);
-  $("play-settings-btn").setAttribute("aria-expanded", String(open));
-});
-function setPlayDrawer(open) {
-  const panel = $("play-panel");
-  const backdrop = $("play-drawer-backdrop");
-  const peek = $("play-drawer-peek");
-  if (!panel) return;
-  panel.classList.toggle("is-open", open);
-  if (backdrop) backdrop.hidden = !open;
-  peek?.setAttribute("aria-expanded", String(open));
-}
-
-$("play-drawer-peek")?.addEventListener("click", () => {
-  setPlayDrawer(!$("play-panel")?.classList.contains("is-open"));
-});
-$("play-drawer-close")?.addEventListener("click", () => setPlayDrawer(false));
-$("play-drawer-backdrop")?.addEventListener("click", () => setPlayDrawer(false));
-
-const mobilePlayMq = window.matchMedia("(max-width: 959px)");
-function syncPlayChromePlacement() {
-  const mobileTools = $("play-mobile-tools");
-  const timerRow = document.querySelector(".play-timer-row");
-  const panelActions = document.querySelector(".play-panel-actions");
-  const iconTools = $("play-icon-tools");
-  const timerEl = el.timer;
-  if (mobilePlayMq.matches) {
-    if (mobileTools && timerEl && !mobileTools.contains(timerEl)) mobileTools.prepend(timerEl);
-    if (mobileTools && iconTools && !mobileTools.contains(iconTools)) mobileTools.append(iconTools);
-  } else {
-    setPlayDrawer(false);
-    if (timerRow && timerEl && !timerRow.contains(timerEl)) timerRow.prepend(timerEl);
-    if (panelActions && iconTools && !panelActions.contains(iconTools)) panelActions.prepend(iconTools);
-  }
-}
-syncPlayChromePlacement();
-mobilePlayMq.addEventListener?.("change", syncPlayChromePlacement);
-
-$("fullscreen-btn")?.addEventListener("click", () => {
-  setPlayFullscreen(!document.body.classList.contains("play-fullscreen"));
-});
-document.addEventListener("click", (event) => {
-  const menu = $("play-menu");
-  if (menu && !menu.classList.contains("hidden") && !menu.contains(event.target) && !$("play-menu-btn")?.contains(event.target)) {
-    closePlayMenu();
-  }
-  const settingsMenu = $("play-settings-menu");
-  if (settingsMenu && !settingsMenu.classList.contains("hidden") && !settingsMenu.contains(event.target) && !$("play-settings-btn")?.contains(event.target)) {
-    closePlaySettings();
   }
 });
 

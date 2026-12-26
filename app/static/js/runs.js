@@ -1,3 +1,5 @@
+import { HISTORY_CAP } from "./packs.js";
+
 // One bounded document per collection, shared by FastAPI and static play.
 export function collectionKey({pack, track, mode, set, trial}) {
   if (trial) return "trial:" + trial;
@@ -54,7 +56,7 @@ function archive(data) {
   const summary = {number:++data.count, total:completed, solved, elapsed_ms, correct_ms,
     started_at:active.started_at, completed_at:new Date().toISOString()};
   data.history.push(summary);
-  if (data.history.length > 7) data.history.splice(3, 1);
+  if (data.history.length > HISTORY_CAP) data.history.splice(3, 1);
   if (solved && correct_ms != null)
     data.best_per_correct_ms = Math.min(data.best_per_correct_ms ?? Infinity, correct_ms / solved);
   delete data.fastest_ms;

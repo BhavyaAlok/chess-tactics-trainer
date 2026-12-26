@@ -3,8 +3,6 @@
   color-scheme: light;
   --bg: #f2e8d5;
   --bg-2: #ece0c8;
-  --bg-glow-1: rgba(231, 160, 58, 0.10);
-  --bg-glow-2: rgba(126, 170, 150, 0.10);
   --sidebar-bg: #f7efdf;
   --panel: #fbf6ea;
   --panel-2: #f0e4cc;
@@ -26,7 +24,6 @@
   --purple-2: #9b79b3;
   --yellow: #a86400;
   --red: #b23b32;
-  --orange: #c96a1e;
   --radius: 14px;
   --radius-sm: 10px;
   --shadow: 4px 4px 0 rgba(28, 26, 23, 0.9);
@@ -89,13 +86,9 @@
 }
 
 :root[data-ui-theme="pastel"] .panel-box,
-:root[data-ui-theme="pastel"] .card,
 :root[data-ui-theme="pastel"] .track,
 :root[data-ui-theme="pastel"] .stat,
-:root[data-ui-theme="pastel"] .trainer-panel,
-:root[data-ui-theme="pastel"] .rating-card,
 :root[data-ui-theme="pastel"] .all-card,
-:root[data-ui-theme="pastel"] .choice,
 :root[data-ui-theme="pastel"] .chapter-card,
 :root[data-ui-theme="pastel"] .overlay .modal {
   background: var(--panel);
@@ -104,14 +97,8 @@
   box-shadow: 4px 4px 0 rgba(28, 26, 23, 0.9);
 }
 
-:root[data-ui-theme="pastel"] .choice-practice {
-  background: #f7dfae;
-}
-
-:root[data-ui-theme="pastel"] .choice:hover,
 :root[data-ui-theme="pastel"] .chapter-card:hover,
-:root[data-ui-theme="pastel"] .track:hover,
-:root[data-ui-theme="pastel"] .card:hover {
+:root[data-ui-theme="pastel"] .track:hover {
   border-color: var(--line);
   background: #f7efdf;
   transform: translate(-1px, -1px);

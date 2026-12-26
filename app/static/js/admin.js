@@ -1,3 +1,5 @@
+import { postJson } from "./admin_utils.js";
+
 const $ = (id) => document.getElementById(id);
 
 const stepData = JSON.parse($("admin-step-data").textContent || "[]");
@@ -101,13 +103,7 @@ document.querySelectorAll(".swap-btn").forEach((btn) => {
     btn.disabled = true;
     btn.textContent = "Swapping…";
     try {
-      const res = await fetch("/api/admin/swap", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ puzzle_id: puzzleId, new_id: newId }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Swap failed");
+      const data = await postJson("/api/admin/swap", { puzzle_id: puzzleId, new_id: newId }, "Swap failed");
       redirectWithBack(data.redirect);
     } catch (err) {
       btn.disabled = false;
@@ -123,13 +119,7 @@ pendingBtn.addEventListener("click", async () => {
   const puzzleId = $("admin-viewer").dataset.puzzleId;
   pendingBtn.disabled = true;
   try {
-    const res = await fetch("/api/admin/pending", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ puzzle_id: puzzleId, pending: next }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Could not update pending state");
+    await postJson("/api/admin/pending", { puzzle_id: puzzleId, pending: next }, "Could not update pending state");
     pendingBtn.dataset.pending = next ? "1" : "0";
     pendingBtn.textContent = next ? "✓ Pending" : "Mark pending";
     pendingBtn.classList.toggle("yellow", next);
@@ -147,13 +137,7 @@ if (restoreBtn) {
     if (!confirm("Restore the original puzzle to this slot?")) return;
     restoreBtn.disabled = true;
     try {
-      const res = await fetch("/api/admin/restore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ puzzle_id: restoreBtn.dataset.slot }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Restore failed");
+      const data = await postJson("/api/admin/restore", { puzzle_id: restoreBtn.dataset.slot }, "Restore failed");
       redirectWithBack(data.redirect);
     } catch (err) {
       restoreBtn.disabled = false;
@@ -182,13 +166,7 @@ if (customForm) {
     button.disabled = true;
     button.textContent = "Swapping…";
     try {
-      const res = await fetch("/api/admin/custom", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Custom puzzle rejected");
+      const data = await postJson("/api/admin/custom", payload, "Custom puzzle rejected");
       redirectWithBack(data.redirect);
     } catch (err) {
       window.toast(err.message || "Custom puzzle rejected", true);
@@ -206,17 +184,11 @@ if (noteForm) {
     const btn = noteForm.querySelector("button[type=submit]");
     btn.disabled = true;
     try {
-      const res = await fetch("/api/admin/note", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          puzzle_id: puzzleId,
-          before: $("note-before").value,
-          after: $("note-after").value,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Could not save notes");
+      await postJson(
+        "/api/admin/note",
+        { puzzle_id: puzzleId, before: $("note-before").value, after: $("note-after").value },
+        "Could not save notes",
+      );
       window.toast("Puzzle notes saved");
     } catch (err) {
       window.toast(err.message || "Could not save notes", true);

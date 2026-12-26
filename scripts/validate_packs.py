@@ -1,14 +1,12 @@
 """Validate the generated packs: legal lines, mates, counts, uniqueness."""
 from __future__ import annotations
 
-import json
-import sys
 from collections import Counter, defaultdict
 
 import chess
 
+from tactics.candidate_pool import track_matches
 from tactics.config import (
-    ATTACKING_THEMES,
     MAX_RATING,
     MIN_RATING,
     PACK_FILES,
@@ -18,10 +16,9 @@ from tactics.config import (
     PART3_COUNT,
 )
 from tactics.lichess import detect_sacrifice, normalize_fen
-
-
-def _load(path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+from tactics.packs import read_json
+from tactics.phase3 import PHASE3_1_SIZE_COUNTS, PHASE3_LADDER_SET_GROUPS
+from tactics.sampling import filter_match
 
 
 def _replay(p: dict) -> tuple[chess.Board, chess.Board]:
@@ -49,11 +46,16 @@ def _replay(p: dict) -> tuple[chess.Board, chess.Board]:
 def main() -> int:
     errors: list[str] = []
     warnings: list[str] = []
-    packs = {k: _load(v) for k, v in PACK_FILES.items()}
+    packs = {k: read_json(v) for k, v in PACK_FILES.items()}
     all_ids: set[str] = set()
     all_fens: set[str] = set()
 
-    expected = {"p1": PART1_TOTAL, "p2": PART2_COUNT, "p3": PART3_COUNT}
+    expected = {
+        "p2_1": PART1_TOTAL,
+        "p3_1": sum(size * count for size, count in PHASE3_1_SIZE_COUNTS),
+        "p3_2": PART2_COUNT,
+        "p3_3": PART3_COUNT,
+    }
     for key, pack in packs.items():
         puzzles = pack["puzzles"]
         if len(puzzles) != expected[key]:
@@ -64,6 +66,14 @@ def main() -> int:
             errors.append(f"{key}: duplicate puzzle IDs")
         if len({normalize_fen(p["start_fen"]) for p in puzzles}) != len(puzzles):
             errors.append(f"{key}: duplicate start FENs")
+        if key in ("p3_1", "p3_2", "p3_3"):
+            groups = PHASE3_1_SIZE_COUNTS if key == "p3_1" else PHASE3_LADDER_SET_GROUPS
+            sizes = Counter(p.get("set_index") for p in puzzles)
+            if Counter(sizes.values()) != dict(groups) or len(sizes) != pack["meta"].get("sets"):
+                errors.append(f"{key}: set sizes do not match the configured distribution")
+            slots = [(i, pos) for i in range(1, len(sizes) + 1) for pos in range(1, sizes[i] + 1)]
+            if slots != [(p.get("set_index"), p.get("set_position")) for p in puzzles]:
+                errors.append(f"{key}: invalid set order or position")
         for p in puzzles:
             if p["id"] in all_ids:
                 errors.append(f"global duplicate id {p['id']}")
@@ -78,9 +88,9 @@ def main() -> int:
         puzzles = pack["puzzles"]
         ratings = [p["rating"] for p in puzzles]
         if ratings:
-            if meta.get("actual_lo") != min(ratings):
+            if meta.get("actual_lo", meta.get("min_rating")) != min(ratings):
                 errors.append(f"{key}: meta actual_lo mismatch")
-            if meta.get("actual_hi") != max(ratings):
+            if meta.get("actual_hi", meta.get("max_rating")) != max(ratings):
                 errors.append(f"{key}: meta actual_hi mismatch")
         for p in puzzles:
             if not (MIN_RATING <= p["rating"] <= MAX_RATING):
@@ -111,85 +121,28 @@ def main() -> int:
                         f"{solver_count} solver moves"
                     )
 
-            if key == "p1":
-                track = p.get("track")
-                if track not in PART1_TRACK_BY_KEY and track != "extra":
-                    errors.append(f"{key}/{p['id']}: unknown track {track}")
-                elif track in PART1_TRACK_BY_KEY:
-                    expected_themes = PART1_TRACK_BY_KEY[track].themes
-                    if not any(t in themes for t in expected_themes):
-                        errors.append(f"{key}/{p['id']}: track theme missing")
+            if key == "p2_1":
+                track = PART1_TRACK_BY_KEY.get(p.get("track"))
+                if track is None:
+                    if p.get("track") != "extra":
+                        errors.append(f"{key}/{p['id']}: unknown track {p.get('track')}")
+                    continue
+                if not track_matches(track, themes):
+                    errors.append(f"{key}/{p['id']}: track theme missing")
                 sub = p.get("subtheme")
-                if sub == "f_sac":
-                    if not any(s in detect_sacrifice(start, p["solver_moves"][0]) for s in ("f7", "f2")):
-                        errors.append(f"{key}/{p['id']}: f_sac subtheme mismatch")
-                elif sub == "g_h_sac":
-                    if not any(
-                        s in detect_sacrifice(start, p["solver_moves"][0])
-                        for s in ("g7", "h7", "g2", "h2")
-                    ):
-                        errors.append(f"{key}/{p['id']}: g_h_sac subtheme mismatch")
-                elif sub == "draw_trick":
-                    if not (final.is_stalemate() or final.is_insufficient_material()):
-                        errors.append(f"{key}/{p['id']}: draw_trick subtheme mismatch")
-                elif sub == "king_cover":
-                    if "kingsideAttack" not in themes or "sacrifice" not in themes:
-                        errors.append(f"{key}/{p['id']}: king_cover subtheme mismatch")
-                elif sub == "queenside_attack":
-                    if "queensideAttack" not in themes:
-                        errors.append(f"{key}/{p['id']}: queenside_attack subtheme mismatch")
-                elif sub == "exposed_king":
-                    if "exposedKing" not in themes:
-                        errors.append(f"{key}/{p['id']}: exposed_king subtheme mismatch")
-                elif sub == "defensive_move":
-                    if not ({"defensiveMove", "equality"} & themes):
-                        errors.append(f"{key}/{p['id']}: defensive_move subtheme mismatch")
-                elif sub == "discovered_check":
-                    if not ({"discoveredCheck", "doubleCheck"} & themes):
-                        errors.append(f"{key}/{p['id']}: discovered_check subtheme mismatch")
-                elif sub == "discovered_attack":
-                    if "discoveredAttack" not in themes:
-                        errors.append(f"{key}/{p['id']}: discovered_attack subtheme mismatch")
-                elif sub == "pin":
-                    if "pin" not in themes:
-                        errors.append(f"{key}/{p['id']}: pin subtheme mismatch")
-                elif sub == "skewer":
-                    if "skewer" not in themes:
-                        errors.append(f"{key}/{p['id']}: skewer subtheme mismatch")
-                elif sub == "interference":
-                    if "interference" not in themes:
-                        errors.append(f"{key}/{p['id']}: interference subtheme mismatch")
-                elif sub == "deflection":
-                    if "deflection" not in themes:
-                        errors.append(f"{key}/{p['id']}: deflection subtheme mismatch")
-                elif sub == "attraction":
-                    if "attraction" not in themes:
-                        errors.append(f"{key}/{p['id']}: attraction subtheme mismatch")
-                elif sub == "clearance":
-                    if "clearance" not in themes:
-                        errors.append(f"{key}/{p['id']}: clearance subtheme mismatch")
-                elif sub == "remove_defender":
-                    if "capturingDefender" not in themes:
-                        errors.append(f"{key}/{p['id']}: remove_defender subtheme mismatch")
-                elif sub == "intermezzo":
-                    if "intermezzo" not in themes:
-                        errors.append(f"{key}/{p['id']}: intermezzo subtheme mismatch")
-                elif sub == "zugzwang":
-                    if "zugzwang" not in themes:
-                        errors.append(f"{key}/{p['id']}: zugzwang subtheme mismatch")
-                elif sub == "quiet_move":
-                    if "quietMove" not in themes:
-                        errors.append(f"{key}/{p['id']}: quiet_move subtheme mismatch")
-                elif sub == "trapped_piece":
-                    if "trappedPiece" not in themes:
-                        errors.append(f"{key}/{p['id']}: trapped_piece subtheme mismatch")
-                elif sub == "xray_attack":
-                    if "xRayAttack" not in themes:
-                        errors.append(f"{key}/{p['id']}: xray_attack subtheme mismatch")
-                elif sub not in (None, "extra"):
+                if sub in (None, "extra"):
+                    continue
+                bucket = next((b for b in track.sub_buckets if b.key == sub), None)
+                if bucket is None:
                     errors.append(f"{key}/{p['id']}: unknown subtheme {sub}")
+                elif not track_matches(bucket, themes) or not filter_match(
+                    bucket.filter,
+                    detect_sacrifice(start, p["solver_moves"][0]),
+                    final.is_stalemate() or final.is_insufficient_material(),
+                ):
+                    errors.append(f"{key}/{p['id']}: {sub} subtheme mismatch")
 
-        if key == "p1":
+        if key == "p2_1":
             by_track: dict[str, list[dict]] = defaultdict(list)
             for p in puzzles:
                 by_track[p.get("track", "extra")].append(p)
@@ -197,24 +150,24 @@ def main() -> int:
                 items.sort(key=lambda p: p.get("track_index", 0))
                 track_ratings = [p["rating"] for p in items]
                 if track_ratings != sorted(track_ratings):
-                    errors.append(f"p1/{track}: ratings not non-decreasing")
+                    errors.append(f"{key}/{track}: ratings not non-decreasing")
             cindex = [p.get("curriculum_index") for p in puzzles]
             if sorted(x for x in cindex if x is not None) != list(range(len(puzzles))):
-                errors.append("p1: curriculum_index is not a 0..n-1 permutation")
-        elif key == "p2":
+                errors.append(f"{key}: curriculum_index is not a 0..n-1 permutation")
+        elif key == "p3_2":
             ordered = sorted(puzzles, key=lambda p: p.get("ladder_index", 0))
             ladder_ratings = [p["rating"] for p in ordered]
             if ladder_ratings != sorted(ladder_ratings):
-                errors.append("p2: ladder ratings not non-decreasing")
+                errors.append(f"{key}: ladder ratings not non-decreasing")
             if len({p.get("ladder_index") for p in puzzles}) != len(puzzles):
-                errors.append("p2: ladder_index not unique")
-        elif key == "p3":
+                errors.append(f"{key}: ladder_index not unique")
+        elif key == "p3_3":
             if len({p.get("deck_index") for p in puzzles}) != len(puzzles):
-                errors.append("p3: deck_index not unique")
+                errors.append(f"{key}: deck_index not unique")
             if all(ratings[i] <= ratings[i + 1] for i in range(len(ratings) - 1)):
-                errors.append("p3: deck appears sorted, not shuffled")
+                errors.append(f"{key}: deck appears sorted, not shuffled")
             if len(set(ratings)) < 3:
-                warnings.append("p3: very little rating variety")
+                warnings.append(f"{key}: very little rating variety")
 
         if meta.get("actual_lo") is not None and meta["actual_lo"] < meta.get("rating_lo", 0):
             warnings.append(

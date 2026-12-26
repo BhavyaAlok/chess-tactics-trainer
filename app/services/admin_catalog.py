@@ -9,8 +9,9 @@ import chess.svg
 
 from app import progress
 from app.content import admin_state, candidates
-from app.content.store import store
+from app.content.store import sort_key, store
 from app.domain import game, packs
+from app.progress.dashboard import is_open_mistake
 from tactics.config import PART1_TRACK_BY_KEY
 
 GENERIC_THEMES = frozenset(
@@ -47,11 +48,7 @@ def theme_filter(puzzle: dict, raw: str) -> list[str]:
 
 
 def _sort_key(pack: str, entry: dict, track: str | None) -> tuple:
-    if pack == packs.P2_1 and track:
-        return (entry.get("track_index", 0),)
-    if pack in packs.SET_PACKS:
-        return (entry.get("set_index", 0), entry.get("set_position", 0))
-    return (entry.get(packs.ORDER_FIELD[pack], 0),)
+    return sort_key(pack, entry, track)
 
 
 def _matches_status(status: str, *, state: dict | None, pending: bool, swapped: bool) -> bool:
@@ -65,7 +62,7 @@ def _matches_status(status: str, *, state: dict | None, pending: bool, swapped: 
     if status == "unsolved":
         return not solved
     if status == "mistakes":
-        return bool(state and state["times_failed"] and state["recovery_count"] < 2)
+        return bool(state and is_open_mistake(state))
     return True
 
 

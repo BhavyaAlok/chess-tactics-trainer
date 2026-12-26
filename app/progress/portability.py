@@ -65,6 +65,19 @@ def migrate(tables):
             "meta": [*tables.get("meta", []), {"key": "extra_ms", "value": str(total)}]}
 
 
+def _insert_rows(conn: sqlite3.Connection, table: str, rows: list[dict]) -> None:
+    if not rows:
+        return
+    cols = list(rows[0])
+    if any(set(r) != set(cols) for r in rows):
+        raise ValueError("Inconsistent backup columns")
+    sql = (
+        f"INSERT INTO {table} ({', '.join(cols)}) "
+        f"VALUES ({', '.join('?' for _ in cols)})"
+    )
+    conn.executemany(sql, [tuple(r.get(c) for c in cols) for r in rows])
+
+
 def initialize(conn, schema):
     columns = {r["name"] for r in conn.execute("PRAGMA table_info(puzzle_state)")}
     if columns and "status" not in columns:
@@ -80,9 +93,7 @@ def initialize(conn, schema):
             conn.execute(statement)
     if migrated:
         for name in ("puzzle_state", "meta"):
-            for row in migrated[name]:
-                conn.execute(f"INSERT INTO {name} ({','.join(row)}) VALUES ({','.join('?' for _ in row)})",
-                             tuple(row.values()))
+            _insert_rows(conn, name, migrated[name])
     migrate_legacy_packs(conn)
 
 
@@ -163,14 +174,7 @@ def import_all(data: dict) -> dict[str, int]:
                     for r in rows:
                         if r.get("key") in ("user_rating", "extra_ms"):
                             int(r["value"])
-                cols = list(rows[0])
-                if any(set(r) != set(cols) for r in rows):
-                    raise ValueError("Inconsistent backup columns")
-                sql = (
-                    f"INSERT INTO {table} ({', '.join(cols)}) "
-                    f"VALUES ({', '.join('?' for _ in cols)})"
-                )
-                conn.executemany(sql, [tuple(r.get(c) for c in cols) for r in rows])
+                _insert_rows(conn, table, rows)
             migrate_legacy_packs(conn)
     except (sqlite3.Error, KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f"export file does not fit the schema: {exc}") from exc

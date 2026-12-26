@@ -1,4 +1,5 @@
 import {apiJson} from "./backend.js";
+import {PACK_META, PACK_TITLES} from "./packs.js";
 import {collectionKey, fresh, start, project, totals, describe, duration, bests, packNumber} from "./runs.js";
 
 const $ = id => document.getElementById(id);
@@ -50,9 +51,9 @@ export class Training {
     this.ids = deck.map(p => p.id);
     this.set = cfg.set;
     this.trial = cfg.trial;
-    this.setCount = Number(meta.sets || 123);
+    this.setCount = Number(meta.sets || PACK_META[cfg.pack]?.defaultSets || 123);
     if (!cfg.mode && ["p3_2","p3_3"].includes(cfg.pack))
-      this.parent = find(cfg.pack, cfg.pack === "p3_2" ? "Mixed Ladder" : "Final Practice Test");
+      this.parent = find(cfg.pack, PACK_TITLES[cfg.pack]);
     this.free = Boolean(cfg.mode);
     if (!this.free && !this.row.data.active && this.row.data.count)
       this.free = !await choose(this.row, this.parent, cfg.set);

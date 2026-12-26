@@ -31,11 +31,6 @@ def _put_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
     )
 
 
-def set_meta(key: str, value: str) -> None:
-    with transaction() as conn:
-        _put_meta(conn, key, value)
-
-
 def _parse_rating(raw: str | None) -> int:
     try:
         return int(raw) if raw else rating.START_RATING

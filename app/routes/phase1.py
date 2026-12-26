@@ -8,12 +8,11 @@ from pydantic import BaseModel, Field
 from app import progress
 from app.content.store import store
 from app.deps import rule_errors
-from app.domain import game, packs
+from app.domain import game
+from app.services import views
 from app.templating import render
 
 router = APIRouter()
-
-NO_PROGRESS = {"total": 0, "solved": 0, "mistakes": 0}
 
 
 def _example_or_404(example_id: str) -> dict:
@@ -24,30 +23,7 @@ def _example_or_404(example_id: str) -> dict:
 
 
 def _chapter_cards() -> list[dict]:
-    completed = progress.phase1_completed_map()
-    cards = []
-    for chapter in store.phase1_chapters():
-        done_ids = completed.get(chapter["track"], set())
-        examples = chapter.get("examples", [])
-        ratings = [e["rating"] for e in examples]
-        concepts = chapter.get("concepts", [])
-        approved = sum(1 for c in concepts if c.get("status") == "approved")
-        cards.append(
-            {
-                "track": chapter["track"],
-                "chapter_index": chapter["chapter_index"],
-                "title": chapter["title"],
-                "tagline": chapter["tagline"],
-                "concept_count": len(concepts),
-                "approved_concepts": approved,
-                "all_approved": bool(concepts) and approved == len(concepts),
-                "example_count": len(examples),
-                "done_count": sum(1 for e in examples if e["id"] in done_ids),
-                "min_rating": min(ratings) if ratings else 800,
-                "max_rating": max(ratings) if ratings else 1900,
-            }
-        )
-    return cards
+    return views.phase1_chapter_cards(progress.phase1_completed_map())
 
 
 @router.get("/phase0", include_in_schema=False)
@@ -67,21 +43,7 @@ def legacy_phase0_track_redirect(track: str):
 
 @router.get("/phase1", response_class=HTMLResponse)
 def phase1_hub(request: Request):
-    summary = progress.phase1_summary(request.app.state.phase1_totals)
-    chapters = _chapter_cards()
-    per_pack = summary["per_pack"]
-    return render(
-        request,
-        "phase1.html",
-        chapters=chapters,
-        learn_completed=summary["learn_completed"],
-        learn_total=sum(c["example_count"] for c in chapters),
-        tagged=per_pack.get(packs.P1_TAGGED, NO_PROGRESS),
-        mixed=per_pack.get(packs.P1_MIXED, NO_PROGRESS),
-        tagged_meta=store.meta(packs.P1_TAGGED) if packs.P1_TAGGED in store.packs else {},
-        mixed_meta=store.meta(packs.P1_MIXED) if packs.P1_MIXED in store.packs else {},
-        active="phase1",
-    )
+    return render(request, "hub.html", active="phase1", hub=views.HUBS["phase1"])
 
 
 @router.get("/phase1/chapters", response_class=HTMLResponse)
@@ -98,7 +60,8 @@ def phase1_lesson(request: Request, track: str):
         raise HTTPException(404, "unknown Phase 1 chapter")
     chapters = store.phase1_chapters()
     idx = next(i for i, c in enumerate(chapters) if c["track"] == track)
-    completed_ids = sorted(progress.phase1_completed_map().get(track, set()))
+    completed_set = progress.phase1_completed_map().get(track, set())
+    completed_ids = sorted(completed_set)
     public_examples = [
         {
             "id": ex["id"],
@@ -108,7 +71,7 @@ def phase1_lesson(request: Request, track: str):
             "orientation": ex["orientation"],
             "solver_moves_count": len(ex["solver_moves"]),
             "themes": ex["themes"],
-            "completed": ex["id"] in completed_ids,
+            "completed": ex["id"] in completed_set,
         }
         for ex in chapter.get("examples", [])
     ]

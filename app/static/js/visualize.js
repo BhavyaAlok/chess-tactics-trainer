@@ -1,6 +1,15 @@
 import { Chess } from "../vendor/chess.js";
 import { apiJson, appUrl, isStaticMode } from "./backend.js";
 import { readSettings, writeSettings } from "./settings.js";
+import { PACK_CODES, PACK_META } from "./packs.js";
+import { rememberExit } from "./database.js";
+import {
+  bindBoard3DToggle,
+  buildNumberedMoveRows,
+  copyTextWithToast,
+  fmtClock,
+  mountTrainerChrome,
+} from "./trainer_chrome.js";
 import { VisualizeSession, notation, notationMoves } from "./visualize/session.js";
 import { mountVisualizeBoard } from "./visualize/board.js";
 import { mountVisualizeDemo } from "./visualize_demo.js";
@@ -15,10 +24,7 @@ let board, session, index = 0, cursor = 0;
 let training = null;
 let failed = false, assisted = false, startedAt = 0, baseElapsed = 0, tickTimer = null, timerStarted = false;
 
-const fmtTime = ms => {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-};
+const fmtTime = fmtClock;
 
 function currentElapsed() {
   if (!startedAt) return baseElapsed;
@@ -106,30 +112,12 @@ function renderVMoveTable(activeFrameIdx = null) {
   const hasTactic = allFrames.length - 1 > leadEnd;
   if (legend) legend.hidden = !hasTactic;
 
-  const startFields = (allFrames[startIdx]?.fen || "").split(" ");
-  let moveNum = Number(startFields[5]) || 1;
-  let whiteToMove = startFields[1] !== "b";
-  const rows = [];
-
-  for (let i = startIdx + 1; i < allFrames.length; i++) {
-    const entry = {
-      text: allFrames[i].label,
-      frameIdx: i,
-      isTactic: i > leadEnd,
-    };
-    if (whiteToMove) {
-      rows.push({ num: moveNum, white: entry, black: null });
-      whiteToMove = false;
-    } else {
-      if (!rows.length) {
-        rows.push({ num: moveNum, white: null, black: entry });
-      } else {
-        rows[rows.length - 1].black = entry;
-      }
-      whiteToMove = true;
-      moveNum += 1;
-    }
-  }
+  const startFen = allFrames[startIdx]?.fen || "";
+  const items = allFrames.slice(startIdx + 1).map((frame, offset) => {
+    const frameIdx = startIdx + 1 + offset;
+    return { text: frame.label, frameIdx, isTactic: frameIdx > leadEnd };
+  });
+  const rows = buildNumberedMoveRows(startFen, items);
 
   container.innerHTML = "";
   rows.forEach((row) => {
@@ -296,44 +284,25 @@ function updateTagUI(item, forceShow = false) {
 async function resolveStaticPayload() {
   const params = new URLSearchParams(location.search);
   const pack = params.get("pack") || "pv_0";
-  const track = params.get("track");
-  const setNo = params.get("set") ? Number(params.get("set")) : null;
+  if (pack === "proto") {
+    return { pack, title: "Visualize · Prototype", subtitle: "Available in local dev only.", items: [] };
+  }
   const res = await fetch(appUrl("/data/visualize_v.json"));
   const bundle = await res.json();
-  if (pack === "proto") {
-    return {
-      pack: "proto", track: null, set: null,
-      title: "Visualize · Prototype",
-      subtitle: "Available in local dev only.",
-      show_tags: false, can_show_tag: false, lock_depth: false, tracked: false,
-      items: [],
-    };
-  }
-  if (pack === "pv_0") {
-    const selected = track || "mate_in_1";
-    const items = selected === "all"
-      ? (bundle.pv_0 || [])
-      : (bundle.pv_0 || []).filter(p => p.track === selected);
-    const title = selected === "all"
-      ? "V.0 · All Trial Themes"
-      : "V.0 · " + (items[0]?.track_label || selected);
-    return {
-      pack: "pv_0", track: selected, set: null,
-      title,
-      subtitle: "How to play: click the piece's square, then its destination square (no helper dots). Repeat until solved.",
-      show_tags: true, can_show_tag: false, lock_depth: true, tracked: true,
-      items,
-    };
-  }
-  const num = setNo || 1;
-  const items = (bundle.pv_1 || []).filter(p => Number(p.set_index) === num);
-  const band = items[0]?.band || "";
+  const trial = pack === "pv_0";
+  const mode = trial ? "pv_0" : "pv_1";
+  const track = trial ? params.get("track") || bundle.default_track : null;
+  const set = trial ? null : Number(params.get("set")) || 1;
+  const items = bundle[mode].filter(p => trial
+    ? track === "all" || p.track === track
+    : Number(p.set_index) === set);
+  const first = items[0];
+  const label = trial
+    ? (track === "all" ? "All Trial Themes" : first?.track_label || track)
+    : `${first?.band || ""} · Set ${first?.band_index ?? set}`;
   return {
-    pack: "pv_1", track: null, set: num,
-    title: `V.1 · ${band} · Set ${items[0] ? ((num - 1) % 4) + 1 : num}`,
-    subtitle: "Unrated · Visualize the moves in your head, then play the winning move.",
-    show_tags: false, can_show_tag: true, lock_depth: true, tracked: true,
-    items,
+    ...bundle.options[mode], track, set, items,
+    title: `${PACK_CODES[mode]} · ${label}`,
   };
 }
 
@@ -469,12 +438,6 @@ function render() {
   updateCopy(true);
 }
 
-function showLine(frames, label) {
-  $("line").hidden = false;
-  $("line-label").textContent = label;
-  $("played").textContent = notation(frames);
-}
-
 function handleAttempt(result) {
   if (result.status === "retry") {
     recordFailure();
@@ -543,35 +506,34 @@ if (howtoBtn && howtoDialog) {
   };
   howtoDialog.addEventListener("close", () => demo?.pause());
 }
+const chrome = mountTrainerChrome({
+  menuBtnId: "v-menu-btn",
+  menuId: "v-menu",
+  settingsBtnId: "v-settings-btn",
+  settingsId: "v-settings-menu",
+  fullscreenBtnId: "v-fullscreen-btn",
+  mobileToolsId: "v-mobile-tools",
+  iconToolsId: "v-icon-tools",
+});
+
 const analysisBtn = $("analysis-btn");
 const analysisPanel = $("analysis-panel");
 if (analysisBtn && analysisPanel) {
-  const closeAnalysis = () => {
-    analysisPanel.classList.add("hidden");
-    analysisBtn.setAttribute("aria-expanded", "false");
-  };
   analysisBtn.onclick = event => {
     event.stopPropagation();
     const open = analysisPanel.classList.contains("hidden");
+    chrome.closeSettings();
     if (open) refreshAnalysisLinks();
     analysisPanel.classList.toggle("hidden", !open);
     analysisBtn.setAttribute("aria-expanded", String(open));
   };
-  document.addEventListener("click", event => {
-    if (!event.target.closest(".analysis")) closeAnalysis();
-  });
   const copyFenBtn = $("analysis-copy-fen");
   if (copyFenBtn) {
     copyFenBtn.onclick = async () => {
       const links = buildVisualizeAnalysisLinks();
       if (!links) return;
-      try {
-        await navigator.clipboard.writeText(links.fen);
-        window.toast("FEN copied.");
-      } catch {
-        window.toast(links.fen);
-      }
-      closeAnalysis();
+      await copyTextWithToast(links.fen, "FEN copied.");
+      chrome.closeAnalysis();
     };
   }
 }
@@ -602,39 +564,25 @@ $("back").onclick = () => board.step(cursor - 1);
 $("forward").onclick = () => board.step(cursor + 1);
 $("last").onclick = () => board.step(session.review.length - 1);
 $("flip").onclick = () => board.flip();
-const toggle3dBtn = $("toggle-3d");
-function sync3dButton() {
-  if (!toggle3dBtn) return;
-  const on = Boolean(settings.board3d);
-  toggle3dBtn.setAttribute("aria-pressed", String(on));
-  toggle3dBtn.classList.toggle("primary", on);
-  toggle3dBtn.textContent = on ? "2D board" : "3D board";
-}
-if (toggle3dBtn) {
-  sync3dButton();
-  toggle3dBtn.onclick = () => {
-    settings.board3d = !settings.board3d;
-    writeSettings(settings);
-    sync3dButton();
-    updateVHint();
-    if (session && deck.length) {
-      board?.destroy();
-      board = mountVisualizeBoard({
-        host: $("board"),
-        promotionDialog: $("promotion"),
-        session,
-        settings,
-        onAttempt: handleAttempt,
-        onFrame: showFrame,
-        onInteract: () => { if (training) startTimer(); },
-        onStart: () => updateCopy(false),
-        onSelectChange: handleSelectChange,
-      });
-      if (session.phase === "review") board.step(cursor);
-      else board.render(false);
-    }
-  };
-}
+bindBoard3DToggle($("toggle-3d"), settings, writeSettings, () => {
+  updateVHint();
+  if (session && deck.length) {
+    board?.destroy();
+    board = mountVisualizeBoard({
+      host: $("board"),
+      promotionDialog: $("promotion"),
+      session,
+      settings,
+      onAttempt: handleAttempt,
+      onFrame: showFrame,
+      onInteract: () => { if (training) startTimer(); },
+      onStart: () => updateCopy(false),
+      onSelectChange: handleSelectChange,
+    });
+    if (session.phase === "review") board.step(cursor);
+    else board.render(false);
+  }
+});
 document.querySelectorAll(".v-mode-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     const modeSel = $("mode");
@@ -661,99 +609,23 @@ document.addEventListener("visibilitychange", () => {
     startedAt = Date.now();
   }
 });
-function closeVMenu() {
-  $("v-menu")?.classList.add("hidden");
-  $("v-menu-btn")?.setAttribute("aria-expanded", "false");
-}
-
-function closeVSettings() {
-  $("v-settings-menu")?.classList.add("hidden");
-  $("v-settings-btn")?.setAttribute("aria-expanded", "false");
-}
-
-function setVFullscreen(on) {
-  document.body.classList.toggle("play-fullscreen", on);
-  const btn = $("v-fullscreen-btn");
-  if (btn) {
-    btn.setAttribute("aria-pressed", String(on));
-    btn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
-    btn.title = on ? "Exit full screen (Esc)" : "Full screen";
-    btn.classList.toggle("is-active", on);
-  }
-}
-
-$("v-menu-btn")?.addEventListener("click", event => {
-  event.stopPropagation();
-  const menu = $("v-menu");
-  const open = menu.classList.contains("hidden");
-  closeVSettings();
-  menu.classList.toggle("hidden", !open);
-  $("v-menu-btn").setAttribute("aria-expanded", String(open));
-});
-$("v-settings-btn")?.addEventListener("click", event => {
-  event.stopPropagation();
-  const menu = $("v-settings-menu");
-  const open = menu.classList.contains("hidden");
-  closeVMenu();
-  menu.classList.toggle("hidden", !open);
-  $("v-settings-btn").setAttribute("aria-expanded", String(open));
-});
-function setVDrawer(open) {
-  const panel = $("play-panel");
-  const backdrop = $("play-drawer-backdrop");
-  const peek = $("play-drawer-peek");
-  if (!panel) return;
-  panel.classList.toggle("is-open", open);
-  if (backdrop) backdrop.hidden = !open;
-  peek?.setAttribute("aria-expanded", String(open));
-}
-$("play-drawer-peek")?.addEventListener("click", () => {
-  setVDrawer(!$("play-panel")?.classList.contains("is-open"));
-});
-$("play-drawer-close")?.addEventListener("click", () => setVDrawer(false));
-$("play-drawer-backdrop")?.addEventListener("click", () => setVDrawer(false));
-
-const mobileVMq = window.matchMedia("(max-width: 959px)");
-function syncVChromePlacement() {
-  const mobileTools = $("v-mobile-tools");
-  const timerRow = document.querySelector(".play-timer-row");
-  const panelActions = document.querySelector(".play-panel-actions");
-  const iconTools = $("v-icon-tools");
-  const timerEl = $("timer");
-  if (mobileVMq.matches) {
-    if (mobileTools && timerEl && !mobileTools.contains(timerEl)) mobileTools.prepend(timerEl);
-    if (mobileTools && iconTools && !mobileTools.contains(iconTools)) mobileTools.append(iconTools);
-  } else {
-    setVDrawer(false);
-    if (timerRow && timerEl && !timerRow.contains(timerEl)) timerRow.prepend(timerEl);
-    if (panelActions && iconTools && !panelActions.contains(iconTools)) panelActions.prepend(iconTools);
-  }
-}
-syncVChromePlacement();
-mobileVMq.addEventListener?.("change", syncVChromePlacement);
-
-$("v-fullscreen-btn")?.addEventListener("click", () => {
-  setVFullscreen(!document.body.classList.contains("play-fullscreen"));
-});
-document.addEventListener("click", event => {
-  const menu = $("v-menu");
-  if (menu && !menu.classList.contains("hidden") && !menu.contains(event.target) && !$("v-menu-btn")?.contains(event.target)) {
-    closeVMenu();
-  }
-  const sMenu = $("v-settings-menu");
-  if (sMenu && !sMenu.classList.contains("hidden") && !sMenu.contains(event.target) && !$("v-settings-btn")?.contains(event.target)) {
-    closeVSettings();
-  }
+window.addEventListener("pagehide", () => {
+  if (!training || !timerStarted || session?.phase === "review") return;
+  const ms = currentElapsed();
+  stopTimer();
+  rememberExit(training.row, training.id, ms, training.saved, training.free);
+  training.checkpoint(ms).catch(() => {});
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
-    if ($("play-panel")?.classList.contains("is-open")) {
-      setVDrawer(false);
+    if (chrome.isDrawerOpen()) {
+      chrome.setDrawer(false);
       return;
     }
-    if (document.body.classList.contains("play-fullscreen")) setVFullscreen(false);
-    closeVMenu();
-    closeVSettings();
+    if (chrome.isFullscreen()) chrome.setFullscreen(false);
+    chrome.closeMenu();
+    chrome.closeSettings();
+    chrome.closeAnalysis();
     board?.clearInput();
   }
   if (session?.phase !== "review" || event.target.matches("select")) return;
@@ -769,19 +641,11 @@ async function boot() {
   }
   const backLink = $("visualize-back-link");
   if (backLink) {
-    if (payload.pack === "pv_0") {
-      backLink.href = appUrl("/visualize/0");
-      backLink.textContent = "← V.0 Trial";
-      if ($("v-back-mobile")) $("v-back-mobile").href = appUrl("/visualize/0");
-    } else if (payload.pack === "pv_1") {
-      backLink.href = appUrl("/visualize/1");
-      backLink.textContent = "← V.1 Elementary";
-      if ($("v-back-mobile")) $("v-back-mobile").href = appUrl("/visualize/1");
-    } else {
-      backLink.href = appUrl("/visualize");
-      backLink.textContent = "← Visualize";
-      if ($("v-back-mobile")) $("v-back-mobile").href = appUrl("/visualize");
-    }
+    const dest = PACK_META[payload.pack]?.backUrl || "/visualize";
+    const backLabels = { pv_0: "← V.0 Trial", pv_1: "← V.1 Elementary" };
+    backLink.href = appUrl(dest);
+    backLink.textContent = backLabels[payload.pack] || "← Visualize";
+    if ($("v-back-mobile")) $("v-back-mobile").href = appUrl(dest);
   }
   if (!deck.length) {
     feedback("No visualization puzzles found for this selection.", "bad");
@@ -797,7 +661,7 @@ async function boot() {
       { pack: payload.pack, track: payload.track, set: payload.set },
       deck,
       payload.title,
-      { sets: 36 },
+      { sets: PACK_META.pv_1.defaultSets },
       () => { stopTimer(); },
     ).catch(err => {
       console.warn(err);

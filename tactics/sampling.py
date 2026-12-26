@@ -5,6 +5,7 @@ import bisect
 from collections import Counter
 from collections.abc import Iterable, Sequence
 
+from .candidate_pool import track_matches
 from .config import (
     FLOOR_QUALITY,
     RELAXED_QUALITY,
@@ -18,31 +19,17 @@ from .models import Puzzle, Selected, TrackReport
 
 
 def quality_ok(p: Puzzle, q: Quality) -> bool:
-    return (
-        p.popularity >= q.min_popularity
-        and p.plays >= q.min_plays
-        and p.rd <= q.max_rd
-    )
+    return q.accepts(p.popularity, p.plays, p.rd)
 
 
-def theme_match(p: Puzzle, themes: Sequence[str], match: str = "any") -> bool:
-    if not themes:
-        return True
-    if match == "all":
-        return all(t in p.themes for t in themes)
-    return any(t in p.themes for t in themes)
-
-
-def filter_match(p: Puzzle, name: str | None) -> bool:
-    if not name:
-        return True
+def filter_match(name: str | None, sac_squares: tuple[str, ...], ends_in_draw: bool) -> bool:
     if name == "f_sac":
-        return any(s in p.sac_squares for s in ("f7", "f2"))
+        return any(s in sac_squares for s in ("f7", "f2"))
     if name == "g_h_sac":
-        return any(s in p.sac_squares for s in ("g7", "h7", "g2", "h2"))
+        return any(s in sac_squares for s in ("g7", "h7", "g2", "h2"))
     if name == "draw":
-        return p.ends_in_draw
-    return True
+        return ends_in_draw
+    return name is None
 
 
 class Pool:
@@ -310,7 +297,7 @@ def select_track(
         for p in pool.all:
             if p.solver_move_count < 1 or p.solver_move_count > max_solver_moves:
                 continue
-            if not theme_match(p, track.themes, track.match):
+            if not track_matches(track, p.themes):
                 continue
             if q is not None and not quality_ok(p, q):
                 continue
@@ -339,7 +326,9 @@ def select_track(
         sb_cands = [
             p
             for p in candidates
-            if theme_match(p, sb.themes, sb.match) and filter_match(p, sb.filter)
+            if track_matches(sb, p.themes) and filter_match(
+                sb.filter, p.sac_squares, p.ends_in_draw
+            )
         ]
         sb_prefer = prefer | frozenset(sb.prefer)
         sb_own = frozenset(sb.themes)

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ hub.title }}{% endblock %}
+{% block content %}
+<div class="training" id="training-view">
+  <header class="tr-flex">
+    <h1>{{ hub.title }}</h1>
+    {% if hub.analysis %}<a class="btn sm" href="{{ url('/analysis') }}">{{ hub.analysis }}</a>{% endif %}
+  </header>
+  <div id="tr-content" aria-live="polite">Loading…</div>
+  {% if hub.next_url %}
+  <div class="page-foot-link"><a class="btn" href="{{ url(hub.next_url) }}">{{ hub.next_label }} →</a></div>
+  {% endif %}
+</div>
+{% endblock %}

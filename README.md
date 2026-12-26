@@ -3,8 +3,7 @@
 [Open the trainer](https://bhavyaalok.github.io/chess-tactics-trainer/) · [Changelog](CHANGELOG.md) · [Training rules](#training-rules-and-progress) · [Visualize (Phase V)](#visualize-phase-v)
 
 Practice **4,518 positions** across lessons, thematic drills and mixed sets,
-plus **374** optional visualization puzzles (**Phase V**) and **60** optional
-timed **Pre-alignment** puzzles. The trainer uses Lichess puzzles and saves
+plus **374** optional visualization puzzles (**Phase V**). The trainer uses Lichess puzzles and saves
 progress on your device. There are no accounts, telemetry or cloud sync.
 
 | How to play | Progress storage | What you need |
@@ -32,6 +31,24 @@ On macOS or Linux, replace the activation line with `source .venv/bin/activate`.
 Open [the local trainer](http://127.0.0.1:8000). Use `127.0.0.1` (rather than
 `localhost`) on Windows to avoid IPv6 `::1` lookup delays on fresh connections.
 
+## Refactor & Cleanup Plan
+
+The maintainability checklist is complete. See [REFACTOR_PLAN.md](REFACTOR_PLAN.md)
+for the changes and verification results.
+
+| Task | Status | Notes |
+| --- | --- | --- |
+| Create `maintainability-updates` branch & plan tracker | Done | Tracked in [REFACTOR_PLAN.md](REFACTOR_PLAN.md) |
+| Remove obsolete `/prealignment` pack, routes, templates, scripts & data | Done | Removed completely across `app/`, `tactics/`, `scripts/`, `data/`, `tests/` |
+| Single source of truth for pack metadata (`packs.py` ↔ `packs.js` ↔ templates) | Done | `PACK_META`, `packBadge`, `packBackUrl`, label drift fixed & parity test expanded |
+| Remove dead code & fix latent bugs | Done | Unused helpers/exports, stale `51` fallback, `pagehide` in Visualize, `/api/active-ids` |
+| Extract shared trainer chrome (`trainer_chrome.js`) & Jinja macros (`_play_macros.html`) | Done | Deduplicated `play.js`/`visualize.js` and templates (incl. 6 SVGs & `_vdemo.html`) |
+| Clean up dead/duplicate CSS & unused theme variables | Done | Trimmed `base.css`, `training.css`, and unused vars/rules in all 5 `themes/*.css` |
+| Deduplicate Python `app/` & converge `scripts/build_static.py` | Done | Shared `sort_key`, `lookup_replacement`, `is_open_mistake`, `_insert_rows`, `views.py` helpers |
+| Consolidate `tactics/` & `scripts/` shared helpers | Done | Added `candidate_pool.py`, `fetch_games_ndjson()`, `analysis.py:_row()` |
+| Internal cleanup (`board3d.js`, `admin_utils.js`, `settings_page.js`, `visualize_hub.js`) | Done | Shared Admin actions, hub templates, analysis rows and browser test helpers |
+| Verify core & browser E2E test suites + static build | Done | **34/34** core, **47** Chromium E2E, and **31-page** static build pass |
+
 ## Find your next puzzle
 
 - **Your training path** shows lifetime coverage for Learning, Practice and
@@ -51,8 +68,7 @@ Open [the local trainer](http://127.0.0.1:8000). Use `127.0.0.1` (rather than
 ## Curriculum and phases
 
 The home page offers three main phases (`1.1–1.3`, `2.1`, and `3.1–3.3`), with
-**Visualize (`V.0–V.1`)** and **Pre-alignment** controlled by
-[feature switches](#feature-switches):
+**Visualize (`V.0–V.1`)** controlled by [feature switches](#feature-switches):
 
 | Phase / Section | Puzzles | Range | Structure & Visibility |
 | --- | ---: | --- | --- |
@@ -62,9 +78,8 @@ The home page offers three main phases (`1.1–1.3`, `2.1`, and `3.1–3.3`), wi
 | **3.2 Mixed Ladder** *(rated)* | 1,101 | 1500–2400 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, themes hidden |
 | **3.3 Final Practice Test** *(rated)* | 1,101 | 1700–2700 | 3-puzzle Starter Set, then 122 sets of 9 in existing puzzle order, ratings & themes hidden during play |
 | **V.0–V.1 Visualize** *(unrated, `visualize` flag)* | 374 | 1000–2100 | `V.0` 50 trial puzzles (10 motifs × 5, `1–3` plies, tags shown), `V.1` 324 elementary puzzles (9 bands × 4 shuffled sets × 9, `1–7` plies, **Show tag**), `V.2` TBD |
-| **Pre-alignment** *(rated, footer, off by default)* | 60 | 949–2671 | 10 timed sets of 6 (`pre`), ratings and tags hidden until tried |
 
-All puzzles across Phases 1–3, Pre-alignment and Phase V are unique by Lichess
+All puzzles across Phases 1–3 and Phase V are unique by Lichess
 puzzle ID **and** by normalised start position; no position appears twice.
 
 ### Phase 1 · Learning (`1.1–1.3`, *unrated*)
@@ -124,7 +139,7 @@ priority totals can differ from the assigned Practice quotas.
 
 The 4,303 rated positions include all 1,000 Practice puzzles and all three
 Apply packs. Learning adds 215 positions, bringing the main curriculum to 4,518.
-Phase V Visualize and optional Pre-alignment are separate. Progress and
+Phase V Visualize is separate. Progress and
 Notebook use a puzzle's assigned track where available and fall back to this
 priority order.
 
@@ -145,38 +160,6 @@ priority order.
 | 13 | Zugzwang / Quiet moves | 50 | 47 | 236 | 3,075 | 12,197 |
 | — | Other / uncategorised | 0 | 0 | 799 | 27,758 | 115,699 |
 | | **Total** | **1,000** | **1,000** | **4,303** | **100,000** | **384,725** |
-
-### Pre-alignment *(rated, timed, footer, off by default)*
-
-Pre-alignment sits in the sidebar footer behind a feature switch (see
-[Feature switches](#feature-switches)): `features.toml` ships with
-`prealignment = false`, so the page, its API, its puzzle pack, its footer link
-and its static-site pages are all absent by default. Enable it locally with
-`CTART_FEATURES=prealignment python run.py`.
-
-- **60 puzzles in 10 sets of 6.** Sets are shuffled, not laddered, so each one
-  mixes easy and hard positions.
-- **Ratings and tags stay hidden until you try a puzzle.** The hub shows no
-  rating ranges, and the board shows no rating, themes or mate-in hint. Once a
-  puzzle has been solved, missed or revealed, its rating and tags appear (and
-  stay visible when you revisit it).
-- **Ratings 800–3000.** Target ratings are drawn from a normal distribution
-  (mean 1900, standard deviation 420) and matched to the closest available
-  Lichess puzzle; the pool caps actual ratings at 2800, so the built pack spans
-  roughly 950–2670.
-- **Coverage.** Every one of the 13 Thematic Practice tracks appears, along with
-  every expanded subtag: pins, skewers, x-ray attacks, discovered checks and
-  attacks, deflection, attraction, removal of defence, clearance, interference,
-  f7/f2 and h7/g7 sacrifices, kingside/queenside attacks, exposed king, drawing
-  tricks, defensive moves, zugzwang, and quiet moves.
-- **Timer.** Each puzzle has a 10:00 countdown (600 seconds); six puzzles make a
-  one-hour set. When time runs out the solution is revealed, the puzzle is marked
-  as failed in the Mistake Notebook, and the Next button appears.
-- **Rated.** The pack key is `pre` (not `p0_*`), so first completions update your
-  Elo with `K = 24` just like Phase 3.
-- **Rebuilding:** `python -m scripts.build_prealignment` samples from
-  `data/candidates.db`, excludes every existing pack and lesson puzzle, and
-  writes `data/packs/prealignment.json` plus manifest entries.
 
 ## Visualize (Phase V)
 
@@ -229,7 +212,7 @@ shuffled (not sorted by ascending rating), while ply depth climbs `1, 1, 2, 2, 3
 positions 1–9. Clicking **Show tag** reveals the motif for free. The hub shows
 only band headers with no per-set or post-solve ratings.
 
-All 374 Phase V puzzles are unique against Phases 1–3 and Pre-alignment by
+All 374 Phase V puzzles are unique against Phases 1–3 by
 Lichess ID and normalised FEN, and require source games with enough lead-in
 plies (`>= 3` for V.0, `>= 8` for V.1).
 
@@ -408,7 +391,7 @@ Pages site.
 | Solve percentage | Divide clean solves by scored puzzles. Exclude pending visits and replays. |
 | Average time per correct response | Divide total clean solve time by clean solves. Combine times and counts across sets before dividing. Show a dash when timing is unknown or there are no clean solves. |
 | Lifetime training time | Include active time on unfinished puzzles, failures, replays and notebook practice. Exclude trials and time in hidden tabs. |
-| Elo | Only the first lifetime result on a rated puzzle changes Elo. Learning and Phase V (Visualize) are unrated. Practice uses K = 2 and rated mixed sets and Pre-alignment use K = 24. |
+| Elo | Only the first lifetime result on a rated puzzle changes Elo. Learning and Phase V (Visualize) are unrated. Practice uses K = 2 and rated mixed sets use K = 24. |
 | Notebook recovery | A failure opens or reopens a mistake. Two consecutive independent clean solves clear it, even on the same day. Phase V (Visualize) failures are kept in history, while replaying them inside the Mistake Notebook is TBD (excluded from normal-board drills). |
 
 For example, eight clean solves and two failures complete a ten-puzzle run at
@@ -418,8 +401,8 @@ Retrying either failure can help notebook recovery while the run stays at 80%.
 ### Training runs, resume and replay
 
 - Each drill (`1.2`, `1.3`), Practice track (13 individual tracks plus All
-  Thematic Practice), Apply set, Visualize theme/set (`pv_0:<track>`,
-  `pv_1:<set>`) and optional Pre-alignment set has its own independent run.
+  Thematic Practice), Apply set, or Visualize theme/set (`pv_0:<track>`,
+  `pv_1:<set>`) has its own independent run.
   Phase `1.1` tracks lesson examples.
 - Allow one active run per collection. Navigate in any order. **Skip** leaves
   an unscored puzzle open. **Next** wraps to unfinished puzzles. **Restart**
@@ -559,13 +542,12 @@ Resolution order (later wins): built-in default (`app/features.py`),
 variable.
 
 ```bash
-CTART_FEATURES=prealignment python run.py          # force on (PowerShell: $env:CTART_FEATURES="prealignment")
+CTART_FEATURES=visualize python run.py          # force on (PowerShell: $env:CTART_FEATURES="visualize")
 CTART_FEATURES=visualize=off python run.py         # force off
 ```
 
 | Feature | Default | Controls |
 | --- | --- | --- |
-| `prealignment` | off (`features.toml`: `false`) | `/prealignment`, `/play?pack=pre`, the `pre` puzzle pack, its nav link and home card, and its static pages |
 | `visualize` | code `false` / `features.toml`: `true` | `/visualize`, `/visualize/play`, `pv_0` (50) & `pv_1` (324) packs, sidebar **Visualize** link, Home **Try visualization** button, and static pages (Prototype stays `dev` only) |
 
 To add one, give it a default in `app/features.py`, gate its routes with
@@ -657,12 +639,17 @@ python -m scripts.sample_hf
 # inspect what the sample can support before choosing puzzles
 python -m scripts.audit
 
-# rebuild all three packs + manifest (or pass --part1-only to preserve Parts 2 & 3)
+# Rebuild 2.1, 3.2 and 3.3 plus the manifest. Use --part1-only for 2.1 alone.
 python -m scripts.build_packs
 
-# structural check of the finished packs
+# Validate all four rated packs, including the separately built 3.1 daily sets.
 python -m scripts.validate_packs
 ```
+
+The audit and builder exclude IDs and positions from existing Learning, Daily
+Mixed Sets and Visualize packs. The `--part1-only` option also reserves both
+existing ladders. Run `python -m scripts.build_phase3` to regenerate the daily
+sets from the candidate database and regroup 3.2 and 3.3 in their current order.
 
 The Admin replacement pool is a second, larger uniform sample (470,588 raw rows,
 target 400,000). It excludes the committed packs by ID and normalised FEN, then
@@ -719,6 +706,7 @@ python -m pytest -q -m "browser or not browser"
 
 | Path | What it covers |
 | --- | --- |
+| `tests/test_builders.py` | Seeded sampling, read-only candidate queries, pack exclusions, track matching and rated pack validation. |
 | `tests/test_core.py` | Pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo and two-solve recovery, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, static bundle build, and Python↔JS `packs.py`/`packs.js` parity. |
 | `tests/test_visualize_data.py` | Phase V (`pv_0`/`pv_1`) uniqueness, rating bands, ply schedules, shuffled sets, and full replay legality of every lead-in history. |
 | `tests/browser/` | Extended Playwright Chromium E2E tests (`_helpers.py`, `test_browser_smoke.py`, `test_runs.py`, `test_visualize.py`, `test_board3d.py`, `test_e2e_matrix.py`; excluded by default in `pytest.ini`) across FastAPI and a static site mounted under `/tactics`: strict `pageerror`/`console.error`/HTTP `>= 400` guards, full route crawl, 2D solve & IndexedDB persistence, board rendering, moves, hints, Phase 1 boards, runs, replays, migration, cross-mode imports, failed import rollback, stale writes, recovery, trial isolation, filtered review, grouped sets, Visualize modes/assists/`depth = 0`/tag reveal, theme layouts, mobile viewport checks (`390×844`), and the opt-in 3D board across both runtimes (default 2D/sticky 3D, strict 2D learning chapters, piece sets & themes, real pointer-click solving, orbit, `My View ▾` save/load/flip, capture rings, and arrows/circles). |
@@ -759,7 +747,7 @@ app/                 FastAPI app, templates, static assets
   features.py        feature switches (features.toml + CTART_FEATURES)
   templating.py      shared Jinja2 templates & content-hashed asset version
   routes/            HTTP layer, one router per area
-    pages.py           home, Pre-alignment hub, Phase 2, Phase 3 (3.1–3.3), Visualize, play, review, stats, analysis, settings
+    pages.py           home, Phase 2, Phase 3 (3.1–3.3), Visualize, play, review, stats, analysis, settings
     puzzles.py         /api deck, puzzle, attempt, finish, hint, solution, analysis
     learner.py         /api training snapshot, collections, export, import, reset
     phase1.py          Phase 1 (1.1–1.3) hub, lessons, example API
@@ -767,7 +755,7 @@ app/                 FastAPI app, templates, static assets
     admin_phase1.py    Admin Phase 1 theory & diagram review/editor
   services/          application logic shared by routes
     deck.py            deck building, filters, titles
-    views.py           page view-models (home cards, Pre-alignment, Phase 2, Phase 3 & Phase V sets)
+    views.py           page view-models (home cards, Phase 2, Phase 3 & Phase V sets)
     completion.py      recording solves, skips and reveals
     admin_catalog.py   Admin listing/paging, solution steps, candidate search
     custom_puzzles.py  validation of hand-written FEN puzzles
@@ -796,7 +784,7 @@ app/                 FastAPI app, templates, static assets
     runs.js            shared collection scoring, history and pack aggregation
     training.js        play controller for checkpoints and run choices
     dashboard.js       home, trial, notebook, stats and collection cards
-    board_utils.js     shared cm-chessboard creation, arrows/markers, stepping, 3D proxy
+    board_utils.js     board creation, move input, promotion, annotations, stepping and 3D proxy
     board3d.js         lazy-loaded Three.js WebGL 3D board, themes, pieces & annotations
     settings.js        localStorage preferences (theme, 2D/3D board, piece sets, sound)
     play.js            trainer board controller (incl. legal-move hints)
@@ -807,7 +795,7 @@ app/                 FastAPI app, templates, static assets
     visualize/
       session.js       reusable Visualize rules (0–8 plies, frozen/blind)
       board.js         reusable Visualize board input and replay
-    static_hydrate.js  updates sidebar rating, chapter and Pre-alignment progress
+    static_hydrate.js  updates sidebar rating and chapter progress
     admin.js           Admin puzzle viewer & swap controls
     admin_phase1.js    Admin Phase 1 diagram editor
 tactics/             dataset pipeline & chess helpers
@@ -816,24 +804,25 @@ tactics/             dataset pipeline & chess helpers
   build.py           Part 1–3 assembly and curriculum merge
   candidate_build.py Admin replacement-pool writer
   chess_utils.py     shared UCI/SAN parser and tactical arrow generator
+  candidate_pool.py  read-only candidate queries, track matching and pack exclusions
+  hf_sample.py       uniform sampling for the curriculum and Admin pool
   config.py          paths, tracks, curve, and bounds
   lichess.py         CSV/Parquet row parser, tactic helpers
   models.py          puzzle and selection dataclasses
   packs.py           pack JSON/manifest writers
   phase0.py          Phase 1 65/50/100 sampler from candidates.db
   phase3.py          Phase 3.1 (400k 13-tag daily sets) & 3.2/3.3 set arrangement
-  prealignment.py    Pre-alignment 10×6 rated set sampler
   sampling.py        quota selection with fallbacks
   visualize.py       0–8 ply lead-in extraction and exercise helpers
-scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, build_phase3, build_phase_v, build_prealignment, build_visualize, bake_admin, validate_packs, build_candidates, build_static
-data/packs/          committed puzzle packs (Phase 1.1–1.3, 2.1, 3.1–3.3, Phase V.0–V.1, Pre-alignment) + manifest
+scripts/             download_hf, sample_hf, audit, build_packs, build_phase0, build_phase3, build_phase_v, build_visualize, bake_admin, validate_packs, build_candidates, build_static
+data/packs/          committed puzzle packs (Phase 1.1–1.3, 2.1, 3.1–3.3, Phase V.0–V.1) + manifest
 data/visualize.json  dev-only 65-example Visualize prototype histories
 data/visualize_phase_v.json  verified 0–8 ply Phase V lead-in histories
 data/phase1/chapters/ per-chapter Phase 1.1 theory (`lesson.json`), `notes.md`, screenshots
 data/progress.db     created on first run (gitignored)
 data/candidates.db   optional Admin replacement pool (gitignored)
 data/admin.json      local Admin swaps/pending/custom FENs (gitignored)
-features.toml        feature switches (prealignment off, visualize on)
+features.toml        feature switches (visualize on)
 tests/               test_core.py, test_visualize_data.py, browser/ (_helpers.py, test_browser_smoke.py, test_runs.py, test_visualize.py, test_board3d.py, test_e2e_matrix.py), conftest.py
 ```
 

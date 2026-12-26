@@ -8,13 +8,14 @@ import { Chess } from "../vendor/chess.js";
 import { openDatabase, snapshot, replaceDatabase, erase, commit, saveExample } from "./database.js";
 import {
   ALL_PACKS,
-  K_FACTOR,
-  K_FACTOR_P2,
+  MIXED_VIEW,
+  MODE_TITLES,
   PACK_TITLES,
   SET_PACKS,
   START_RATING,
+  isPhaseV,
+  kFactorFor,
   normalizePack,
-  revealsWhenTried,
   setLabel as packSetLabel,
   showsRating,
   showsThemes,
@@ -31,7 +32,7 @@ if (isStaticMode()) {
     if (
       document.getElementById("trainer") ||
       document.getElementById("visualize-payload") ||
-      ["phase1", "pre"].includes(page) && !document.getElementById("training-view")
+      page === "phase1" && !document.getElementById("training-view")
     )
       stores.push("puzzle_state");
     if (page === "phase1" && !document.getElementById("training-view")) stores.push("phase0_learn_progress");
@@ -317,7 +318,7 @@ async function recordCompletion(puzzle, body, clean) {
   await ensureStores("puzzle_state", "meta");
   const recorded = await commit(body.changes, body.practice_only ? null : {
     puzzle, clean, elapsed:body.elapsed_ms || 0, now:nowIso(),
-    rate:before => Math.round((puzzle.pack === "p2_1" ? K_FACTOR_P2 : K_FACTOR)
+    rate:before => Math.round(kFactorFor(puzzle.pack)
       * (Number(clean) - expectedScore(before, puzzle.rating))),
   });
   if (recorded.state) {
@@ -350,12 +351,9 @@ export function clientPhase1CompletedIds(track) {
 }
 
 export function clientPhase1Summary(meta) {
-
   const activeExamples = Array.isArray(meta?.active_example_ids)
     ? new Set(meta.active_example_ids)
     : null;
-  const activeIds = Array.isArray(meta?.active_ids) ? new Set(meta.active_ids) : null;
-
   const completedByChapter = {};
   let learnCompleted = 0;
   for (const r of data.tables.phase0_learn_progress) {
@@ -366,96 +364,8 @@ export function clientPhase1Summary(meta) {
       learnCompleted += 1;
     }
   }
-  const perPack = {};
-  for (const [pack, total] of Object.entries(meta.phase1_totals || {})) {
-    const rows = data.tables.puzzle_state.filter(
-      (s) => s.pack === pack && (!activeIds || activeIds.has(s.puzzle_id)),
-    );
-    perPack[pack] = {
-      total,
-      attempted: rows.length,
-      solved: rows.filter((s) => s.status === "solved").length,
-      mistakes: rows.filter((s) => s.times_failed && s.recovery_count < 2).length,
-    };
-  }
-  return { learn_completed: learnCompleted, completed_by_chapter: completedByChapter, per_pack: perPack };
+  return { learn_completed: learnCompleted, completed_by_chapter: completedByChapter };
 }
-
-export function clientDashboard(meta) {
-
-  const allStates = data.tables.puzzle_state;
-  const activeIds = Array.isArray(meta?.active_ids) ? new Set(meta.active_ids) : null;
-  const states = activeIds
-    ? allStates.filter((s) => activeIds.has(s.puzzle_id))
-    : allStates;
-  const packTotals = meta.pack_totals || {};
-  const perPack = {};
-  for (const [key, total] of Object.entries(packTotals)) {
-    const rows = states.filter((s) => s.pack === key);
-    perPack[key] = {
-      total,
-      attempted: rows.length,
-      solved: rows.filter((s) => s.status === "solved").length,
-      mistakes: rows.filter((s) => s.times_failed && s.recovery_count < 2).length,
-
-    };
-  }
-  const perTrack = {};
-  for (const s of states) {
-    if (s.pack !== "p2_1" || !s.track) continue;
-    if (!perTrack[s.track]) {
-      perTrack[s.track] = { attempted: 0, solved: 0, mistakes: 0 };
-    }
-    perTrack[s.track].attempted += 1;
-    perTrack[s.track].solved += s.status === "solved" ? 1 : 0;
-    perTrack[s.track].mistakes += s.times_failed && s.recovery_count < 2 ? 1 : 0;
-  }
-  const known = states.filter(s => s.first_result);
-  return {
-    rating:getUserRating(data), per_pack:perPack, per_track:perTrack,
-    solved:states.filter(s => s.status === "solved").length, attempted:states.length,
-    mistakes:states.filter(s => s.times_failed && s.recovery_count < 2).length,
-    resolved:states.filter(s => s.recovery_count === 2).length,
-    accuracy:known.length ? known.filter(s => s.first_result === "solved").length / known.length : null,
-  };
-}
-
-export async function clientPackSets(pack) {
-  await ensureStores("puzzle_state");
-  const packData = await loadStaticPack(pack);
-
-  const states = new Map(data.tables.puzzle_state.map((s) => [s.puzzle_id, s]));
-  const groups = new Map();
-  for (const entry of packData.entries || []) {
-    const setIndex = entry.set_index || 1;
-    let group = groups.get(setIndex);
-    if (!group) {
-      group = {
-        set_index: setIndex,
-        number: setIndex,
-        count: 0,
-        solved: 0,
-        attempted: 0,
-        mistakes: 0,
-      };
-      groups.set(setIndex, group);
-    }
-    group.count += 1;
-    const state = states.get(entry.id);
-    if (state) {
-      group.attempted += 1;
-      if (state.status === "solved") group.solved += 1;
-      if (state.times_failed && state.recovery_count < 2) group.mistakes += 1;
-    }
-  }
-  return [...groups.values()].sort((a, b) => a.set_index - b.set_index);
-}
-
-export async function clientPreSets() {
-  return clientPackSets("pre");
-}
-
-export const clientExportAll = () => snapshot();
 
 async function handleStaticDeck(params) {
   await ensureStores("puzzle_state");
@@ -471,11 +381,11 @@ async function handleStaticDeck(params) {
   let title = "";
   let meta = {};
   if (mode === "mistakes") {
-    title = "Mistake Notebook";
+    title = MODE_TITLES.mistakes;
     const {puzzles} = await fetchStaticJson("/data/training.json");
     const sourceRows = store.tables.puzzle_state.filter(s => Object.hasOwn(puzzles, s.puzzle_id) &&
       s.times_failed && s.recovery_count < 2 &&
-      (!pack ? !s.pack.startsWith("pv_") : s.pack === pack) &&
+      (!pack ? !isPhaseV(s.pack) : s.pack === pack) &&
       (!track || puzzles[s.puzzle_id][1] === track))
       .sort((a,b) => b.times_failed-a.times_failed || b.last_played_at.localeCompare(a.last_played_at));
     for (const row of sourceRows) {
@@ -521,18 +431,17 @@ async function handleStaticDeck(params) {
   const keep = state => mode || filter === "all" || filter === statusOf(state) ||
     (filter === "unsolved" && state?.status !== "solved");
 
-  const visiblePack = pack || "mixed";
+  const visiblePack = pack || MIXED_VIEW;
   const items = [];
   for (const entry of entries) {
     const state = states.get(entry.id) || null;
     if (!keep(state)) continue;
     puzzleCache.set(entry.id, entry);
-    const reveal = Boolean(state) && revealsWhenTried(visiblePack);
-    const showThemes = showsThemes(visiblePack, reveal);
+    const showThemes = showsThemes(visiblePack);
     items.push({
       id: entry.id,
       index: items.length,
-      rating: showsRating(visiblePack, reveal) ? entry.rating : null,
+      rating: showsRating(visiblePack) ? entry.rating : null,
       track: showThemes ? entry.track || null : null,
       subtheme: showThemes ? entry.subtheme || null : null,
       themes: showThemes ? [...(entry.themes || [])].sort() : null,
@@ -573,7 +482,7 @@ async function staticRequest(path, options = {}) {
     const store = data;
     const state = store.tables.puzzle_state.find((s) => s.puzzle_id === puzzleId) || null;
     return {
-      puzzle: publicPuzzle(puzzle, Boolean(state) && revealsWhenTried(puzzle.pack)),
+      puzzle: publicPuzzle(puzzle, false),
       state,
     };
   }

@@ -103,16 +103,17 @@
   {% endif %}
 </section>
 
-<script>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+import { postJson } from "{{ url('/static/js/admin_utils.js') }}?v={{ asset_v }}";
 document.getElementById("publish-btn")?.addEventListener("click", async (e) => {
   const btn = e.currentTarget;
   if (!confirm("Write all Admin swaps, custom puzzles, and notes into the pack JSON files so they can be committed to dev/main?")) return;
   btn.disabled = true;
   btn.textContent = "Publishing…";
   try {
-    const res = await fetch("/api/admin/publish", { method: "POST" });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Publish failed");
+    const data = await postJson("/api/admin/publish", undefined, "Publish failed");
     window.toast(`Baked into ${data.files.join(", ")}`);
     setTimeout(() => location.reload(), 700);
   } catch (err) {

@@ -3,8 +3,6 @@
   color-scheme: dark;
   --bg: #0f1115;
   --bg-2: #13161c;
-  --bg-glow-1: rgba(88, 166, 255, 0.05);
-  --bg-glow-2: rgba(126, 231, 135, 0.04);
   --sidebar-bg: #12151a;
   --panel: #171a21;
   --panel-2: #1e222b;
@@ -26,7 +24,6 @@
   --purple-2: #8b5cf6;
   --yellow: #f2cc60;
   --red: #ff7b72;
-  --orange: #ffa657;
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);

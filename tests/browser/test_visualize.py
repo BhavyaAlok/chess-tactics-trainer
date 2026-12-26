@@ -1,12 +1,9 @@
 """Exercise Phase V hub, V.0, V.1, and prototype modes on FastAPI and static subpath."""
-import http.server
 import re
-import threading
-from functools import partial
 
 import pytest
 
-from scripts.build_static import build_static
+from tests.browser._helpers import serve_static
 
 pytestmark = pytest.mark.browser
 
@@ -17,16 +14,8 @@ def visualize_base(request, tmp_path, monkeypatch, live_server):
         yield live_server, "local"
         return
     monkeypatch.setenv("CTART_FEATURES", "visualize")
-    build_static(tmp_path / "trainer", base_path="/trainer")
-    handler = partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path))
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}/trainer", "static"
-        finally:
-            server.shutdown()
-            thread.join()
+    with serve_static(tmp_path, base_path="/trainer") as base:
+        yield base, "static"
 
 
 def test_visualize_modes(live_server):

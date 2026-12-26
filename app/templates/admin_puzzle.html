@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_play_macros.html" import move_nav %}
 {% block title %}Admin · {{ puzzle.id }}{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -49,14 +50,13 @@
         {{ step.svg | safe }}
       </div>
       {% endfor %}
-      <div class="btn-row admin-board-controls">
-        <button class="btn sm" type="button" id="step-first" title="Start">⏮</button>
-        <button class="btn sm" type="button" id="step-prev" title="Previous">◀</button>
-        <button class="btn sm" type="button" id="step-play" title="Play the line">▶ Play</button>
-        <button class="btn sm" type="button" id="step-next" title="Next">▶</button>
-        <button class="btn sm" type="button" id="step-last" title="End">⏭</button>
+      {% call move_nav("Puzzle moves", [
+        ("step-first", "Start", "⏮"), ("step-prev", "Previous", "◀"),
+        ("step-play", "Play the line", "▶ Play"), ("step-next", "Next", "▶"),
+        ("step-last", "End", "⏭")
+      ], wrapper="btn-row admin-board-controls", button="btn sm", disabled=false) %}
         <span class="badge" id="step-label">Start</span>
-      </div>
+      {% endcall %}
     </div>
 
     <div class="btn-row" style="margin-top:14px">
@@ -76,7 +76,7 @@
     <section class="panel-box">
       <h2>Position</h2>
       <div class="meta-row" style="margin-bottom:12px">
-        <span class="badge {% if pack == 'p2_1' %}green{% elif pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% else %}purple{% endif %}">{{ pack_title }}</span>
+        <span class="badge {{ pack_badge(pack)[0] }}">{{ pack_title }}</span>
         {% if puzzle.swapped_from %}<span class="badge blue">swapped from {{ puzzle.swapped_from }}</span>{% endif %}
         {% if pending %}<span class="badge yellow">pending</span>{% endif %}
       </div>
@@ -250,5 +250,5 @@
 </details>
 
 <script type="application/json" id="admin-step-data">{{ step_data | tojson }}</script>
-<script type="module" src="/static/js/admin.js"></script>
+<script type="module" src="/static/js/admin.js?v={{ asset_v }}"></script>
 {% endblock %}

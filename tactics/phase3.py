@@ -10,17 +10,18 @@ from __future__ import annotations
 
 import json
 import random
-import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .candidate_pool import iter_candidates, reserved_from_packs, track_matches
 from .config import (
     CANDIDATES_DB,
+    MANIFEST_PATH,
     PACK_DIR,
+    PACK_FILES,
     PART1_TRACKS,
-    PREALIGNMENT_PACK_FILE,
+    SCHEMA_VERSION,
     STRICT_QUALITY,
-    Track,
 )
 from .lichess import normalize_fen
 
@@ -47,47 +48,9 @@ PHASE3_LADDER_SET_DESCRIPTION = ", ".join(
 def _matching_track(themes: set[str]) -> str | None:
     """Return the first matching track key from the 13 tracks + subtags, or None."""
     for track in PART1_TRACKS:
-        if track.match == "all":
-            if all(t in themes for t in track.themes):
-                return track.key
-        elif any(t in themes for t in track.themes):
+        if track_matches(track, themes) or any(track_matches(sub, themes) for sub in track.sub_buckets):
             return track.key
-        for sub in track.sub_buckets:
-            if sub.match == "all":
-                if all(t in themes for t in sub.themes):
-                    return track.key
-            elif any(t in themes for t in sub.themes):
-                return track.key
     return None
-
-
-def _strict(row: sqlite3.Row) -> bool:
-    q = STRICT_QUALITY
-    return (
-        row["popularity"] >= q.min_popularity
-        and row["plays"] >= q.min_plays
-        and row["rd"] <= q.max_rd
-    )
-
-
-def _existing_reserved() -> tuple[set[str], set[str]]:
-    ids: set[str] = set()
-    fens: set[str] = set()
-
-    def take(entry: dict) -> None:
-        ids.add(entry["id"])
-        fens.add(normalize_fen(entry["start_fen"]))
-
-    for path in PACK_DIR.glob("*.json"):
-        if path.name in {"manifest.json", "phase3_1.json"}:
-            continue
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        for entry in payload.get("puzzles", []):
-            take(entry)
-        for chapter in payload.get("chapters", []):
-            for example in chapter.get("examples", []):
-                take(example)
-    return ids, fens
 
 
 def arrange_into_ladder_sets(
@@ -122,38 +85,24 @@ def build_phase3_1_pack(
     db_path: Path = CANDIDATES_DB,
     *,
     seed: int = PHASE3_1_SEED,
+    pack_dir: Path = PACK_DIR,
 ) -> tuple[dict, list[dict]]:
     """Sample 1,101 puzzles across 180 random 5/6/7-puzzle ascending sets from candidates.db."""
     if not db_path.exists():
         raise FileNotFoundError(f"Missing candidate DB at {db_path}")
 
-    exclude_ids, exclude_fens = _existing_reserved()
-    con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
-    con.row_factory = sqlite3.Row
-    try:
-        rows = con.execute(
-            "SELECT id, fen, start_fen, moves, solver_moves, rating, rd, "
-            "popularity, plays, game_url, opening_tags FROM candidates "
-            "WHERE rating BETWEEN 1200 AND 2500"
-        ).fetchall()
-        theme_rows = con.execute("SELECT candidate_id, theme FROM candidate_themes").fetchall()
-    finally:
-        con.close()
-
-    themes_map: dict[str, list[str]] = {}
-    for tr in theme_rows:
-        themes_map.setdefault(tr["candidate_id"], []).append(tr["theme"])
-
+    exclude_ids, seen_fens = reserved_from_packs(
+        path for path in pack_dir.glob("*.json")
+        if path.name not in (MANIFEST_PATH.name, PACK_FILES["p3_1"].name)
+    )
     pools: list[list[dict]] = [[] for _ in PHASE3_1_BANDS]
-    seen_fens = set(exclude_fens)
-    for row in rows:
-        if row["id"] in exclude_ids or not _strict(row):
+    for row in iter_candidates(db_path, low=PHASE3_1_BANDS[0][0], high=PHASE3_1_BANDS[-1][1]):
+        if row["id"] in exclude_ids or not STRICT_QUALITY.accepts(row["popularity"], row["plays"], row["rd"]):
             continue
-        solver_moves = row["solver_moves"].split()
+        solver_moves = row["solver_moves"]
         if not solver_moves or len(solver_moves) > PHASE3_1_MAX_SOLVER_MOVES:
             continue
-        themes = themes_map.get(row["id"], [])
-        track_key = _matching_track(set(themes))
+        track_key = _matching_track(set(row["themes"]))
         if track_key is None:
             continue
         nfen = normalize_fen(row["start_fen"])
@@ -167,23 +116,8 @@ def build_phase3_1_pack(
         )
         if band_idx is None:
             continue
-        pools[band_idx].append(
-            {
-                "id": row["id"],
-                "fen": row["fen"],
-                "start_fen": row["start_fen"],
-                "moves": row["moves"].split(),
-                "solver_moves": solver_moves,
-                "rating": rating,
-                "rd": row["rd"],
-                "popularity": row["popularity"],
-                "plays": row["plays"],
-                "themes": sorted(themes),
-                "track": track_key,
-                "game_url": row["game_url"] or "",
-                "opening_tags": row["opening_tags"].split() if row["opening_tags"] else [],
-            }
-        )
+        row["track"] = track_key
+        pools[band_idx].append(row)
 
     rng = random.Random(seed)
     for pool in pools:
@@ -201,10 +135,7 @@ def build_phase3_1_pack(
 
     for set_index, size in enumerate(sizes, start=1):
         band_choices = list(range(len(PHASE3_1_BANDS)))
-        if size == 6:
-            band_choices.append(rng.choice(PHASE3_1_EXTRA_BANDS))
-        elif size == 7:
-            band_choices.extend(rng.sample(PHASE3_1_EXTRA_BANDS, 2))
+        band_choices.extend(rng.sample(PHASE3_1_EXTRA_BANDS, size - len(band_choices)))
 
         chosen: list[dict] = []
         for b_idx in band_choices:
@@ -233,7 +164,7 @@ def build_phase3_1_pack(
         )
 
     payload = {
-        "schema_version": 1,
+        "schema_version": SCHEMA_VERSION,
         "pack": "p3_1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "seed": seed,
@@ -245,64 +176,41 @@ def build_phase3_1_pack(
             "themes_hidden": True,
             "rating_hidden": False,
             "rated": True,
-            "set_sizes": "5–7 (random per set, 180 sets)",
-            "source": "candidates.db (13 tracks + subtags)",
+            "set_sizes": f"{min(sizes)}–{max(sizes)} (random per set, {len(sizes)} sets)",
+            "source": f"{db_path.name} ({len(PART1_TRACKS)} tracks + subtags)",
         },
         "puzzles": puzzles,
     }
     return payload, set_summaries
 
 
+def ladder_pack(key: str, payload: dict) -> dict:
+    """Apply the same set layout to newly selected and previously saved ladders."""
+    puzzles, sets = arrange_into_ladder_sets(payload["puzzles"])
+    for item in puzzles:
+        item["pack"] = key
+    meta = {
+        **payload.get("meta", {}),
+        "count": len(puzzles),
+        "sets": len(sets),
+        "set_groups": PHASE3_LADDER_SET_DESCRIPTION,
+    }
+    return {**payload, "pack": key, "meta": meta, "puzzles": puzzles}
+
+
 def build_all(pack_dir: Path = PACK_DIR) -> dict:
     """Build Phase 3.1 and regroup the existing Phase 3.2 and 3.3 packs."""
-    p2_src = pack_dir / "phase3_2.json"
-    if not p2_src.exists():
-        p2_src = pack_dir / "part2.json"
-    p3_src = pack_dir / "phase3_3.json"
-    if not p3_src.exists():
-        p3_src = pack_dir / "part3.json"
+    outputs = {}
+    for key, legacy_name in (("p3_2", "part2.json"), ("p3_3", "part3.json")):
+        path = pack_dir / PACK_FILES[key].name
+        source = path if path.exists() else pack_dir / legacy_name
+        payload = json.loads(source.read_text(encoding="utf-8"))
+        outputs[key] = ladder_pack(key, payload)
 
-    p2_payload = json.loads(p2_src.read_text(encoding="utf-8"))
-    p3_payload = json.loads(p3_src.read_text(encoding="utf-8"))
-
-    p2_arranged, p2_sets = arrange_into_ladder_sets(p2_payload["puzzles"])
-    for item in p2_arranged:
-        item["pack"] = "p3_2"
-    p2_out = {
-        **p2_payload,
-        "pack": "p3_2",
-        "meta": {
-            **p2_payload.get("meta", {}),
-            "count": len(p2_arranged),
-            "sets": len(p2_sets),
-            "set_groups": PHASE3_LADDER_SET_DESCRIPTION,
-        },
-        "puzzles": p2_arranged,
-    }
-
-    p3_arranged, p3_sets = arrange_into_ladder_sets(p3_payload["puzzles"])
-    for item in p3_arranged:
-        item["pack"] = "p3_3"
-    p3_out = {
-        **p3_payload,
-        "pack": "p3_3",
-        "meta": {
-            **p3_payload.get("meta", {}),
-            "count": len(p3_arranged),
-            "sets": len(p3_sets),
-            "set_groups": PHASE3_LADDER_SET_DESCRIPTION,
-        },
-        "puzzles": p3_arranged,
-    }
-
-    (pack_dir / "phase3_2.json").write_text(json.dumps(p2_out, indent=1), encoding="utf-8")
-    (pack_dir / "phase3_3.json").write_text(json.dumps(p3_out, indent=1), encoding="utf-8")
-
-    p31_out, p31_sets = build_phase3_1_pack()
-    (pack_dir / "phase3_1.json").write_text(json.dumps(p31_out, indent=1), encoding="utf-8")
-
+    outputs["p3_1"], _ = build_phase3_1_pack(pack_dir=pack_dir)
+    for key, payload in outputs.items():
+        (pack_dir / PACK_FILES[key].name).write_text(json.dumps(payload, indent=1), encoding="utf-8")
     return {
-        "p3_1": {"count": len(p31_out["puzzles"]), "sets": len(p31_sets)},
-        "p3_2": {"count": len(p2_arranged), "sets": len(p2_sets)},
-        "p3_3": {"count": len(p3_arranged), "sets": len(p3_sets)},
+        key: {"count": payload["meta"]["count"], "sets": payload["meta"]["sets"]}
+        for key, payload in outputs.items()
     }

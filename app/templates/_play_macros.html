@@ -1,0 +1,96 @@
+{# Shared trainer markup & inline SVG icons for play.html, visualize.html, and phase1_lesson.html #}
+
+{% macro run_choice_dialog() %}
+<dialog id="run-choice" class="panel-box">
+  <form method="dialog">
+    <p class="eyebrow">Completed collection</p>
+    <h2 id="choice-title"></h2>
+    <p id="choice-last"></p>
+    <p id="choice-best"></p>
+    <p class="small muted" id="choice-parent"></p>
+    <p class="small">Free practice leaves run scores and times unchanged.</p>
+    <div class="btn-row"><button class="btn primary" value="start" id="start-run">New run</button>
+    <button class="btn" value="free" id="free-play">Free practice</button></div>
+  </form>
+</dialog>
+{% endmacro %}
+
+{% macro play_mobile_head(back_id, back_href, title_id, title_text, count_id, tools_id) %}
+<div class="play-mobile-head" aria-hidden="false">
+  <a class="btn sm ghost play-back-mobile" id="{{ back_id }}" aria-label="Back" href="{{ back_href }}">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6 6-6-6 6-6"/></svg>
+  </a>
+  <span class="play-mobile-title" id="{{ title_id }}">{{ title_text }}</span>
+  <span class="play-mobile-count tiny muted" id="{{ count_id }}"></span>
+  <div class="play-mobile-tools" id="{{ tools_id }}"></div>
+</div>
+{% endmacro %}
+
+{% macro promotion_dialog(id='promotion', with_glyphs=true) %}
+<div class="promotion hidden" id="{{ id }}">
+  <div class="box">
+    {% if with_glyphs %}
+    <button type="button" data-promo="q" title="Queen">♕</button>
+    <button type="button" data-promo="r" title="Rook">♖</button>
+    <button type="button" data-promo="b" title="Bishop">♗</button>
+    <button type="button" data-promo="n" title="Knight">♘</button>
+    {% else %}
+    {% for piece in ['q','r','b','n'] %}<button data-promo="{{ piece }}"></button>{% endfor %}
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro move_nav(aria_label, items, wrapper="move-nav", button="btn sm ghost", disabled=true) %}
+<div class="{{ wrapper }}" aria-label="{{ aria_label }}">
+  {% for id, title, icon in items %}
+  <button class="{{ button }}" id="{{ id }}" type="button" title="{{ title }}"{% if disabled %} disabled{% endif %}>{{ icon }}</button>
+  {% endfor %}
+  {% if caller is defined %}{{ caller() }}{% endif %}
+</div>
+{% endmacro %}
+
+{% macro analyze_menu(hint_text) %}
+<div class="analysis">
+  <button class="btn sm" id="analysis-btn" type="button" aria-expanded="false">Analyze ↗</button>
+  <div class="analysis-panel hidden" id="analysis-panel">
+    <a id="analysis-lichess" target="_blank" rel="noopener noreferrer">Lichess board <span class="mono tiny">↗</span></a>
+    <a id="analysis-lichess-pgn" target="_blank" rel="noopener noreferrer">Lichess with moves <span class="mono tiny">↗</span></a>
+    <a id="analysis-chesscom" target="_blank" rel="noopener noreferrer">Chess.com board <span class="mono tiny">↗</span></a>
+    <button type="button" id="analysis-copy-fen">Copy FEN</button>
+    <span class="hint-line">{{ hint_text }}</span>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro icon_fullscreen(btn_id) %}
+<button class="btn sm play-icon-btn" id="{{ btn_id }}" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen">
+  <svg class="ico-expand" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+  <svg class="ico-compress" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+</button>
+{% endmacro %}
+
+{% macro icon_menu_btn(btn_id, menu_id) %}
+<button class="btn sm play-icon-btn" id="{{ btn_id }}" type="button" aria-expanded="false" aria-controls="{{ menu_id }}" aria-label="Set menu" title="Set menu &amp; actions">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+</button>
+{% endmacro %}
+
+{% macro icon_settings_btn(btn_id, menu_id) %}
+<button class="btn sm play-icon-btn" id="{{ btn_id }}" type="button" aria-expanded="false" aria-controls="{{ menu_id }}" aria-label="Board settings" title="Board settings">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.68.26 1.13.92 1.13 1.65v.01c0 .73-.45 1.39-1.13 1.65z"/></svg>
+</button>
+{% endmacro %}
+
+{% macro drawer_close_btn() %}
+<button class="btn sm ghost play-drawer-close" id="play-drawer-close" type="button" aria-label="Close details">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+</button>
+{% endmacro %}
+
+{% macro drawer_peek(cta) %}
+<button class="play-drawer-peek" id="play-drawer-peek" type="button" aria-expanded="false" aria-controls="play-panel">
+  <span class="play-peek-main" id="play-peek-text">Loading…</span>
+  <span class="play-peek-cta">{{ cta }}</span>
+</button>
+{% endmacro %}

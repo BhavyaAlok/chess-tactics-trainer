@@ -1,3 +1,4 @@
+import { HISTORY_CAP, START_RATING, isRated } from "./packs.js";
 import { project } from "./runs.js";
 
 // Browser persistence. No live database changes until an entire transaction commits.
@@ -146,7 +147,7 @@ export async function replaceDatabase(payload, normalize, onlyEmpty = false) {
     const validResult = v => ["solved","total","elapsed_ms"].every(k => Number.isInteger(v?.[k]));
     if (!d || typeof r.key !== "string" || !Number.isInteger(r.revision) || r.revision < 0 ||
         typeof d.title !== "string" || !Number.isInteger(d.lifetime_ms) || d.lifetime_ms < 0 ||
-        !Number.isInteger(d.count) || !Array.isArray(d.history) || d.history.length !== Math.min(7,d.count) ||
+        !Number.isInteger(d.count) || !Array.isArray(d.history) || d.history.length !== Math.min(HISTORY_CAP,d.count) ||
         d.history.some(v => !validResult(v) || typeof v.completed_at !== "string" || !Number.isInteger(v.number)))
       throw Error("Invalid collection");
     const a = d.active;
@@ -210,8 +211,8 @@ export async function commit(changes, outcome) {
       recovery_count:clean && failures ? Math.min(2, old.recovery_count + 1) : 0,
     };
     table("puzzle_state").put(state);
-    const before = Number((await request(table("meta").get("user_rating")))?.value || 1500);
-    const rated = !old && !puzzle.pack.startsWith("p1_") && !puzzle.pack.startsWith("pv_");
+    const before = Number((await request(table("meta").get("user_rating")))?.value || START_RATING);
+    const rated = !old && isRated(puzzle.pack);
     const delta = rated ? rate(before) : 0;
     const after = Math.max(400, Math.min(3000, before + delta));
     if (rated) {

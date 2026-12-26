@@ -6,14 +6,10 @@ without coupling to CSS details or internal JS symbols.
 """
 from __future__ import annotations
 
-import http.server
-import socket
-import threading
-
 import chess
 import pytest
 
-from scripts.build_static import build_static
+from tests.browser._helpers import click_2d_move, serve_static, track_errors
 
 pytestmark = pytest.mark.browser
 
@@ -28,26 +24,9 @@ def browser_page(live_server):
         browser.close()
 
 
-def _track_errors(page) -> list[str]:
-    errors: list[str] = []
-    page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
-    page.on(
-        "console",
-        lambda msg: errors.append(f"console.{msg.type}: {msg.text}")
-        if msg.type == "error"
-        else None,
-    )
-    return errors
-
-
-def _click_move(page, uci: str) -> None:
-    page.locator(f'#board [data-square="{uci[:2]}"]').first.click()
-    page.locator(f'#board [data-square="{uci[2:4]}"]').first.click()
-
-
 def test_board_renders_pieces_load_and_moves_are_captured(browser_page, live_server, http):
     page = browser_page
-    errors = _track_errors(page)
+    errors = track_errors(page)
 
     with page.expect_response(lambda r: "/api/puzzle/" in r.url and r.status == 200) as p_resp:
         page.goto(f"{live_server}/play?pack=p2_1&track=mate_in_1")
@@ -80,7 +59,7 @@ def test_board_renders_pieces_load_and_moves_are_captured(browser_page, live_ser
     assert wrong_uci is not None
 
     with page.expect_response(lambda r: "/api/attempt" in r.url and r.status == 200):
-        _click_move(page, wrong_uci)
+        click_2d_move(page, wrong_uci)
     page.locator("#feedback").filter(has_text="Not the best move").wait_for(timeout=5000)
     page.wait_for_timeout(150)
     assert page.locator("#next-btn").is_hidden()
@@ -89,11 +68,7 @@ def test_board_renders_pieces_load_and_moves_are_captured(browser_page, live_ser
     for ply in range(0, len(moves), 2):
         uci = moves[ply]["uci"]
         with page.expect_response(lambda r: "/api/attempt" in r.url and r.status == 200):
-            _click_move(page, uci)
-            if len(uci) == 5:
-                promo = page.locator(f'#promotion [data-promo="{uci[4]}"]')
-                if promo.is_visible():
-                    promo.click()
+            click_2d_move(page, uci)
         if ply + 2 < len(moves):
             page.locator("#feedback").filter(has_text="Your move.").wait_for(timeout=5000)
             page.wait_for_timeout(150)
@@ -108,9 +83,9 @@ def test_board_renders_pieces_load_and_moves_are_captured(browser_page, live_ser
     assert not errors, errors
 
 
-def test_hint_button_and_phase0_board_render(browser_page, live_server):
+def test_hint_and_phase1_example_reset(browser_page, live_server, http):
     page = browser_page
-    errors = _track_errors(page)
+    errors = track_errors(page)
 
     page.goto(f"{live_server}/play?pack=p3_2&set=1")
     page.locator("#board svg.cm-chessboard").wait_for(state="visible", timeout=10000)
@@ -118,33 +93,49 @@ def test_hint_button_and_phase0_board_render(browser_page, live_server):
         page.locator("#hint-btn").click()
 
     page.goto(f"{live_server}/phase1/mate_in_1")
-    page.locator("svg.cm-chessboard").first.wait_for(state="visible", timeout=10000)
-    assert page.locator("svg.cm-chessboard .pieces use, svg.cm-chessboard [data-piece]").count() >= 2
+    card = page.locator("#example-1")
+    card.locator("svg.cm-chessboard").wait_for(state="visible")
+    example_id = card.get_attribute("data-ex-id")
+    solution = http.get("/api/phase1/solution", params={"example_id": example_id}).json()
+    for attempt in range(2):
+        if attempt:
+            card.get_by_role("button", name="Reset").click()
+            card.locator(".feedback.info").wait_for()
+        click_2d_move(page, solution["moves"][0]["uci"], board="#ex-board-0", promotion="#ex-promo-0")
+        card.locator(".feedback.ok").wait_for(timeout=5000)
+        assert "is-done" in card.get_attribute("class").split()
+    assert not errors, errors
+
+
+def test_admin_move_navigation_and_lesson_editor(browser_page, live_server, http):
+    page = browser_page
+    errors = track_errors(page)
+    puzzle = http.get("/api/deck", params={"pack": "p2_1", "track": "mate_in_1"}).json()["items"][0]
+    page.goto(f"{live_server}/admin/puzzle/{puzzle['id']}")
+    page.locator("#step-next").click()
+    assert page.locator("#step-label").inner_text().startswith("Move 1 /")
+    page.locator("#step-first").click()
+    assert page.locator("#step-label").inner_text() == "Start"
+
+    # Exercise the save handler without writing a real chapter file.
+    page.goto(f"{live_server}/admin/phase1/mate_in_1")
+    page.locator("#add-concept-btn").click()
+    editor = page.locator(".js-lichess-edit").last
+    assert editor.get_attribute("href").startswith("https://lichess.org/editor/")
+    endpoint = "**/api/admin/phase1/mate_in_1/theory"
+    page.route(endpoint, lambda route: route.fulfill(json={"ok": True}))
+    try:
+        page.locator("#theory-form button").click()
+        page.locator("#toast").filter(has_text="Theory saved").wait_for(timeout=5000)
+    finally:
+        page.unroute(endpoint)
     assert not errors, errors
 
 
 def test_static_dist_bundle_renders_and_captures_move(browser_page, tmp_path):
-    out_dir = tmp_path / "dist"
-    build_static(out_dir)
-
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-
-    class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, directory=str(out_dir), **kwargs)
-
-        def log_message(self, format, *args):  # noqa: A002
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), _QuietHandler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        base = f"http://127.0.0.1:{port}"
+    with serve_static(tmp_path / "dist", base_path="") as base:
         page = browser_page
-        errors = _track_errors(page)
+        errors = track_errors(page)
 
         page.goto(f"{base}/")
         page.locator("[data-home-card='phase3']").wait_for(state="visible", timeout=10000)
@@ -175,6 +166,3 @@ def test_static_dist_bundle_renders_and_captures_move(browser_page, tmp_path):
         assert page.locator("#rev-stat-mistakes").inner_text() == "0"
         assert page.locator("#rev-stat-due").count() == 0
         assert not errors, errors
-    finally:
-        server.shutdown()
-        server.server_close()

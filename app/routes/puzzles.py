@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from app import progress
 from app.content import admin_state
 from app.deps import puzzle_or_404, rule_errors
-from app.domain import game, packs
+from app.domain import game
 from app.domain.public import public_puzzle
 from app.services import completion, deck
 
@@ -34,9 +34,8 @@ def api_deck(
 def api_puzzle(puzzle: dict = Depends(puzzle_or_404)):
     note = admin_state.note_for(puzzle)
     state = progress.get_state(puzzle["id"])
-    reveal = state is not None and packs.reveals_when_tried(puzzle["pack"])
     return {
-        "puzzle": public_puzzle(puzzle, reveal=reveal, note=note),
+        "puzzle": public_puzzle(puzzle, note=note),
         "state": state,
     }
 
@@ -46,13 +45,16 @@ class TrainingIn(BaseModel):
     practice_only: bool = False
 
 
-class AttemptIn(TrainingIn):
+class PuzzleStatsIn(TrainingIn):
     puzzle_id: str
-    uci: str
-    ply: int = Field(0, ge=0)
     elapsed_ms: int = Field(0, ge=0)
     hints: int = Field(0, ge=0)
     wrong_moves: int = Field(0, ge=0)
+
+
+class AttemptIn(PuzzleStatsIn):
+    uci: str
+    ply: int = Field(0, ge=0)
 
 
 @router.post("/attempt")
@@ -73,13 +75,8 @@ def api_attempt(body: AttemptIn):
     return response
 
 
-class FinishIn(TrainingIn):
-    puzzle_id: str
+class FinishIn(PuzzleStatsIn):
     result: str = "revealed"
-    elapsed_ms: int = Field(0, ge=0)
-    hints: int = Field(0, ge=0)
-    wrong_moves: int = Field(0, ge=0)
-    ply: int = Field(0, ge=0)
 
 
 @router.post("/finish")

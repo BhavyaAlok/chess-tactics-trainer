@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from . import progress
 from .content.store import store
 from .routes import admin, admin_phase1, learner, pages, phase1, puzzles
-from .templating import APP_DIR, ASSET_VERSION, templates
+from .templating import APP_DIR
 
 ROUTERS = (
     pages.router,
@@ -44,8 +44,6 @@ def create_app() -> FastAPI:
         return response
 
     app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
-    app.state.templates = templates
-    app.state.asset_v = ASSET_VERSION
     for router in ROUTERS:
         app.include_router(router)
     return app

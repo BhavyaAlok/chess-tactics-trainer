@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from app.content.store import store
 from app.deps import require_admin
+from app.domain.game import orientation as board_orientation
 from app.services import admin_catalog
 from app.templating import render
 from tactics.chess_utils import parse_move_tokens
@@ -99,21 +100,21 @@ def legacy_admin_phase0_track_redirect(track: str):
     return RedirectResponse(f"/admin/phase1/{track}", status_code=307)
 
 
+def _chapter_images(chapter_dir: Path) -> list[str]:
+    if not chapter_dir.exists():
+        return []
+    return sorted(
+        p.name for p in chapter_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS
+    )
+
+
 @router.get("/admin/phase1", response_class=HTMLResponse)
 def admin_phase1_home(request: Request):
     rows = []
     for ch in store.phase1_chapters():
         track = ch["track"]
         chapter_dir = PHASE1_CHAPTERS_DIR / track
-        images = (
-            sorted(
-                p.name
-                for p in chapter_dir.iterdir()
-                if p.is_file() and p.suffix.lower() in IMAGE_EXTS
-            )
-            if chapter_dir.exists()
-            else []
-        )
+        images = _chapter_images(chapter_dir)
         concepts = ch.get("concepts", [])
         approved = sum(1 for c in concepts if c.get("status") == "approved")
         rows.append(
@@ -143,16 +144,8 @@ def admin_phase1_chapter(request: Request, track: str):
     chapter = store.phase1_chapter(track)
     if not chapter:
         raise HTTPException(404, "unknown Phase 1 chapter")
-    chapter_dir = PHASE1_CHAPTERS_DIR / track
-    images = (
-        sorted(
-            p.name
-            for p in chapter_dir.iterdir()
-            if p.is_file() and p.suffix.lower() in IMAGE_EXTS
-        )
-        if chapter_dir.exists()
-        else []
-    )
+    chapter_dir = _phase1_dir(track)
+    images = _chapter_images(chapter_dir)
     notes_path = chapter_dir / "notes.md"
     notes_text = notes_path.read_text(encoding="utf-8") if notes_path.exists() else ""
     chapters = store.phase1_chapters()
@@ -240,9 +233,7 @@ def admin_phase1_save_concept(track: str, body: Phase1ConceptIn):
 
     status = body.status if body.status in ("draft", "approved") else "draft"
     orientation = (
-        body.orientation
-        if body.orientation in ("w", "b")
-        else ("w" if board.turn == chess.WHITE else "b")
+        body.orientation if body.orientation in ("w", "b") else board_orientation(fen)
     )
     data = _load_or_seed_chapter_json(track)
     concepts = list(data.get("concepts", []))

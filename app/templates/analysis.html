@@ -45,24 +45,30 @@
       </tr>
     </thead>
     <tbody>
-      {% for r in report.rows %}
-      <tr>
-        <td class="mono muted">#{{ r.priority }}</td>
+      {% set other = report.other %}
+      {% set show_other = other.all_packs_priority or other.sample_priority or other.candidates_priority %}
+      {% for r in report.rows + ([other] if show_other else []) %}
+      {% set categorized = r.priority is not none %}
+      <tr{% if not categorized %} style="border-top: 1px solid var(--line)"{% endif %}>
+        <td class="mono muted">{{ '#' ~ r.priority if categorized else '—' }}</td>
         <td>
+          {% if categorized %}
           <a href="{{ url('/play?pack=p2_1&track=' ~ r.key) }}" style="font-weight:600">{{ r.label }}</a>
           <div class="theme-list" style="margin-top:4px">
             {% for t in r.themes %}<span class="theme">{{ t }}</span>{% endfor %}
           </div>
+          {% else %}
+          <b>{{ r.label }}</b>
+          {% endif %}
         </td>
         <td class="num">{{ r.p1_assigned }}</td>
         <td class="num">
+          {% if categorized %}
           <b>{{ r.p1_priority }}</b>
           <span class="tiny muted">({{ r.p1_pct | round(1) }}%)</span>
+          {% else %}{{ r.p1_priority }}{% endif %}
         </td>
-        <td class="num muted">{{ r.p1_bands[0] }}</td>
-        <td class="num muted">{{ r.p1_bands[1] }}</td>
-        <td class="num muted">{{ r.p1_bands[2] }}</td>
-        <td class="num muted">{{ r.p1_bands[3] }}</td>
+        {% for count in r.p1_bands %}<td class="num muted">{{ count }}</td>{% endfor %}
         <td class="num">{{ r.all_packs_priority }}</td>
         <td class="num">
           {% if r.sample_priority is not none %}
@@ -78,31 +84,6 @@
         </td>
       </tr>
       {% endfor %}
-      {% if report.other.all_packs_priority or (report.other.sample_priority or 0) or (report.other.candidates_priority or 0) %}
-      <tr style="border-top: 1px solid var(--line)">
-        <td class="mono muted">—</td>
-        <td><b>{{ report.other.label }}</b></td>
-        <td class="num">{{ report.other.p1_assigned }}</td>
-        <td class="num">{{ report.other.p1_priority }}</td>
-        <td class="num muted">{{ report.other.p1_bands[0] }}</td>
-        <td class="num muted">{{ report.other.p1_bands[1] }}</td>
-        <td class="num muted">{{ report.other.p1_bands[2] }}</td>
-        <td class="num muted">{{ report.other.p1_bands[3] }}</td>
-        <td class="num">{{ report.other.all_packs_priority }}</td>
-        <td class="num">
-          {% if report.other.sample_priority is not none %}
-            {{ "{:,}".format(report.other.sample_priority) }}
-            <span class="tiny muted">({{ report.other.sample_pct | round(1) }}%)</span>
-          {% else %}—{% endif %}
-        </td>
-        <td class="num">
-          {% if report.other.candidates_priority is not none %}
-            <b>{{ "{:,}".format(report.other.candidates_priority) }}</b>
-            <span class="tiny muted">({{ report.other.candidates_pct | round(1) }}%)</span>
-          {% else %}—{% endif %}
-        </td>
-      </tr>
-      {% endif %}
     </tbody>
     <tfoot>
       <tr style="border-top: 2px solid var(--line); font-weight: 700">

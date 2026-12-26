@@ -11,7 +11,7 @@
       </a>
       <a class="btn" href="{{ url('/stats') }}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 15l5-6 4 3 6-8M15 4h6v6"/></svg>
-        <span>Progress<small id="home-rating-value">{{ d.rating }} Elo ↗</small></span>
+        <span>Progress<small id="home-rating-value">{{ rating }} Elo ↗</small></span>
       </a>
       {% if features.visualize %}
       <a class="btn" href="{{ url('/visualize') }}">

@@ -9,7 +9,7 @@ from .connection import fetch_all
 from .repository import all_states, phase1_completed_map, user_rating, get_meta
 
 
-def _is_open_mistake(state: dict) -> bool:
+def is_open_mistake(state: dict) -> bool:
     return state["times_failed"] > 0 and state["recovery_count"] < 2
 
 
@@ -18,7 +18,7 @@ def _counts(rows: Iterable[dict]) -> dict[str, int]:
     return {
         "attempted": len(rows),
         "solved": sum(1 for s in rows if s["status"] == "solved"),
-        "mistakes": sum(1 for s in rows if _is_open_mistake(s)),
+        "mistakes": sum(1 for s in rows if is_open_mistake(s)),
     }
 
 
@@ -49,7 +49,7 @@ def summarize_states(
         )
         bucket["attempted"] += 1
         bucket["solved"] += int(bool(state["status"] == "solved"))
-        bucket["mistakes"] += int(_is_open_mistake(state))
+        bucket["mistakes"] += int(is_open_mistake(state))
     return {
         **_counts(rows),
         "accuracy": sum(s["first_result"] == "solved" for s in known) / len(known) if known else None,

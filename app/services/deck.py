@@ -65,14 +65,7 @@ def heading(
         set_no = resolve_set(pack, set_no)
         sets = store.pack_sets(pack)
         info = next((s for s in sets if s["set_index"] == set_no), {"count": 0})
-        if pack == packs.PRE:
-            limit = store.meta(packs.PRE).get("time_limit_seconds", 600)
-            subtitle = (
-                f"Rated set {set_no} of {len(sets)} · {info['count']} puzzles · "
-                f"{limit // 60}:00 per puzzle."
-            )
-        else:
-            subtitle = f"Set {set_no} of {len(sets)} · {info['count']} puzzles"
+        subtitle = f"Set {set_no} of {len(sets)} · {info['count']} puzzles"
         return deck_title(pack, track, set_no), subtitle, set_no
     return deck_title(pack, track), packs.PACK_SUBTITLES[pack], None
 
@@ -86,12 +79,11 @@ def matches_filter(state, name):
 
 
 def _deck_item(entry: dict, index: int, state: dict | None, visible: str) -> dict:
-    reveal = state is not None and packs.reveals_when_tried(visible)
-    show_themes = packs.shows_themes(visible, reveal=reveal)
+    show_themes = packs.shows_themes(visible)
     return {
         "id": entry["id"],
         "index": index,
-        "rating": entry["rating"] if packs.shows_rating(visible, reveal=reveal) else None,
+        "rating": entry["rating"] if packs.shows_rating(visible) else None,
         "track": entry.get("track") if show_themes else None,
         "subtheme": entry.get("subtheme") if show_themes else None,
         "themes": sorted(entry.get("themes") or []) if show_themes else None,

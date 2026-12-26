@@ -177,10 +177,6 @@
 @media (max-width:380px) {
   .app:has(.training) .sidebar-foot { display:none; }
 }
-.trainer-side { display:flex; flex-direction:column; gap:12px; min-width:0; }
-.trainer-controls { gap:8px; flex-wrap:wrap; align-items:center; }
-.trainer-controls .analysis-panel { bottom:calc(100% + 6px); top:auto; }
-.play-head-tools .timer { font-size: 20px; }
 .turn-banner.turn-bar.has-after { display:grid; grid-template-columns:1fr auto 1fr; row-gap:5px; padding-block:8px; }
 .turn-banner.turn-bar.has-after .turn-after { grid-column:1 / -1; grid-row:2; }
 .turn-banner.turn-bar .turn-after { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px 10px; font-size:15px; font-weight:700; text-align:center; letter-spacing:.01em; opacity:.95; width:100%; line-height:1.4; }
@@ -215,9 +211,6 @@
 .vdemo-dialog { color:var(--text); background:var(--panel); border:2px solid var(--line); border-radius:var(--radius); width:min(1020px,96vw); max-height:95vh; padding:22px; overflow:auto; }
 .vdemo-dialog::backdrop { background:#16141b80; }
 .vdemo-lead { font-size:15px; line-height:1.45; color:var(--text); margin:8px 0 0; }
-.v-feedback-row { display:flex; gap:8px; align-items:stretch; }
-.v-feedback-row .feedback { flex:1; min-width:0; display:flex; align-items:center; margin:0; }
-.v-feedback-row .v-howto-btn { flex:none; white-space:nowrap; }
 @media (max-width:680px) {
   .vdemo-boards { gap:8px; }
   .vdemo-pane-label { font-size:11px; }

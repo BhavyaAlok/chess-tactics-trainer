@@ -23,7 +23,6 @@ from tactics.config import (
     PHASE1_LEARN_FILE,
     PHASE1_PACK_FILES,
     PHASE_V_PACK_FILES,
-    PREALIGNMENT_PACK_FILE,
     PV_HISTORIES_FILE,
 )
 
@@ -37,10 +36,26 @@ SLOT_FIELDS = (
     "deck_index",
     "set_index",
     "set_position",
-    "pre_index",
     "target_rating",
     "subtheme",
 )
+
+
+def sort_key(pack: str, entry: dict, track: str | None = None) -> tuple:
+    """Shared deterministic sort order for pack entries (used by store & admin)."""
+    if pack in pack_rules.SET_PACKS:
+        return (entry.get("set_index", 0), entry.get("set_position", 0))
+    if pack in (pack_rules.P2_1, pack_rules.PV_0) and track and track != "all":
+        return (entry.get("track_index", 0),)
+    field_name = pack_rules.ORDER_FIELD.get(pack)
+    return (entry.get(field_name, 0),) if field_name else (0,)
+
+
+def lookup_replacement(new_id: str | None) -> dict | None:
+    """Resolve an Admin swap target from custom FEN puzzles or the candidate pool."""
+    if not new_id:
+        return None
+    return admin_state.get_custom(new_id) or candidates.get(new_id)
 
 
 @dataclass
@@ -72,16 +87,12 @@ class PackStore:
         self.pv_histories.clear()
         for key, path in PACK_FILES.items():
             if not path.exists():
-                raise FileNotFoundError(
-                    f"Missing pack {path}. Run: python -m scripts.build_packs"
-                )
+                raise FileNotFoundError(f"Missing pack file: {path}")
             self._read_pack(key, path)
         for key, path in PHASE1_PACK_FILES.items():
             if path.exists():
                 self._read_pack(key, path)
-        if PREALIGNMENT_PACK_FILE.exists() and features.enabled(features.PREALIGNMENT):
-            self._read_pack(pack_rules.PRE, PREALIGNMENT_PACK_FILE)
-        if features.enabled("visualize"):
+        if features.enabled(features.VISUALIZE):
             for key, path in PHASE_V_PACK_FILES.items():
                 if path.exists():
                     self._read_pack(key, path)
@@ -155,11 +166,7 @@ class PackStore:
                 # puzzle after it has been swapped out.
                 self.by_id[entry["id"]] = entry
                 new_id = pack_swaps.get(entry["id"])
-                replacement = (
-                    admin_state.get_custom(new_id) or candidates.get(new_id)
-                    if new_id
-                    else None
-                )
+                replacement = lookup_replacement(new_id)
                 if (
                     replacement is not None
                     and replacement["id"] not in reserved
@@ -170,7 +177,6 @@ class PackStore:
                     self.by_id[swapped["id"]] = swapped
                 else:
                     effective.append(entry)
-                    self.effective_by_id[entry["id"]] = entry
             self.packs[key]["puzzles"] = effective
             for entry in effective:
                 self.effective_by_id[entry["id"]] = entry
@@ -182,12 +188,7 @@ class PackStore:
         for chapter in self.learn_chapters:
             effective: list[dict] = []
             for slot in self.learn_originals.get(chapter["track"], []):
-                new_id = swaps.get(slot["id"])
-                replacement = (
-                    admin_state.get_custom(new_id) or candidates.get(new_id)
-                    if new_id
-                    else None
-                )
+                replacement = lookup_replacement(swaps.get(slot["id"]))
                 if (
                     replacement is not None
                     and replacement["id"] not in taken
@@ -266,19 +267,13 @@ class PackStore:
     ) -> list[dict]:
         entries = self.entries(pack)
         if pack in pack_rules.SET_PACKS:
-            entries = sorted(
-                entries, key=lambda p: (p.get("set_index", 0), p.get("set_position", 0))
-            )
+            entries = sorted(entries, key=lambda p: sort_key(pack, p))
             if set_no is not None:
                 entries = [p for p in entries if p.get("set_index") == set_no]
             return entries
         if pack in (pack_rules.P2_1, pack_rules.PV_0) and track and track != "all":
             entries = [p for p in entries if p.get("track") == track]
-            return sorted(entries, key=lambda p: p.get("track_index", 0))
-        field_name = pack_rules.ORDER_FIELD.get(pack)
-        if field_name is None:
-            return entries
-        return sorted(entries, key=lambda p: p.get(field_name, 0))
+        return sorted(entries, key=lambda p: sort_key(pack, p, track))
 
     def pack_sets(self, pack: str) -> list[dict]:
         """Per-set summaries for set-based packs (omitting ratings when hidden)."""
@@ -301,22 +296,14 @@ class PackStore:
             )
         return out
 
-    def pre_sets(self) -> list[dict]:
-        return self.pack_sets(pack_rules.PRE)
+    def _totals(self, keys: tuple[str, ...]) -> dict[str, int]:
+        return {key: len(self.entries(key)) for key in keys if key in self.packs}
 
     def pack_totals(self) -> dict[str, int]:
-        return {
-            key: len(self.entries(key))
-            for key in pack_rules.TRAINING_PACKS
-            if key in self.packs
-        }
+        return self._totals(pack_rules.TRAINING_PACKS)
 
     def phase1_totals(self) -> dict[str, int]:
-        return {
-            key: len(self.entries(key))
-            for key in pack_rules.PHASE1_PACKS
-            if key in self.packs
-        }
+        return self._totals(pack_rules.PHASE1_PACKS)
 
     def track_meta(self) -> dict[str, dict]:
         tracks = self.manifest.get("report", {}).get("part1", {}).get("tracks", [])
@@ -348,7 +335,7 @@ class PackStore:
 
         ``effective`` is None when the puzzle has been swapped out but is still
         reachable through its original id (for review history). Lesson examples
-        resolve with the pack id ``p0_learn``.
+        resolve with the pack id ``p1_learn``.
         """
         effective = self.effective_by_id.get(puzzle_id)
         if effective is not None:

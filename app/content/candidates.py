@@ -6,6 +6,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from tactics.candidate_pool import candidate_entry, load_themes, open_candidates_ro
 from tactics.config import CANDIDATES_DB, CANDIDATES_META_PATH
 
 DB_PATH: Path = CANDIDATES_DB
@@ -30,54 +31,12 @@ def meta() -> dict:
         return _meta_cache
 
 
-def reload_meta() -> None:
-    global _meta_cache
-    with _meta_lock:
-        _meta_cache = None
-
-
 def _connect() -> sqlite3.Connection | None:
     if not DB_PATH.exists():
         return None
-    con = sqlite3.connect(
-        f"file:{DB_PATH.as_posix()}?mode=ro",
-        uri=True,
-        check_same_thread=False,
-    )
+    con = open_candidates_ro(DB_PATH, check_same_thread=False)
     con.row_factory = sqlite3.Row
     return con
-
-
-def _row_to_entry(row: sqlite3.Row, themes: list[str] | None = None) -> dict:
-    return {
-        "id": row["id"],
-        "fen": row["fen"],
-        "start_fen": row["start_fen"],
-        "moves": (row["moves"] or "").split(),
-        "solver_moves": (row["solver_moves"] or "").split(),
-        "rating": row["rating"],
-        "rd": row["rd"],
-        "popularity": row["popularity"],
-        "plays": row["plays"],
-        "game_url": row["game_url"] or "",
-        "opening_tags": (row["opening_tags"] or "").split(),
-        "themes": themes or [],
-    }
-
-
-def _themes_for(con: sqlite3.Connection, ids: list[str]) -> dict[str, list[str]]:
-    if not ids:
-        return {}
-    marks = ", ".join("?" for _ in ids)
-    rows = con.execute(
-        f"SELECT candidate_id, theme FROM candidate_themes "
-        f"WHERE candidate_id IN ({marks}) ORDER BY theme",
-        ids,
-    ).fetchall()
-    out: dict[str, list[str]] = {}
-    for row in rows:
-        out.setdefault(row["candidate_id"], []).append(row["theme"])
-    return out
 
 
 def get(candidate_id: str) -> dict | None:
@@ -90,8 +49,8 @@ def get(candidate_id: str) -> dict | None:
         ).fetchone()
         if row is None:
             return None
-        themes = _themes_for(con, [candidate_id]).get(candidate_id, [])
-        return _row_to_entry(row, themes)
+        themes = load_themes(con, [candidate_id]).get(candidate_id, [])
+        return candidate_entry(row, themes)
     finally:
         con.close()
 
@@ -165,9 +124,9 @@ def search(
             )
         )
         usable = usable[:limit]
-        themes_by_id = _themes_for(con, [row["id"] for row in usable])
+        themes_by_id = load_themes(con, [row["id"] for row in usable])
         return [
-            _row_to_entry(row, themes_by_id.get(row["id"], []))
+            candidate_entry(row, themes_by_id.get(row["id"], []))
             for row in usable
         ]
     finally:

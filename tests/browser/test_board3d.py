@@ -2,34 +2,9 @@
 import json
 import pytest
 
+from tests.browser._helpers import WEBGL_ARGS, seed_settings
+
 pytestmark = pytest.mark.browser
-
-WEBGL_ARGS = [
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--ignore-gpu-blocklist",
-]
-
-
-def _seed_settings(page, **overrides):
-    data = {
-        "uiTheme": "pastel",
-        "theme": "green",
-        "pieces": "pieces/standard.svg",
-        "board3d": True,
-        "board3dTheme": "wood",
-        "pieces3d": "staunton",
-        "animation": 150,
-        "coords": True,
-        "sound": False,
-        "autonext": False,
-    }
-    data.update(overrides)
-    page.evaluate(
-        "s => localStorage.setItem('ctp.settings', JSON.stringify(s))",
-        data,
-    )
 
 
 def test_default_2d_sticky_3d_and_learning_stays_2d(live_server):
@@ -92,7 +67,7 @@ def test_settings_options_piece_sets_and_themes(live_server):
             ("walnut", "green"),
             ("deco", "green"),
         ]:
-            _seed_settings(page, pieces3d=pieces3d, board3dTheme=board3dTheme)
+            seed_settings(page, pieces3d=pieces3d, board3dTheme=board3dTheme)
             page.goto(live_server + "/play?pack=p2_1&track=fork", wait_until="networkidle")
             page.wait_for_selector(".board3d-loading.hidden", state="attached", timeout=30000)
             assert page.locator(".board3d-canvas").count() == 1
@@ -112,7 +87,7 @@ def test_my_view_save_load_orbit_and_annotations(live_server):
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
 
         page.goto(live_server + "/settings", wait_until="networkidle")
-        _seed_settings(page, pieces3d="staunton", board3dTheme="wood")
+        seed_settings(page, pieces3d="staunton", board3dTheme="wood")
         page.goto(live_server + "/play?pack=p2_1&track=fork", wait_until="networkidle")
         page.wait_for_selector(".board3d-loading.hidden", state="attached", timeout=25000)
 

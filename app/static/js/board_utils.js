@@ -1,5 +1,6 @@
 import {
   BORDER_TYPE,
+  INPUT_EVENT_TYPE,
   Chessboard,
 } from "../vendor/cm-chessboard/src/Chessboard.js";
 import {
@@ -65,9 +66,6 @@ class Board3DProxy {
     if (this._fen !== undefined) inst.setPosition(this._fen, false);
     if (this._arrows.length || this._markers.length) {
       inst.setAnnotations?.({ arrows: this._arrows, markers: this._markers });
-    } else {
-      for (const a of this._arrows) inst.addArrow?.(a.type, a.from, a.to);
-      for (const m of this._markers) inst.addMarker?.(m.type, m.square);
     }
     if (this._legalDots.length) inst.addLegalMovesMarkers?.(this._legalDots);
     if (this._selectHandler) inst.enableSquareSelect?.("click", this._selectHandler);
@@ -203,7 +201,7 @@ export function clearLegalMoveHints(board) {
   board.removeLegalMovesMarkers?.();
 }
 
-export function showLegalMoveHints(board, game, from) {
+function showLegalMoveHints(board, game, from) {
   if (!board || !game || !from) return;
   try {
     clearLegalMoveHints(board);
@@ -214,7 +212,7 @@ export function showLegalMoveHints(board, game, from) {
   }
 }
 
-export function tryProbeMove(game, from, to) {
+function tryProbeMove(game, from, to) {
   if (!game || !from || !to) return null;
   try {
     const probe = game.move({ from, to, promotion: "q" });
@@ -224,6 +222,53 @@ export function tryProbeMove(game, from, to) {
   } catch {
     return null;
   }
+}
+
+// Board and game can be replaced between puzzles or after changing board settings.
+export function bindChessInput({ getBoard, getGame, canMove, orientation, promoEl, submitMove }) {
+  let pending = null;
+
+  function cancelPromotion() {
+    pending = null;
+    promoEl?.classList.add("hidden");
+  }
+
+  promoEl?.querySelectorAll("[data-promo]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!pending) return;
+      const { from, to } = pending;
+      cancelPromotion();
+      submitMove(from, to, btn.dataset.promo);
+    });
+  });
+
+  function handleInput({ type, squareFrom: from, squareTo: to }) {
+    if (type === INPUT_EVENT_TYPE.moveInputStarted) {
+      showLegalMoveHints(getBoard(), getGame(), from);
+      return true;
+    }
+    if (type === INPUT_EVENT_TYPE.moveInputFinished || type === INPUT_EVENT_TYPE.moveInputCanceled) {
+      clearLegalMoveHints(getBoard());
+      return false;
+    }
+    if (type !== INPUT_EVENT_TYPE.validateMoveInput) return false;
+    clearLegalMoveHints(getBoard());
+    if (!canMove()) return false;
+    const probe = tryProbeMove(getGame(), from, to);
+    if (!probe) return false;
+    if (probe.isPromotion) {
+      pending = { from, to };
+      showPromotionDialog(promoEl, orientation());
+      return false;
+    }
+    submitMove(from, to, null);
+    return true;
+  }
+
+  return {
+    enable: () => getBoard().enableMoveInput(handleInput, orientation()),
+    cancelPromotion,
+  };
 }
 
 export function buildStepFrames(fen, moves = []) {

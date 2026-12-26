@@ -8,7 +8,6 @@ from tactics.config import (
     PACK_FILES,
     PHASE1_LEARN_FILE,
     PHASE1_PACK_FILES,
-    PREALIGNMENT_PACK_FILE,
     PV_0_FILE,
     PV_0_PLIES,
     PV_0_TRACKS,
@@ -49,7 +48,7 @@ def test_phase_v_packs_and_histories():
     assert not packs.shows_themes(packs.PV_1)
 
     reserved_ids, reserved_fens = set(), set()
-    for path in (*PACK_FILES.values(), *PHASE1_PACK_FILES.values(), PREALIGNMENT_PACK_FILE):
+    for path in (*PACK_FILES.values(), *PHASE1_PACK_FILES.values()):
         for entry in json.loads(path.read_text(encoding="utf-8"))["puzzles"]:
             reserved_ids.add(entry["id"])
             reserved_fens.add(normalize_fen(entry["start_fen"]))

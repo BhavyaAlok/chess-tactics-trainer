@@ -10,7 +10,6 @@ DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 WORK_DIR = DATA_DIR / "work"
 PACK_DIR = DATA_DIR / "packs"
-FIXTURE_DIR = DATA_DIR / "fixtures"
 # CTART_PROGRESS_DB / CTART_ADMIN_STATE let a server run against throwaway
 # state (used by the end-to-end tests) without touching the real files.
 PROGRESS_DB = Path(os.environ.get("CTART_PROGRESS_DB") or DATA_DIR / "progress.db")
@@ -18,11 +17,9 @@ CANDIDATES_DB = DATA_DIR / "candidates.db"
 CANDIDATES_META_PATH = DATA_DIR / "candidates.meta.json"
 ADMIN_PATH = Path(os.environ.get("CTART_ADMIN_STATE") or DATA_DIR / "admin.json")
 
-SOURCE_URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
 SOURCE_PATH = RAW_DIR / "lichess_db_puzzle.csv.zst"
 # The primary host throttles to ~30 KB/s. Lichess publishes the same CC0 data
 # (updated monthly) as Parquet shards on Hugging Face, used by the build here.
-HF_DATASET = "Lichess/chess-puzzles"
 HF_DIR = RAW_DIR / "hf"
 HF_SHARDS = (
     "train-00000-of-00003.parquet",
@@ -57,6 +54,9 @@ class Quality:
     min_popularity: int
     min_plays: int
     max_rd: int
+
+    def accepts(self, popularity: int, plays: int, rd: int) -> bool:
+        return popularity >= self.min_popularity and plays >= self.min_plays and rd <= self.max_rd
 
 
 STRICT_QUALITY = Quality(min_popularity=70, min_plays=50, max_rd=100)
@@ -448,7 +448,6 @@ TACTICAL_THEMES: frozenset[str] = frozenset(
         # evaluation-ish tags still imply a tactic
         "advantage",
         "crushing",
-        "mate",
         "short",
         "long",
         "veryLong",
@@ -484,21 +483,6 @@ PHASE1_PACK_FILES = {
     "p1_tagged": PACK_DIR / "phase1_tagged.json",
     "p1_mixed": PACK_DIR / "phase1_mixed.json",
 }
-
-# Pre-alignment: 10 rated, timed sets of 6 puzzles. Ratings follow a normal
-# distribution across the 800–3000 band and the selection covers all 13 motifs
-# plus their expanded subtags (pin, skewer, f7/h7 sacrifices, and so on).
-PREALIGNMENT_PACK_FILE = PACK_DIR / "prealignment.json"
-PREALIGNMENT_SETS = 10
-PREALIGNMENT_SET_SIZE = 6
-PREALIGNMENT_COUNT = PREALIGNMENT_SETS * PREALIGNMENT_SET_SIZE
-PREALIGNMENT_SEED = 20261204
-PREALIGNMENT_RATING_LO = 800
-PREALIGNMENT_RATING_HI = 3000
-PREALIGNMENT_MEAN = 1900
-PREALIGNMENT_SD = 420
-PREALIGNMENT_MAX_SOLVER_MOVES = 3
-PREALIGNMENT_TIME_LIMIT = 600  # seconds per puzzle (10:00 × 6 = 1 hour per set)
 
 # Phase V (Visualize): V.0 trial (first 10 themes × 5, 1000–1500, unrated) and
 # V.1 elementary sets (9 bands × 4 sets × 9 = 324, 1200–2100, unrated).
