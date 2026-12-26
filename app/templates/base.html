@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/arrows/arrows.css') }}">
   <link rel="stylesheet" href="{{ url('/static/vendor/cm-chessboard/assets/extensions/markers/markers.css') }}">
   <script type="importmap">
-    {% set modules = ['packs', 'board_utils', 'database', 'runs', 'training', 'backend', 'settings', 'trainer_chrome'] %}
+    {% set modules = ['packs', 'engine', 'board_utils', 'database', 'runs', 'training', 'backend', 'settings', 'trainer_chrome'] %}
     {% if features.visualize %}
       {% set modules = modules + ['visualize/session', 'visualize/board', 'visualize_demo'] %}
     {% endif %}

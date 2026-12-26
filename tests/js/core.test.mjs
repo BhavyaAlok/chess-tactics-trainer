@@ -4,6 +4,8 @@ import test from "node:test";
 import { Chess } from "../../app/static/vendor/chess.js";
 import * as packs from "../../app/static/js/packs.js";
 import * as runs from "../../app/static/js/runs.js";
+import * as engine from "../../app/static/js/engine.js";
+import { VisualizeSession, notationMoves } from "../../app/static/js/visualize/session.js";
 import { validateBackupPayload } from "../../app/static/js/database.js";
 import { Training } from "../../app/static/js/training.js";
 import { createActiveClock } from "../../app/static/js/trainer_chrome.js";
@@ -386,4 +388,135 @@ test("C4: synthetic standard pack derives set counts, routing, visibility, and r
   assert.equal(agg.data.active, undefined);
   assert.equal(agg.data.history[0].total, 4);
   assert.equal(agg.data.history[0].solved, 4);
+});
+
+test("D1–D3: engine validateMove, hint, solution, and analysisLinks", () => {
+  // Multi-move tactic: setup move is moves[0], solver plays e2e4, reply e7e5, solver mates/finishes d1h5.
+  const altMatePuzzle = {
+    id: "alt1",
+    pack: "p2_1",
+    start_fen: "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1",
+    moves: ["g8g8", "a1a8"],
+    rating: 1200,
+    themes: ["mateIn1"],
+    solver_moves: ["a1a8"],
+  };
+  assert.equal(engine.validateMove(altMatePuzzle, "a1a7", 0).reason, "wrong");
+  assert.equal(engine.validateMove(altMatePuzzle, "a1a7", 0).legal, true);
+  assert.equal(engine.validateMove(altMatePuzzle, "a1a9", 0).legal, false);
+  const altRes = engine.validateMove(altMatePuzzle, "e1e8", 0);
+  assert.equal(altRes.correct, true);
+  assert.equal(altRes.mate, true);
+  assert.equal(altRes.alternative, true);
+  assert.equal(altRes.solved, true);
+  assert.deepEqual(engine.puzzleHint(altMatePuzzle, 0), { from: "a1", to: "a8", promotion: null, san: "Ra8#" });
+  assert.equal(engine.puzzleSolution(altMatePuzzle, 0).length, 1);
+
+  // Two-move line with opponent reply: intermediate move must not solve.
+  const twoMove = {
+    id: "tm1",
+    pack: "p3_3",
+    start_fen: "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 4",
+    moves: ["b8c6", "f3f7", "e8e7", "f7e7"],
+    rating: 1400,
+    themes: ["fork"],
+    solver_moves: ["f3f7", "f7e7"],
+  };
+  // Use a clean legal 2-move mate-like sequence instead of invalid king capture.
+  const legalTwoMove = {
+    id: "tm2",
+    pack: "p3_3",
+    start_fen: "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
+    moves: ["h8h8", "f7f6", "h8g8", "f6g7"],
+    rating: 1400,
+    themes: ["mateIn2"],
+    solver_moves: ["f7f6", "f6g7"],
+  };
+  const step1 = engine.validateMove(legalTwoMove, "f7f6", 0);
+  assert.equal(step1.correct, true);
+  assert.equal(step1.solved, false);
+  assert.equal(step1.next_ply, 2);
+  assert.equal(step1.reply.uci, "h8g8");
+  const linksAt0 = engine.analysisLinks(legalTwoMove, 0);
+  assert.ok(!linksAt0.lichess_pgn.includes("f6") && !linksAt0.lichess_pgn.includes("Qxg7"));
+  const step2 = engine.validateMove(legalTwoMove, "f6g7", 2);
+  assert.equal(step2.correct, true);
+  assert.equal(step2.solved, true);
+  assert.equal(step2.mate, true);
+
+  // Odd ply rejected.
+  assert.throws(() => engine.boardAt(legalTwoMove, 1));
+  // Hidden rating/theme policy enforced on publicPuzzle.
+  const pub = engine.publicPuzzle(legalTwoMove, false);
+  assert.equal(pub.rating, null);
+  assert.equal(pub.themes, null);
+  assert.equal(engine.publicPuzzle(legalTwoMove, true).rating, 1400);
+});
+
+test("D4–D5: ordering, mistakes, deterministic trial draw, rating bounds, and recovery", () => {
+  const ordered = engine.orderPackEntries("p3_2", [
+    { id: "b", set_index: 2, set_position: 1 },
+    { id: "a2", set_index: 1, set_position: 2 },
+    { id: "a1", set_index: 1, set_position: 1 },
+  ], { setNo: "01" });
+  assert.deepEqual(ordered.map((p) => p.id), ["a1", "a2"]);
+
+  // Mistake selection excludes Phase V from general notebook drills.
+  const mistakes = engine.selectMistakeStates([
+    { puzzle_id: "pv1", pack: "pv_1", times_failed: 3, recovery_count: 0, last_played_at: "2026-01-03T00:00:00Z" },
+    { puzzle_id: "p2a", pack: "p2_1", times_failed: 2, recovery_count: 0, last_played_at: "2026-01-02T00:00:00Z" },
+    { puzzle_id: "p2b", pack: "p2_1", times_failed: 1, recovery_count: 2, last_played_at: "2026-01-04T00:00:00Z" },
+  ], { catalogPuzzles: { pv1: [1400, "fork"], p2a: [1400, "fork"], p2b: [1400, "fork"] } });
+  assert.deepEqual(mistakes.map((m) => m.puzzle_id), ["p2a"]);
+
+  // Deterministic trial draw keeps existing valid IDs.
+  const pool = ["t1", "t2", "t3", "t4", "t5"];
+  const draw = engine.drawTrialSample(pool, ["t3", "retired"], 3, () => 0);
+  assert.deepEqual(draw, ["t3", "t1", "t2"]);
+
+  // Rating bounds & unrated packs.
+  assert.equal(engine.ratingChange(1500, 1500, "p1_tagged", true).delta, 0);
+  assert.equal(engine.ratingChange(1500, 1500, "pv_1", false).delta, 0);
+  assert.equal(engine.ratingChange(400, 2000, "p3_2", false).after, 400);
+  assert.equal(engine.ratingChange(3000, 1000, "p3_2", true).after, 3000);
+
+  // Two consecutive independent clean solves clear a failure; relapse resets recovery.
+  const p = { id: "x", pack: "p2_1", track: "fork" };
+  let s = engine.nextPuzzleState(null, p, { clean: false, elapsed: 5000, now: "2026-01-01T00:00:00Z" });
+  assert.equal(s.first_result, "failed");
+  assert.equal(s.times_failed, 1);
+  assert.equal(s.recovery_count, 0);
+  s = engine.nextPuzzleState(s, p, { clean: true, elapsed: 3000, now: "2026-01-02T00:00:00Z" });
+  assert.equal(s.first_result, "failed");
+  assert.equal(s.first_time_ms, 5000);
+  assert.equal(s.recovery_count, 1);
+  s = engine.nextPuzzleState(s, p, { clean: false, elapsed: 4000, now: "2026-01-03T00:00:00Z" });
+  assert.equal(s.recovery_count, 0);
+  s = engine.nextPuzzleState(s, p, { clean: true, elapsed: 2000, now: "2026-01-04T00:00:00Z" });
+  s = engine.nextPuzzleState(s, p, { clean: true, elapsed: 1500, now: "2026-01-05T00:00:00Z" });
+  assert.equal(s.recovery_count, 2);
+});
+
+test("D7: VisualizeSession runs purely in Node without cm-chessboard", () => {
+  const item = {
+    fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 40",
+    moves: ["d1d7", "h7h6"],
+    solution: ["d7d8", "g8h7"],
+  };
+  const live = new VisualizeSession(item, { depth: 0, mode: "frozen" });
+  assert.equal(live.phase, "solve");
+  assert.equal(live.remaining, 0);
+
+  const blind = new VisualizeSession(item, { depth: 2, mode: "blind" });
+  assert.equal(blind.phase, "study");
+  assert.equal(typeof blind.displayFen, "string");
+  assert.deepEqual(notationMoves(blind.history, 0), ["40. Rd7 h6"]);
+  blind.start();
+  assert.equal(blind.displayFen, null);
+  assert.equal(blind.attempt("a1a2").status, "retry");
+  const cont = blind.attempt("d7d8");
+  assert.equal(cont.status, "continue");
+  blind.showSolution();
+  assert.equal(blind.phase, "review");
+  assert.ok(blind.review.length >= 4);
 });

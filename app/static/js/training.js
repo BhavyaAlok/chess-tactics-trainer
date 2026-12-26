@@ -1,4 +1,5 @@
 import {apiJson} from "./backend.js";
+import {drawTrialSample} from "./engine.js";
 import {PACK_TITLES, TRIAL_SET_SIZE} from "./packs.js";
 import {collectionKey, fresh, start, project, totals, describe, duration, bests, packNumber} from "./runs.js";
 
@@ -30,14 +31,7 @@ async function trialDeck(row, deck, number) {
     d.legacy = true;
   }
   const pool = d.legacy ? deck.map(p => p.id) : (await apiJson("/api/trial-pools"))[number-1].ids;
-  const selected = new Set((d.sample || []).filter(id => pool.includes(id)));
-  const remaining = pool.filter(id => !selected.has(id));
-  while (selected.size < TRIAL_SET_SIZE && remaining.length) {
-    const i = Math.floor(Math.random() * remaining.length);
-    selected.add(remaining.splice(i,1)[0]);
-  }
-  if (selected.size !== TRIAL_SET_SIZE) throw Error(`This trial needs ${TRIAL_SET_SIZE} available puzzles.`);
-  d.sample = [...selected];
+  d.sample = drawTrialSample(pool, d.sample || [], TRIAL_SET_SIZE);
   deck.splice(0,deck.length,...d.sample.map(id => ({id,state:"new"})));
 }
 

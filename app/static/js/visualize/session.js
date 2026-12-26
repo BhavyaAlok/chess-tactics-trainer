@@ -1,5 +1,5 @@
 import { Chess } from "../../vendor/chess.js";
-import { buildStepFrames } from "../board_utils.js";
+import { buildStepFrames } from "../engine.js";
 
 // Frame zero is the displayed starting position. Each later frame carries
 // the SAN of the move that reached it, including the opponent's setup move.

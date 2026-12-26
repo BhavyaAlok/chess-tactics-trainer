@@ -125,13 +125,13 @@ Start by pinning behaviour and reproducing defects. Fix progress hazards before 
 
 | ID | Status | Work and evidence |
 | --- | --- | --- |
-| D1 | NotStarted | Extract the pure parts of `backend.js` before changing callers. Use the vendored chess library for FEN, orientation, move application, legality, SAN and checkmate. Keep engine code independent of `window`, fetch, DOM, SQLite, IndexedDB and browser storage. |
-| D2 | NotStarted | Specify the puzzle contract. Distinguish source FEN, opponent setup move, learner start FEN, solver ply, reply ply and review cursor. Test first and final ply, malformed input, castling, en passant, promotion, underpromotion, legal wrong moves, alternate mates and faster mates. A rejected move leaves the position unchanged. |
-| D3 | NotStarted | Expose direct operations such as `attempt(move)`, `hint()`, `reveal()` and `next()`. Return explicit results and proposed state changes. Generate hints, review frames and analysis links from one replay path. A correct intermediate move advances play without recording a completion. |
-| D4 | NotStarted | Centralize deck ordering, filter behaviour, learner-facing puzzle projection, hidden tags/ratings, mistake selection and stable trial draws. Apply filters to navigation without reducing the underlying run's required membership. Keep the IDs of unfinished trial draws through upgrades and backups. |
-| D5 | NotStarted | Move visit scoring and lifetime progress into JS. Record the first legal mistake, hint, solution or applicable timeout once. Subsequent help or a finish on that visit cannot score twice. Preserve skip, free practice, trial isolation and two independent clean solves for notebook recovery. Use the first lifetime rated outcome for Elo. |
-| D6 | NotStarted | Retain `runs.js` as the starting point for run projection. Preserve first three and latest four summaries, personal bests, first-vs-latest results, correct-only time, unknown mixed historical durations, changed puzzle IDs and independent replays. Do not average percentages when weighted counts are available. |
-| D7 | NotStarted | Keep Visualize's blind/frozen study, lead-in, assisted reveals and replay in `visualize/session.js`. Reuse chess position and outcome primitives where semantics agree. Learning remains unrated with independent example completion. The local prototype never writes progress. |
+| D1 | Done | Extracted pure zero-DOM gameplay module `app/static/js/engine.js` (depends only on `vendor/chess.js` and `packs.js`). Moved `buildStepFrames` out of `board_utils.js` (re-exported there for compatibility) and deleted duplicated rules from `backend.js` (-215 lines). |
+| D2 | Done | Enforced puzzle contract (`parseUci`, `orientation`, `positionAfter`, `boardAt` even-ply guard, `validateMove` rejecting illegal moves without changing position, castling/EP/promotion/underpromotion/alt mates). Tested in `tests/js/core.test.mjs`. |
+| D3 | Done | Exposed `validateMove`, `puzzleHint`, `puzzleSolution`, and `analysisLinks` from one replay path (`positionAfter`/`boardAt`). Verified intermediate moves return `solved: false` and `analysisLinks` excludes unplayed continuation. |
+| D4 | Done | Centralized `statusOf`, `matchesFilter`, `orderPackEntries`, `selectMistakeStates` (excluding Phase V from general notebook drills), `projectDeckItem`, and injectable-RNG `drawTrialSample` in `engine.js`; reused by `backend.js` and `training.js`. |
+| D5 | Done | Centralized `ratingChange` (unrated = 0, K=2/24, clamped `[400, 3000]`) and `nextPuzzleState` (first result/time locked, 2 consecutive independent clean solves clear failure, relapse resets recovery) in `engine.js`; reused by `backend.js` and `database.js`. |
+| D6 | Done | Verified `runs.js` retains first 3 + latest 4 summaries, personal bests, correct-only time, unknown mixed historical durations, changed ID reconciliation, and independent replays (`tests/js/core.test.mjs`). |
+| D7 | Done | Decoupled `visualize/session.js` from `cm-chessboard`/`board_utils.js` by importing `buildStepFrames` directly from `engine.js`. Unit-tested `VisualizeSession` (`depth=0`, `depth=2`, blind/frozen, `attempt`, `showSolution`, `notationMoves`) purely in Node. |
 
 ### E. Separate storage and content from gameplay
 
@@ -205,6 +205,20 @@ For rollback, revert the affected application slice without discarding newer lea
 **Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
 
 ## Refactor log
+
+### Section D · Extract the JavaScript gameplay engine (`D1`–`D7`)
+
+- **Base commit:** `a91ef85`.
+- **Changes:**
+  - Added pure zero-DOM `app/static/js/engine.js` (depends only on `vendor/chess.js` and `packs.js`) consolidating `parseUci`, `orientation`, `mateIn`, `buildStepFrames`, `publicPuzzle`, `positionAfter`, `boardAt`, `validateMove`, `puzzleHint`, `puzzleSolution`, `analysisLinks`, `statusOf`, `matchesFilter`, `orderPackEntries`, `selectMistakeStates`, `projectDeckItem`, `drawTrialSample`, `expectedScore`, `ratingChange`, and `nextPuzzleState`.
+  - Updated `app/static/js/backend.js` to import and reuse `engine.js` (removing ~215 duplicated lines).
+  - Updated `app/static/js/database.js` (`commit()`) to reuse `nextPuzzleState()` and `app/static/js/training.js` (`trialDeck()`) to reuse `drawTrialSample()`.
+  - Decoupled `app/static/js/visualize/session.js` from `cm-chessboard`/`board_utils.js` by importing `buildStepFrames` directly from `engine.js` (re-exported by `board_utils.js`).
+  - Added `'engine'` to `base.html` importmap for cache busting.
+- **Verification:**
+  - Node JS unit (`tests/js/core.test.mjs`): **17 pass, 0 fail, 0 todo** (147ms; covers `D1`–`D7`, including `VisualizeSession` running purely in Node).
+  - Python core (`.venv\Scripts\python.exe -m pytest -q`): **34 passed, 47 deselected** (8.75s).
+- **Note / next:** `backend.js` still retains its dual-mode HTTP dispatcher until Section F moves callers; Python `domain/game.py`, `public.py`, and `completion.py` stay until Sections E–G cut over.
 
 ### Section C · One catalog, one pack registry (`C1`–`C5`)
 

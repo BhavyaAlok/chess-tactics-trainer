@@ -13,6 +13,7 @@ import {
 } from "../vendor/cm-chessboard/src/extensions/markers/Markers.js";
 import { RightClickAnnotator } from "../vendor/cm-chessboard/src/extensions/right-click-annotator/RightClickAnnotator.js";
 import { Chess } from "../vendor/chess.js";
+import { buildStepFrames } from "./engine.js";
 
 export { ARROW_TYPE, MARKER_TYPE };
 
@@ -271,28 +272,7 @@ export function bindChessInput({ getBoard, getGame, canMove, orientation, promoE
   };
 }
 
-export function buildStepFrames(fen, moves = []) {
-  const g = new Chess(fen);
-  const frames = [{ fen: g.fen(), label: "Start" }];
-  const tokens = Array.isArray(moves)
-    ? moves
-    : String(moves || "").trim().split(/[\s,]+/).filter(Boolean);
-  for (const tok of tokens) {
-    let mv = null;
-    if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(tok)) {
-      mv = g.move({
-        from: tok.slice(0, 2).toLowerCase(),
-        to: tok.slice(2, 4).toLowerCase(),
-        promotion: tok[4]?.toLowerCase(),
-      });
-    } else {
-      mv = g.move(tok);
-    }
-    if (!mv) break;
-    frames.push({ fen: g.fen(), label: mv.san });
-  }
-  return frames;
-}
+export { buildStepFrames };
 
 export function showPromotionDialog(promoEl, orientation) {
   if (!promoEl) return;

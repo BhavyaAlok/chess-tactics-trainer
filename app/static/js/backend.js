@@ -3,9 +3,19 @@
  * same puzzle rules, Elo and run progression, and JSON import/export cleanly
  * in the browser for static GitHub Pages builds.
  */
-import { Chess } from "../vendor/chess.js";
-
 import { openDatabase, snapshot, replaceDatabase, erase, commit, saveExample } from "./database.js";
+import {
+  analysisLinks,
+  matchesFilter,
+  orderPackEntries,
+  projectDeckItem,
+  publicPuzzle,
+  puzzleHint,
+  puzzleSolution,
+  ratingChange,
+  selectMistakeStates,
+  validateMove,
+} from "./engine.js";
 import {
   ALL_PACKS,
   MIXED_VIEW,
@@ -13,13 +23,8 @@ import {
   PACK_TITLES,
   SET_PACKS,
   START_RATING,
-  isPhaseV,
-  kFactorFor,
   normalizePack,
-  parseSetNo,
   setLabel as packSetLabel,
-  showsRating,
-  showsThemes,
 } from "./packs.js";
 
 export const setLabel = packSetLabel;
@@ -84,30 +89,6 @@ function getUserRating(data) {
   return Number.isFinite(parsed) ? parsed : START_RATING;
 }
 
-function expectedScore(user, puzzle) {
-  return 1.0 / (1.0 + 10.0 ** ((puzzle - user) / 400.0));
-}
-
-function mateIn(themes = []) {
-  const vals = [];
-  for (const t of themes) {
-    if (t.startsWith("mateIn")) {
-      const n = Number.parseInt(t.slice(6), 10);
-      if (Number.isFinite(n)) vals.push(n);
-    }
-  }
-  return vals.length ? Math.min(...vals) : null;
-}
-
-function parseUci(uci) {
-  if (!uci || uci.length < 4) throw new Error("invalid UCI move");
-  return {
-    from: uci.slice(0, 2),
-    to: uci.slice(2, 4),
-    promotion: uci[4] || undefined,
-  };
-}
-
 async function fetchStaticJson(relPath) {
   const ver = typeof window !== "undefined" ? window.CTP?.assetVersion : "";
   const url = appUrl(relPath) + (ver ? `?v=${encodeURIComponent(ver)}` : "");
@@ -170,158 +151,11 @@ async function findPhase1Example(exampleId) {
   return null;
 }
 
-function publicPuzzle(puzzle, reveal = false) {
-  const pack = normalizePack(puzzle.pack);
-  const themes = [...(puzzle.themes || [])].sort();
-  const showThemes = showsThemes(pack, reveal);
-  const showRating = showsRating(pack, reveal);
-  const chess = new Chess(puzzle.start_fen);
-  return {
-    id: puzzle.id,
-    pack,
-    start_fen: puzzle.start_fen,
-    orientation: chess.turn(),
-    rating: showRating ? puzzle.rating : null,
-    themes: showThemes ? themes : null,
-    track: showThemes ? puzzle.track ?? null : null,
-    subtheme: showThemes ? puzzle.subtheme ?? null : null,
-    track_index: puzzle.track_index ?? null,
-    curriculum_index: puzzle.curriculum_index ?? null,
-    ladder_index: puzzle.ladder_index ?? null,
-    deck_index: puzzle.deck_index ?? null,
-    set_index: puzzle.set_index ?? null,
-    set_position: puzzle.set_position ?? null,
-    solver_moves: (puzzle.solver_moves || []).length,
-    mate_in: showThemes ? mateIn(themes) : null,
-    game_url: showThemes || reveal ? puzzle.game_url || "" : "",
-    note_before: puzzle.note_before || "",
-    note_after: reveal ? puzzle.note_after || "" : "",
-    source: "lichess",
-  };
-}
-
-function positionAfter(puzzle, ply) {
-  if (ply < 0 || 1 + ply > puzzle.moves.length) {
-    throw new Error("ply past the end of the solution");
-  }
-  const chess = new Chess(puzzle.start_fen);
-  for (const uci of puzzle.moves.slice(1, 1 + ply)) {
-    const move = chess.move(parseUci(uci));
-    if (!move) throw new Error("stored move is illegal");
-  }
-  return chess;
-}
-
-function boardAt(puzzle, ply) {
-  if (ply < 0 || ply % 2 !== 0) {
-    throw new Error("ply must be a non-negative even number");
-  }
-  return positionAfter(puzzle, ply);
-}
-
-function validateMove(puzzle, uci, ply) {
-  const chess = boardAt(puzzle, ply);
-  const moves = puzzle.moves;
-  const expectedUci = moves[1 + ply];
-  let played;
-  try {
-    played = chess.move(parseUci(uci));
-  } catch {
-    played = null;
-  }
-  if (!played) {
-    return { correct: false, legal: false, reason: "illegal" };
-  }
-  const san = played.san;
-  const mate = chess.isCheckmate();
-  const isExpected = uci === expectedUci;
-  if (!isExpected && !mate) {
-    return {
-      correct: false,
-      legal: true,
-      reason: "wrong",
-      san,
-      check: chess.isCheck(),
-    };
-  }
-
-  const fenAfter = chess.fen();
-  const checkAfter = chess.isCheck();
-  let reply = null;
-  let nextPly = ply + 1;
-  const solved = mate || 1 + nextPly >= moves.length;
-  if (!mate && !solved) {
-    const replyUci = moves[1 + nextPly];
-    const replyMove = chess.move(parseUci(replyUci));
-    if (!replyMove) throw new Error("stored reply is illegal");
-    reply = { uci: replyUci, san: replyMove.san, fen: chess.fen() };
-    nextPly += 1;
-  }
-
-  return {
-    correct: true,
-    legal: true,
-    san,
-    fen_after: fenAfter,
-    reply,
-    next_ply: nextPly,
-    solved,
-    mate,
-    check: checkAfter,
-    alternative: !isExpected,
-  };
-}
-
-function puzzleHint(puzzle, ply) {
-  const chess = boardAt(puzzle, ply);
-  const uci = puzzle.moves[1 + ply];
-  const move = chess.move(parseUci(uci));
-  if (!move) throw new Error("stored hint move is illegal");
-  return {
-    from: move.from,
-    to: move.to,
-    promotion: move.promotion || null,
-    san: move.san,
-  };
-}
-
-function puzzleSolution(puzzle, ply) {
-  const chess = boardAt(puzzle, ply);
-  const out = [];
-  for (const uci of puzzle.moves.slice(1 + ply)) {
-    const move = chess.move(parseUci(uci));
-    if (!move) throw new Error("stored solution move is illegal");
-    out.push({ uci, fen: chess.fen() });
-  }
-  return out;
-}
-
-function analysisLinks(puzzle, ply) {
-  const chess = positionAfter(puzzle, ply);
-  const fen = chess.fen();
-  const pgnGame = new Chess(puzzle.start_fen);
-  pgnGame.setHeader("Event", "Chess Tactics");
-  pgnGame.setHeader("Site", "Offline trainer");
-  for (const uci of puzzle.moves.slice(1, 1 + ply)) {
-    pgnGame.move(parseUci(uci));
-  }
-  const pgn = pgnGame.pgn();
-  return {
-    ply,
-    fen,
-    pgn,
-    lichess_position: `https://lichess.org/analysis/${fen.replace(/ /g, "_")}`,
-    lichess_pgn: `https://lichess.org/analysis/pgn/${encodeURIComponent(pgn)}`,
-    chesscom: `https://www.chess.com/analysis?fen=${encodeURIComponent(fen)}`,
-  };
-}
-
 async function recordCompletion(puzzle, body, clean) {
   await ensureStores("puzzle_state", "meta");
   const recorded = await commit(body.changes, body.practice_only ? null : {
     puzzle, clean, elapsed:body.elapsed_ms || 0, now:nowIso(),
-    rate:before => Math.round(kFactorFor(puzzle.pack)
-      * (Number(clean) - expectedScore(before, puzzle.rating))),
+    rate: before => ratingChange(before, puzzle.rating, puzzle.pack, clean).delta,
   });
   if (recorded.state) {
     const rows = data.tables.puzzle_state;
@@ -384,12 +218,12 @@ async function handleStaticDeck(params) {
   let meta = {};
   if (mode === "mistakes") {
     title = MODE_TITLES.mistakes;
-    const {puzzles} = await fetchStaticJson("/data/training.json");
-    const sourceRows = store.tables.puzzle_state.filter(s => Object.hasOwn(puzzles, s.puzzle_id) &&
-      s.times_failed && s.recovery_count < 2 &&
-      (!pack ? !isPhaseV(s.pack) : s.pack === pack) &&
-      (!track || puzzles[s.puzzle_id][1] === track))
-      .sort((a,b) => b.times_failed-a.times_failed || b.last_played_at.localeCompare(a.last_played_at));
+    const { puzzles } = await fetchStaticJson("/data/training.json");
+    const sourceRows = selectMistakeStates(store.tables.puzzle_state, {
+      catalogPuzzles: puzzles,
+      pack,
+      track,
+    });
     for (const row of sourceRows) {
       const p = await findPuzzle(row.puzzle_id);
       if (p) entries.push(p);
@@ -400,26 +234,15 @@ async function handleStaticDeck(params) {
     const [packData, siteMeta] = await Promise.all([loadStaticPack(pack), loadStaticMeta()]);
     entries = packData.entries || [];
     if (SET_PACKS.has(pack)) {
-      const setNumber = setParam === null ? 1 : parseSetNo(setParam);
-      if (setNumber === null) {
-        throw new Error("unknown set");
-      }
-      entries = [...entries]
-        .sort(
-          (a, b) =>
-            (a.set_index || 0) - (b.set_index || 0) ||
-            (a.set_position || 0) - (b.set_position || 0),
-        )
-        .filter((p) => (p.set_index || 1) === setNumber);
+      entries = orderPackEntries(pack, entries, { setNo: setParam });
       if (!entries.length) throw new Error("unknown set");
-      title = `${PACK_TITLES[pack] || pack} · ${setLabel(pack, setNumber)}`;
+      const canonical = entries[0]?.set_index || 1;
+      title = `${PACK_TITLES[pack] || pack} · ${setLabel(pack, canonical)}`;
     } else if (pack === "p2_1" && track === "all") {
-      entries = [...entries].sort((a, b) => (a.curriculum_index || 0) - (b.curriculum_index || 0));
+      entries = orderPackEntries(pack, entries, { track });
       title = "All Thematic Practice";
     } else if (pack === "p2_1" && track) {
-      entries = entries
-        .filter((p) => p.track === track)
-        .sort((a, b) => (a.track_index || 0) - (b.track_index || 0));
+      entries = orderPackEntries(pack, entries, { track });
       if (!entries.length) throw new Error("unknown track");
       const label = siteMeta.track_labels?.[track] || track;
       title = label;
@@ -429,28 +252,13 @@ async function handleStaticDeck(params) {
     meta = siteMeta.pack_meta?.[pack] || packData.meta || {};
   }
 
-  const statusOf = state => state?.status || "new";
-  const keep = state => mode || filter === "all" || filter === statusOf(state) ||
-    (filter === "unsolved" && state?.status !== "solved");
-
   const visiblePack = pack || MIXED_VIEW;
   const items = [];
   for (const entry of entries) {
     const state = states.get(entry.id) || null;
-    if (!keep(state)) continue;
+    if (!mode && !matchesFilter(state, filter)) continue;
     puzzleCache.set(entry.id, entry);
-    const showThemes = showsThemes(visiblePack);
-    items.push({
-      id: entry.id,
-      index: items.length,
-      rating: showsRating(visiblePack) ? entry.rating : null,
-      track: showThemes ? entry.track || null : null,
-      subtheme: showThemes ? entry.subtheme || null : null,
-      themes: showThemes ? [...(entry.themes || [])].sort() : null,
-      set_index: entry.set_index ?? null,
-      set_position: entry.set_position ?? null,
-      state: statusOf(state),
-    });
+    items.push(projectDeckItem(entry, items.length, state, visiblePack));
   }
 
   return { pack, track, mode, filter, title, count: items.length, total: entries.length, meta, items };

@@ -1,4 +1,5 @@
 import { HISTORY_CAP, START_RATING, isRated } from "./packs.js";
+import { nextPuzzleState } from "./engine.js";
 import { project } from "./runs.js";
 
 // Browser persistence. No live database changes until an entire transaction commits.
@@ -258,16 +259,7 @@ export async function commit(changes, outcome) {
     if (!outcome) return {};
     const {puzzle, clean, elapsed, now, rate} = outcome;
     const old = await request(table("puzzle_state").get(puzzle.id));
-    const failures = old?.times_failed || 0;
-    const status = clean ? "solved" : "failed";
-    const state = {
-      puzzle_id:puzzle.id, pack:puzzle.pack, track:puzzle.track ?? null, status,
-      first_result:old ? old.first_result : status,
-      first_time_ms:old ? old.first_time_ms : elapsed, latest_time_ms:elapsed,
-      last_played_at:now, last_solved_at:clean ? now : old?.last_solved_at ?? null,
-      times_failed:failures + Number(!clean),
-      recovery_count:clean && failures ? Math.min(2, old.recovery_count + 1) : 0,
-    };
+    const state = nextPuzzleState(old, puzzle, {clean, elapsed, now});
     table("puzzle_state").put(state);
     const before = Number((await request(table("meta").get("user_rating")))?.value || START_RATING);
     const rated = !old && isRated(puzzle.pack);
