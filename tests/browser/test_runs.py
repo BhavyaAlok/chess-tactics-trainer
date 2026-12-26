@@ -82,7 +82,13 @@ def hint(page):
     page.locator("#feedback").filter(has_text="puzzle failed").wait_for()
 
 
+def open_menu(page):
+    if page.locator("#play-menu").is_hidden():
+        page.locator("#play-menu-btn").click()
+
+
 def jump(page, index):
+    open_menu(page)
     page.locator("#deck-jump-input").fill(str(index))
     page.locator("#deck-jump-btn").click()
     page.locator("#feedback").filter(has_text="Your move").wait_for()
@@ -101,30 +107,31 @@ def test_jump_resume_replay_and_restart(site):
     jump(page, 110)
     hint(page)
     jump(page, 1)
-    assert "Free practice" in page.locator("#run-state").inner_text()
+    assert "Free practice" in page.locator("#run-state").text_content()
     first = records(page)["p2_1:mate_in_2"]["active"]["results"]
     assert len(first) == 2
     hint(page)
     page.goto(base+"/")
     page.locator("#continue a").first.click()
     page.locator("#feedback").filter(has_text="Your move").wait_for()
-    assert "111 / 150" in page.locator("#deck-count").inner_text()
+    assert "111 / 150" in page.locator("#deck-count").text_content()
     assert first == records(page)["p2_1:mate_in_2"]["active"]["results"]
+    open_menu(page)
     with page.expect_navigation():
         page.locator("#restart-run").click()
     page.locator("#feedback").filter(has_text="Your move").wait_for()
-    assert "0/150" in page.locator("#run-state").inner_text()
+    assert "0/150" in page.locator("#run-state").text_content()
     page.goto(base+"/review")
     page.locator("#nb-list .tr-group").first.wait_for()
     assert page.locator("#rev-stat-mistakes").inner_text() == "2"
     page.locator("[data-by='1']").click()
     page.locator("#nb-list a[href*='track=mate_in_2']").click()
     page.locator("#feedback").filter(has_text="Your move").wait_for()
-    assert page.locator("#deck-count").inner_text() == "1 / 2"
+    assert page.locator("#deck-count").text_content() == "1 / 2"
     page.goto(base+"/review?pack=p2_1&track=mate_in_2")
     page.locator("#nb-play").click()
     page.locator("#feedback").filter(has_text="Your move").wait_for()
-    assert page.locator("#deck-count").inner_text() == "1 / 2"
+    assert page.locator("#deck-count").text_content() == "1 / 2"
 
 
 def test_pack_run_chooser_and_replay(site):
@@ -313,13 +320,13 @@ def test_solution_and_resume_unfinished(site):
     page.locator("#solution-btn").click()
     page.locator("#next-btn").wait_for()
     page.locator("#next-btn").click()
-    page.locator("#deck-count").filter(has_text="2 / 50").wait_for()
+    page.locator("#play-count").filter(has_text="2 / 50").wait_for()
     page.wait_for_timeout(400)
     page.goto(base+"/")
     page.locator("#continue a").first.wait_for()
     page.locator("#continue a").first.click()
-    page.locator("#deck-count").filter(has_text="2 / 50").wait_for()
-    assert page.locator("#s-missed").inner_text() == "1"
+    page.locator("#play-count").filter(has_text="2 / 50").wait_for()
+    assert page.locator("#s-missed").text_content() == "1"
     state = backup(page)["tables"]["puzzle_state"]
     assert len(state)==1 and state[0]["times_failed"]==1
     assert max(records(page)["p2_1:mate_in_1"]["active"]["pending"].values()) >= 300
@@ -370,17 +377,17 @@ def test_skip_wrap_and_isolated_track(site):
     jump(page,3)
     hint(page)
     page.click("#skip-btn")
-    page.locator("#deck-count").filter(has_text="1 / 3").wait_for()
-    assert "1/3" in page.locator("#run-state").inner_text()
+    page.locator("#play-count").filter(has_text="1 / 3").wait_for()
+    assert "1/3" in page.locator("#run-state").text_content()
     open_board(page,base+"/play?pack=p2_1&track=mate_in_1")
     hint(page)
     open_board(page,base+"/play?pack=p2_1&track=all")
-    assert "0/1000" in page.locator("#run-state").inner_text()
+    assert "0/1000" in page.locator("#run-state").text_content()
     rows = records(page)
     assert len(rows["p2_1:mate_in_1"]["active"]["results"]) == 1
     assert not rows["p2_1:all"]["active"]["results"]
     page.goto(base+"/")
-    page.locator("[data-home-card='phase2'] [data-card-coverage]").filter(has_text="1 / 1000").wait_for()
+    page.locator("[data-home-card='phase2'] [data-card-coverage]").filter(has_text="1 / 1,000").wait_for()
 
 
 def test_backup_reminder_and_download(site):
@@ -482,7 +489,7 @@ def test_training_navigation_and_scoped_review(site):
     page.click("#nb-play")
     page.locator("#feedback").filter(has_text="Your move").wait_for()
     assert "random=1" in page.url and "track=fork" in page.url
-    assert page.locator("#deck-count").inner_text() == "1 / 1"
+    assert page.locator("#play-count").inner_text() == "1 / 1"
     page.click("#play-back-link")
     page.get_by_text("Clear filter").click()
     page.locator("#rev-stat-mistakes").filter(has_text="4").wait_for()
@@ -501,7 +508,7 @@ def test_training_navigation_and_scoped_review(site):
     assert "track=" in row.get_attribute("href")
     row.click()
     page.locator("#feedback").filter(has_text="Your move").wait_for()
-    assert page.locator("#deck-count").inner_text() == f"1 / {expected}"
+    assert page.locator("#play-count").inner_text() == f"1 / {expected}"
 
 
 def test_progress_views_and_theme_layout(site):

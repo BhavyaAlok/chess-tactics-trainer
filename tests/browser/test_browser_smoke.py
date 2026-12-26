@@ -99,7 +99,7 @@ def test_board_renders_pieces_load_and_moves_are_captured(browser_page, live_ser
             page.wait_for_timeout(150)
 
     page.locator("#next-btn").wait_for(state="visible", timeout=10000)
-    assert page.locator("#turn-next-btn").is_visible()
+    assert page.locator("#turn-bar #next-btn").is_visible()
 
     # Clicking Next loads the next puzzle
     with page.expect_response(lambda r: "/api/puzzle/" in r.url and r.status == 200) as next_resp:

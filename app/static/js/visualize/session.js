@@ -4,11 +4,24 @@ import { buildStepFrames } from "../board_utils.js";
 // Frame zero is the displayed starting position. Each later frame carries
 // the SAN of the move that reached it, including the opponent's setup move.
 export function notation(frames, first = 0) {
-  return frames.slice(first + 1).map(({ label }, i) => {
+  return notationMoves(frames, first).join("  ");
+}
+
+// Groups plies into atomic full-move chunks (e.g. ["40. Rd1 Rac2", "41. f6+ Kh8"])
+// so long lines wrap cleanly between moves instead of splitting a move number from SAN.
+export function notationMoves(frames, first = 0) {
+  const chunks = [];
+  frames.slice(first + 1).forEach(({ label }, i) => {
     const fields = frames[first + i].fen.split(" ");
-    const prefix = fields[1] === "w" ? fields[5] + ". " : i === 0 ? fields[5] + "… " : "";
-    return prefix + label;
-  }).join("  ");
+    if (fields[1] === "w") {
+      chunks.push(fields[5] + ". " + label);
+    } else if (i === 0) {
+      chunks.push(fields[5] + "… " + label);
+    } else {
+      chunks[chunks.length - 1] += " " + label;
+    }
+  });
+  return chunks;
 }
 
 // One exercise. No deck, DOM, scoring or persistence dependencies.

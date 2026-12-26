@@ -856,6 +856,8 @@ export class Chessboard3D {
     this.rafId = null;
 
     this.selectHandler = null;
+    this.selectDrag = null;
+    this.hoverHandler = null;
     this.moveInputHandler = null;
     this.moveInputColor = null;
     this.selectedSource = null;
@@ -1617,14 +1619,15 @@ export class Chessboard3D {
   }
 
   _attemptMove(from, to) {
-    if (!this.moveInputHandler || !from || !to || from === to) return false;
-    const ok = this.moveInputHandler({
+    const handler = this.moveInputHandler;
+    if (!handler || !from || !to || from === to) return false;
+    const ok = handler({
       type: INPUT_EVENT_TYPE.validateMoveInput,
       squareFrom: from,
       squareTo: to,
       piece: this.pieceNodes.get(from)?.code || null,
     });
-    this.moveInputHandler({
+    handler({
       type: INPUT_EVENT_TYPE.moveInputFinished,
       squareFrom: from,
       squareTo: to,
@@ -1701,8 +1704,12 @@ export class Chessboard3D {
       const sq = this._pickSquareFromEvent(e);
       const hasAnyPiece = Boolean(sq && this.pieceNodes.has(sq));
 
-      // Never accidentally orbit the camera when grabbing ANY piece (even while locked during reply/check)!
-      if (hasAnyPiece && !this.selectHandler) {
+      // Visualize square-select mode: dragging on board squares makes a move (even on empty/blind squares),
+      // while dragging outside the board orbits the camera.
+      if (this.selectHandler && sq) {
+        this.controls.enabled = false;
+        this.selectDrag = { from: sq, to: sq, active: false };
+      } else if (hasAnyPiece && !this.selectHandler) {
         this.controls.enabled = false;
         if (this.moveInputHandler && this._isMovablePiece(sq)) {
           const started = this.moveInputHandler({
@@ -1791,6 +1798,21 @@ export class Chessboard3D {
         return;
       }
 
+      if (this.selectDrag) {
+        const drag = this.selectDrag;
+        this.selectDrag = null;
+        this._setPreviewArrow(null, null, null);
+        if (this.selectHandler) {
+          if (drag.active && square && square !== drag.from) {
+            this.selectHandler({ square: drag.from, type: "click" });
+            this.selectHandler({ square, type: "click" });
+          } else if (dist <= 6 && square) {
+            this.selectHandler({ square, type: "click" });
+          }
+        }
+        return;
+      }
+
       if (dist > 6 || !this.selectHandler) return;
       if (square) this.selectHandler({ square, type: "click" });
     };
@@ -1803,6 +1825,23 @@ export class Chessboard3D {
           this.annotDrag.kind = kind;
           this._setPreviewArrow(this.annotDrag.from, sq, kind);
         }
+        return;
+      }
+      if (this.selectDrag && this.pointerDownPos) {
+        const dist = Math.hypot(
+          e.clientX - this.pointerDownPos.x,
+          e.clientY - this.pointerDownPos.y,
+        );
+        const sq = this._pickSquareFromEvent(e);
+        if (dist > 6) this.selectDrag.active = true;
+        if (this.selectDrag.active && sq && sq !== this.selectDrag.to) {
+          this.selectDrag.to = sq;
+          this._setPreviewArrow(this.selectDrag.from, sq, "yellow");
+        } else if (this.selectDrag.active && !sq) {
+          this.selectDrag.to = null;
+          this._setPreviewArrow(null, null, null);
+        }
+        el.style.cursor = this.selectDrag.active ? "crosshair" : "pointer";
         return;
       }
       if (this.dragging && this.pointerDownPos) {
@@ -1847,9 +1886,14 @@ export class Chessboard3D {
         }
         this.needsRender = true;
         this._scheduleFrame();
+        this.hoverHandler?.(sq);
       }
     };
     this._onPointerLeave = () => {
+      if (this.selectDrag) {
+        this.selectDrag = null;
+        this._setPreviewArrow(null, null, null);
+      }
       if (this.annotDrag) {
         this.annotDrag = null;
         this._setPreviewArrow(null, null, null);
@@ -1858,6 +1902,7 @@ export class Chessboard3D {
       this.controls.enabled = true;
       this.hoveredSquare = null;
       this.hoverMesh.visible = false;
+      this.hoverHandler?.(null);
       this.needsRender = true;
       this._scheduleFrame();
     };
@@ -2045,12 +2090,28 @@ export class Chessboard3D {
     this._rebuildArrows();
   }
 
+  setPreviewArrow(from, to, kind = "yellow") {
+    this._setPreviewArrow(from, to, kind);
+  }
+
+  setHoverHandler(handler) {
+    this.hoverHandler = handler || null;
+  }
+
   enableSquareSelect(_event, handler) {
     this.selectHandler = handler;
+    if (this.hintEl) {
+      this.hintEl.textContent = "Click or drag square → square · Drag outside board to orbit";
+    }
   }
 
   disableSquareSelect() {
     this.selectHandler = null;
+    this.selectDrag = null;
+    this._setPreviewArrow(null, null, null);
+    if (this.hintEl) {
+      this.hintEl.textContent = "Right-click arrows (+Shift/Alt) · Drag empty area to orbit";
+    }
   }
 
   destroy() {

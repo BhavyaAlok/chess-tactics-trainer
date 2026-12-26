@@ -48,6 +48,7 @@ def test_default_2d_sticky_3d_and_learning_stays_2d(live_server):
         assert page.locator(".board3d-canvas").count() == 0
 
         # Toggling 3D on /play mounts the 3D board and persists preference.
+        page.click("#play-settings-btn")
         page.click("#toggle-3d-btn")
         page.wait_for_selector(".board3d-loading.hidden", state="attached", timeout=25000)
         assert page.locator(".board3d-canvas").count() == 1
@@ -142,6 +143,7 @@ def test_my_view_save_load_orbit_and_annotations(live_server):
 
         # Flipping the board MUST preserve saved radius/phi (not reset to default preset!).
         dist_before_flip = page.evaluate("() => window.__ctpBoard.instance.camera.position.length()")
+        page.click("#play-settings-btn")
         page.click("#flip-btn")
         page.wait_for_timeout(650)
         dist_after_flip = page.evaluate("() => window.__ctpBoard.instance.camera.position.length()")

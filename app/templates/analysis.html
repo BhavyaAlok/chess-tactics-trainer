@@ -14,14 +14,14 @@
   </div>
   <div class="btn-row">
     <a class="btn" href="{{ url('/phase2') }}">← 2. Practice</a>
-    <a class="btn" href="{{ url('/stats') }}">View stats</a>
+    <a class="btn" href="{{ url('/stats') }}">Progress</a>
   </div>
 </div>
 
 <div class="stat-strip">
   <div class="stat"><div class="n green">{{ report.totals.p1 }}</div><div class="l">Practice puzzles</div></div>
-  <div class="stat"><div class="n blue">{{ report.totals.all_packs }}</div><div class="l">All packs (P1–P3)</div></div>
-  <div class="stat"><div class="n purple">{{ "{:,}".format(report.totals.strict_p1) if report.totals.strict_p1 is not none else "—" }}</div><div class="l">Strict 12–23 (100k)</div></div>
+  <div class="stat"><div class="n blue">{{ "{:,}".format(report.totals.all_packs) }}</div><div class="l">All packs (P2–P3)</div></div>
+  <div class="stat"><div class="n purple">{{ "{:,}".format(report.totals.strict_p1) if report.totals.strict_p1 is not none else "—" }}</div><div class="l">Strict 1200–2300 (100k)</div></div>
   <div class="stat"><div class="n yellow">{{ "{:,}".format(report.totals.sample) if report.totals.sample is not none else "—" }}</div><div class="l">100k sample</div></div>
   <div class="stat"><div class="n green">{{ "{:,}".format(report.totals.candidates) if report.totals.candidates is not none else "—" }}</div><div class="l">400k pool (valid)</div></div>
 </div>

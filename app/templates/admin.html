@@ -34,10 +34,10 @@
 {% endif %}
 
 <div class="stat-strip" style="margin-bottom:18px">
-  <div class="stat"><div class="n green">{{ total }}</div><div class="l">Puzzles in packs</div></div>
+  <div class="stat"><div class="n green">{{ "{:,}".format(total) }}</div><div class="l">Puzzles in packs</div></div>
   <div class="stat"><div class="n yellow">{{ pending_count }}</div><div class="l">Pending</div></div>
   <div class="stat"><div class="n blue">{{ swapped }}</div><div class="l">Swapped in</div></div>
-  <div class="stat"><div class="n purple">{{ candidate_meta.count or 0 }}</div><div class="l">Candidate pool</div></div>
+  <div class="stat"><div class="n purple">{{ "{:,}".format(candidate_meta.count or 0) }}</div><div class="l">Candidate pool</div></div>
 </div>
 
 <div class="grid-2">
@@ -45,13 +45,13 @@
     <h2>Replacement pool</h2>
     {% if candidate_available %}
     <p class="small muted" style="line-height:1.8">
-      {{ candidate_meta.count }} puzzles · {{ candidate_meta.min_rating }}–{{ candidate_meta.max_rating }} ·
+      {{ "{:,}".format(candidate_meta.count) }} puzzles · {{ candidate_meta.min_rating }}–{{ candidate_meta.max_rating }} ·
       {{ candidate_meta.themes }} themes.<br>
       Seed <span class="mono">{{ candidate_meta.seed }}</span> · built
       <span class="mono">{{ candidate_meta.built_at[:19] | replace('T', ' ') if candidate_meta.built_at else '—' }}</span>.
     </p>
     <p class="tiny muted" style="margin-top:10px; line-height:1.6">
-      This pool is separate from the 3,302 curated puzzles. It is used only when
+      This pool is separate from the {{ "{:,}".format(total) }} curated puzzles. It is used only when
       you ask for replacements, so the curriculum and your progress are stable.
     </p>
     {% else %}
