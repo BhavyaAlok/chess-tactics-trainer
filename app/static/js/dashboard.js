@@ -1,4 +1,5 @@
 import {apiJson, appUrl, setLabel} from "./backend.js";
+import {PACK_CODES} from "./packs.js";
 import {fresh, packProgress, startPack, perCorrect, bests, runSummary, combine,
   accuracy, outcomes, groupSetsByRange} from "./runs.js";
 
@@ -6,7 +7,7 @@ const $ = id => document.getElementById(id);
 const page = document.body.dataset.page;
 const root = $("training-view");
 const params = new URLSearchParams(location.search);
-const codes = {p1_tagged:"1.2", p1_mixed:"1.3", p2_1:"2.1", p3_1:"3.1", p3_2:"3.2", p3_3:"3.3", pre:"Pre", pv_0:"V.0", pv_1:"V.1"};
+const codes = PACK_CODES;
 const names = {p1_tagged:"Tagged practice", p1_mixed:"Untagged practice", p2_1:"Thematic practice",
   p3_1:"Daily Mixed Sets", p3_2:"Mixed Ladder", p3_3:"Final Practice Test", pre:"Pre-alignment",
   pv_0:"Visualize trial", pv_1:"Visualize elementary"};
@@ -78,7 +79,7 @@ function journey(detail=false) {
     return `<a href="${href}" class="tr-path panel-box tone-${i+1}" data-home-card="phase${i+1}">
       <span class="tr-piece" aria-hidden="true">${["♟","♞","♜"][i]}</span>
       <span class="tr-kicker">Phase 0${i+1}</span><h3>${phaseNames[i]}</h3>
-      ${flex(`<strong>${pct(covered/total)}</strong>`,`<small data-card-coverage>${covered} / ${total} covered</small>`)}
+      ${flex(`<strong>${pct(covered/total)}</strong>`,`<small data-card-coverage>${covered.toLocaleString("en-US")} / ${total.toLocaleString("en-US")} covered</small>`)}
       ${bar(covered/total)}
       ${flex(small(detail ? rate(r)+" clean · "+speed(r)+" avg" : statuses[i]),"↗")}
     </a>`;
@@ -382,7 +383,7 @@ function overview() {
   const current = outcomes(states);
   const cards = [
     ["Puzzle Elo",rating.toLocaleString("en-US"),signed(rating-1500)+" since start"],
-    ["Coverage",pct((states.length+lessons.done)/total),(states.length+lessons.done)+" / "+total+" covered"],
+    ["Coverage",pct((states.length+lessons.done)/total),(states.length+lessons.done).toLocaleString("en-US")+" / "+total.toLocaleString("en-US")+" covered"],
     ["Clean rate",rate(current),rate(outcomes(states,true))+" first try"],
     ["Avg / correct",speed(current),delta==null?"Latest clean solves":"Repeat runs "+signed(Number(delta.toFixed(1)))+"s vs run 1"],
     ["Trained",Math.floor(minutes/60)+"h "+minutes%60+"m","Total active time"],
@@ -391,7 +392,7 @@ function overview() {
   const insight = repeats.length ? `<h3>Repeat accuracy went from ${rate(first)} to ${rate(last)}</h3>
     ${small("First vs latest completed run across "+repeats.length+" repeated collections.")}
     ${delta==null?"":small("Average clean time "+speed(first)+" → "+speed(last)+" ("+signed(Number(delta.toFixed(1)))+"s).")}`
-    : "<h3>Rating history</h3>"+small("Complete a collection twice to compare your runs.");
+    : "<h3>Rating history</h3>"+small("Solve a rated puzzle to start your rating history.");
   const improvements = gains.slice(0,6).map(r=>flex(collectionName(r.key),dots(accuracy(r.first),accuracy(r.latest))));
   const weak = motifs().slice(0,6).map(({key,r})=>`<div>${flex(trackName(key),fix(null,key))}${flex(bar(accuracy(r)),rate(r))}</div>`);
   return `<div class="tr-grid" id="overview">${cards.map(([k,v,n])=>`<div class="stat">${small(k)}<strong>${v}</strong>${small(n)}</div>`).join("")}</div>`+

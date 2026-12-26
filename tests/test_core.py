@@ -612,3 +612,29 @@ def test_static_build_excludes_admin_and_respects_disabled_feature(tmp_path, mon
         store.load()
     assert not (out_off / "prealignment").exists()
     assert not (out_off / "data/packs/pre.json").exists()
+
+
+def test_js_packs_matches_python_packs():
+    """Guard against drift between app/domain/packs.py and app/static/js/packs.js."""
+    from pathlib import Path
+    from app.domain import packs
+
+    js = (Path(__file__).resolve().parents[1] / "app/static/js/packs.js").read_text(encoding="utf-8")
+
+    def _js_set(name: str) -> set[str]:
+        m = re.search(rf"export const {name} = new Set\(\[(.*?)\]\);", js, re.DOTALL)
+        assert m, f"Missing {name} in packs.js"
+        return set(re.findall(r'"([^"]+)"', m.group(1)))
+
+    def _js_obj(name: str) -> dict[str, str]:
+        m = re.search(rf"export const {name} = \{{(.*?)\}};", js, re.DOTALL)
+        assert m, f"Missing {name} in packs.js"
+        return dict(re.findall(r'^\s*(\w+):\s*"([^"]+)",?\s*$', m.group(1), re.MULTILINE))
+
+    assert _js_obj("LEGACY_PACK_MAP") == packs.LEGACY_PACK_MAP
+    assert _js_obj("PACK_TITLES") == packs.PACK_TITLES
+    assert _js_set("SET_PACKS") == set(packs.SET_PACKS)
+    assert _js_set("THEMES_VISIBLE") == set(packs._THEMES_VISIBLE)
+    assert _js_set("RATING_HIDDEN") == set(packs._RATING_HIDDEN)
+    assert _js_set("REVEAL_WHEN_TRIED") == set(packs._REVEAL_WHEN_TRIED)
+

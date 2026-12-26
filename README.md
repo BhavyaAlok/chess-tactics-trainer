@@ -261,9 +261,16 @@ Open [Visualize](http://127.0.0.1:8000/visualize) or use the sidebar:
 - **Analysis links (`Analyze ↗`):** Opens the displayed starting position
   without lead-in moves, and Lichess-with-moves includes lead-in moves up until
   the solving position (never including the solution).
-- **Controls layout:** Run state, restarts, `Browse set`, `Analyze ↗`, flip
-  board, and sound controls sit in a clean row directly beneath the right panel
-  on both `/play` and `/visualize/play`.
+- **Controls layout:** Both `/play` and `/visualize/play` use a full-width,
+  edge-to-edge 3-column layout: left rail (`← Back`, title, count, rating/tag),
+  centered turn banner (`← Prev`, turn label, `Skip →`/`Next →`), large board
+  with a single bottom toolbar (`Hint · Solution | ⏮ ◀ ▶ ⏭ | Clear arrows` on
+  `/play`; `Reveal 1 ply · Reveal position · Solution | ⏮ ◀ ▶ ⏭ | ? How to` on
+  `/visualize/play`), and right rail (timer, `⛶` Full screen, `≡` Set menu,
+  `⚙` Settings, feedback, and notes). On Visualize, dragging directly square →
+  square works even on empty/blindfold 3D squares (drag outside the board to
+  orbit), and clicking/hovering draws a golden-yellow preview arrow in both 2D
+  and 3D.
 - **Scoring & progress:** Both V.0 and V.1 are **unrated** and **untimed**
   (active time is checkpointed like Phases 1–3). They reuse v2 `puzzle_state`
   and `collections` (`pv_0:<track>`, `pv_1:<set>`) with **no DB schema
@@ -335,10 +342,49 @@ UCI move before writing output.
 - **Interface themes:** modular CSS (`app/static/css/base.css` + `themes/*.css`)
   supports **Retro Pastel** (default), **Windows XP**, **Dark**, **Light**, and
   **Classic 90s** from **Settings** (applied immediately without refresh).
+- **Optional 3D board:** defaults to **2D** (zero 3D assets downloaded until
+  enabled). Toggle **3D board** on `/play`, `/visualize/play`, or in
+  **Settings** to use the lazy-loaded Three.js WebGL board everywhere except
+  learning chapters (`/phase1/<track>`), `/admin/phase1`, and the side-by-side
+  Visualize tutorial, which stay strictly 2D.
+  - **Board themes:** **Classic Wood** (mottled maple & walnut with Greek-key
+    inlaid frame) and **Tournament Green** (sage-cream & forest green).
+  - **Piece sets:** **Classic Staunton · Wood** (`1.0 MB`, MIT), **Boxwood &
+    Walnut · Inlay** (`1.5 MB`, CC0), and **Art Deco · Ivory & Onyx** (`2.8 MB`,
+    CC0), loaded individually on demand from `app/static/vendor/`.
+  - **Controls:** left-click a piece to move/drag (shows dots on empty squares
+    and blue capture rings around occupied targets); left-click drag empty space
+    or off-board to orbit; scroll to zoom; right-click drag for darker 3D arrows
+    (`Alt` blue, `Shift` red, `Shift+Alt` orange, plain green) and right-click
+    a square for circle markers; **`3D | Top | Low | My View ▾`** saves and
+    loads your custom angle (mirrored cleanly when flipping sides, and flipping
+    preserves your zoom/tilt).
 - **Hint** draws the next move. **Solution** plays the remaining line. Either
   action, a wrong legal move or a timeout records a failure once for that visit.
   You can continue to play afterwards.
 - **Admin notes** show cues before solving and takeaways afterwards.
+- **Play screen layout (design decisions):** Both `/play` and `/visualize/play`
+  keep the board central in an edge-to-edge 3-column layout so nothing competes
+  with calculation:
+  - **Left rail:** `← Back`, the puzzle title (shown once), count, rating (only
+    on packs that show ratings), and motif tag (only on packs that show tags).
+  - **Turn banner:** `← Prev` on the left, centered side-to-move label, and
+    `Skip →` (swapping to `Next →` after solve/fail) on the right. On Visualize,
+    lead-in moves sit on a second line as atomic full-move chunks that never
+    split a move number from its move.
+  - **Board + single toolbar row:** `Hint · Solution | ⏮ ◀ ▶ ⏭ | Clear arrows`
+    on `/play`; `Reveal 1 ply · Reveal position · Solution | ⏮ ◀ ▶ ⏭ | ? How to`
+    on `/visualize/play`. Secondary actions live out of the way in menus.
+  - **Right rail:** timer, icon controls (**`⛶` Full screen** hides the sidebar
+    and maximizes the board, **`≡` Set menu** holds deck badge/filter/run
+    state/restart/Browse set/jump `# / Go`/`Analyze ↗`, **`⚙` Settings** holds
+    2D/3D toggle, Flip board, and Sound), and the live status stack (feedback,
+    last move once played, and Admin notes). `Escape` exits full screen or
+    closes open menus.
+  - **2D stays default:** 3D remains opt-in, and learning chapters stay 2D.
+  - **Open UI/UX polish items:** wider panoramic 3D camera framing, fixing the
+    3D board coordinate-texture orientation when Black is at the bottom, and
+    optional Visualize aids (camera orbit lock, ghost drag ring, SAN entry).
 
 ## Training rules and progress
 
@@ -647,13 +693,15 @@ the solver-only moves.
 ## Tests
 
 Run these commands in the activated environment. The default suite excludes
-browser tests.
+browser tests — during normal development you only need `python -m pytest -q`.
+The extended Playwright browser E2E tests only need to be run when merging or
+pushing to `dev` or `main` (CI runs them automatically on those branches).
 
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 
-# Optional end-to-end tests for both runtimes
+# Extended browser E2E tests (run when merging/pushing to dev or main)
 python -m pip install -r requirements-browser.txt
 python -m playwright install chromium --only-shell
 python -m pytest -q -m browser
@@ -664,18 +712,29 @@ python -m pytest -q -m "browser or not browser"
 
 | Path | What it covers |
 | --- | --- |
-| `tests/test_core.py` | Pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo and two-solve recovery, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, and static bundle build. |
+| `tests/test_core.py` | Pages & legacy redirects, feature switch gating, pack & Phase 3 set loading, chess validation (special moves, alt checkmates, analysis links), Elo and two-solve recovery, SQLite pack migration, live gameplay flows (wrong move, hint, multi-move, reveal, Phase 1 example), export/reset/import, Admin curation/filters, static bundle build, and Python↔JS `packs.py`/`packs.js` parity. |
 | `tests/test_visualize_data.py` | Phase V (`pv_0`/`pv_1`) uniqueness, rating bands, ply schedules, shuffled sets, and full replay legality of every lead-in history. |
-| `tests/browser/` | Playwright Chromium tests (`test_browser_smoke.py`, `test_runs.py`, `test_visualize.py`, excluded by default in `pytest.ini`) across FastAPI and a static site mounted under `/tactics`: board rendering, moves, hints, Phase 1 boards, runs, replays, migration, cross-mode imports, failed import rollback, stale writes, recovery, trial isolation, filtered review, grouped sets, Visualize modes/assists/`depth = 0`/tag reveal, and theme layouts. |
+| `tests/browser/` | Extended Playwright Chromium E2E tests (`_helpers.py`, `test_browser_smoke.py`, `test_runs.py`, `test_visualize.py`, `test_board3d.py`, `test_e2e_matrix.py`; excluded by default in `pytest.ini`) across FastAPI and a static site mounted under `/tactics`: strict `pageerror`/`console.error`/HTTP `>= 400` guards, full route crawl, 2D solve & IndexedDB persistence, board rendering, moves, hints, Phase 1 boards, runs, replays, migration, cross-mode imports, failed import rollback, stale writes, recovery, trial isolation, filtered review, grouped sets, Visualize modes/assists/`depth = 0`/tag reveal, theme layouts, mobile viewport checks (`390×844`), and the opt-in 3D board across both runtimes (default 2D/sticky 3D, strict 2D learning chapters, piece sets & themes, real pointer-click solving, orbit, `My View ▾` save/load/flip, capture rings, and arrows/circles). |
 
 Every fixture that boots the app points the progress database and admin state at
 temporary files (see `tests/conftest.py`), so tests never modify
-`data/progress.db` or `data/admin.json`. CI runs `python -m pytest -q`
-(`.github/workflows/tests.yml`). Avoid running the live app on a real profile
-just to test migration.
+`data/progress.db` or `data/admin.json`. In `.github/workflows/tests.yml`, the
+fast `pytest` job runs on every push/PR, while the `browser-e2e` job runs only
+on `push` to `main`/`dev`, `pull_request` targeting `main`/`dev`, and
+`workflow_dispatch`. Avoid running the live app on a real profile just to test
+migration.
 
 ### Verification notes
 
+The 2026-12-26 `uiux-developments` quiet-play & Visualize update passed all
+**79 tests** (**31** core and **48** Chromium browser tests across FastAPI and
+static `/tactics` builds, including quiet-play stacking, Visualize drag/preview
+arrows, and order-independent 3D solving).
+The earlier 2026-12-26 E2E & JS hardening update passed **31** core tests and **47**
+Chromium browser tests (including `test_e2e_matrix.py`, catching and fixing a
+real `this.moveInputHandler is not a function` crash on 3D moves).
+The earlier 2026-12-26 `feat/3d-board` merge passed **70 tests** (30 core and
+40 Chromium browser tests).
 The 2026-12-25 release (including Phase V Visualize) passed **67 tests** (30
 core tests and 37 Chromium tests) across FastAPI and static `/tactics` subpath
 builds. A separate layout check exercised 185 collections at 320, 390, 1024 and
@@ -724,12 +783,15 @@ app/                 FastAPI app, templates, static assets
     training.css       responsive training and dashboard layouts
     themes/            dark, light, pastel, retro90s, xp
   static/js/
-    backend.js         dual FastAPI / static-browser API + Elo adapter
+    backend.js         dual FastAPI / static-browser API + Elo adapter (with lazy store loading)
     database.js        IndexedDB transactions and migration
+    packs.js           shared JS pack identifiers, rules & helpers (mirrors app/domain/packs.py)
     runs.js            shared collection scoring, history and pack aggregation
     training.js        play controller for checkpoints and run choices
     dashboard.js       home, trial, notebook, stats and collection cards
-    board_utils.js     shared cm-chessboard creation, arrows/markers, stepping
+    board_utils.js     shared cm-chessboard creation, arrows/markers, stepping, 3D proxy
+    board3d.js         lazy-loaded Three.js WebGL 3D board, themes, pieces & annotations
+    settings.js        localStorage preferences (theme, 2D/3D board, piece sets, sound)
     play.js            trainer board controller (incl. legal-move hints)
     phase1_lesson.js   Phase 1.1 scrollable diagram + example boards
     visualize.js       Visualize play page controls and navigation
@@ -765,13 +827,17 @@ data/progress.db     created on first run (gitignored)
 data/candidates.db   optional Admin replacement pool (gitignored)
 data/admin.json      local Admin swaps/pending/custom FENs (gitignored)
 features.toml        feature switches (prealignment off, visualize on)
-tests/               test_core.py, test_visualize_data.py, optional browser/ Playwright suite, conftest.py
+tests/               test_core.py, test_visualize_data.py, browser/ (_helpers.py, test_browser_smoke.py, test_runs.py, test_visualize.py, test_board3d.py, test_e2e_matrix.py), conftest.py
 ```
 
-Vendored front-end dependencies (no build step, no CDN):
+Vendored front-end dependencies (no build step, no CDN; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full notices):
 
 - [cm-chessboard](https://github.com/shaack/cm-chessboard) 8.15.8 — MIT
 - [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 — BSD-2-Clause
+- [Three.js](https://threejs.org/) 0.169.0 — MIT
+- [Staunton-Pieces](https://github.com/clarkerubber/Staunton-Pieces) (`app/static/vendor/staunton/`) — MIT
+- Boxwood & Walnut (`walnut`) and Art Deco (`deco`) 3D piece sets (`app/static/vendor/chess3d/`) — CC0 1.0
 
 ## Notes
 

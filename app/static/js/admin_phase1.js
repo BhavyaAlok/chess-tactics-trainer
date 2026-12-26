@@ -155,6 +155,7 @@ function createConceptCard(concept) {
     orientation: orientEl.value,
     settings,
     annotator: true,
+    force2d: true,
   });
 
   let frames = [];

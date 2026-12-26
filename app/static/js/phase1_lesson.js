@@ -45,6 +45,7 @@ function initConcept(concept, idx) {
     position: frames[0].fen,
     orientation: concept.orientation || "w",
     settings,
+    force2d: true,
   });
 
   let step = 0;
@@ -92,6 +93,7 @@ function initExample(ex, idx) {
     settings,
     annotator: true,
     markers: true,
+    force2d: true,
   });
 
   let game = new Chess(ex.start_fen);

@@ -208,8 +208,8 @@ export function mountVisualizeDemo(container) {
   function ensureBoards() {
     if (actualBoard && frozenBoard) return;
     const settings = { ...readSettings(), coords: true, animation: true };
-    actualBoard = createBoard(actualEl, { position: REAL_START, orientation: "w", settings });
-    frozenBoard = createBoard(frozenEl, { position: FROZEN_FEN, orientation: "w", settings });
+    actualBoard = createBoard(actualEl, { position: REAL_START, orientation: "w", settings, force2d: true });
+    frozenBoard = createBoard(frozenEl, { position: FROZEN_FEN, orientation: "w", settings, force2d: true });
     frozenBoard.enableSquareSelect("click", handleSquare);
   }
 
