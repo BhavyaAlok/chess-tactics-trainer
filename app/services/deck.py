@@ -7,6 +7,7 @@ import json
 from fastapi import HTTPException
 
 from app import progress
+from app.content import admin_state
 from app.content.store import store
 from app.domain import packs
 from tactics.analysis import classify_priority
@@ -14,6 +15,42 @@ from tactics.config import PART1_TRACKS
 
 def motif(entry: dict) -> str:
     return entry.get("track") or classify_priority(entry.get("themes") or [])
+
+
+def serialize_pack_entry(entry: dict) -> dict:
+    """Learner-facing effective pack entry shared by FastAPI and static Pages."""
+    note = admin_state.note_for(entry)
+    return {
+        "id": entry["id"],
+        "pack": entry["pack"],
+        "start_fen": entry["start_fen"],
+        "moves": list(entry.get("moves") or []),
+        "solver_moves": list(entry.get("solver_moves") or []),
+        "rating": entry["rating"],
+        "themes": sorted(entry.get("themes") or []),
+        "track": entry.get("track"),
+        "subtheme": entry.get("subtheme"),
+        "track_index": entry.get("track_index"),
+        "curriculum_index": entry.get("curriculum_index"),
+        "ladder_index": entry.get("ladder_index"),
+        "deck_index": entry.get("deck_index"),
+        "set_index": entry.get("set_index"),
+        "set_position": entry.get("set_position"),
+        "game_url": entry.get("game_url") or "",
+        "note_before": note["before"],
+        "note_after": note["after"],
+    }
+
+
+def phase1_chapters_payload() -> dict:
+    return {
+        ch["track"]: {
+            "track": ch["track"],
+            "title": ch["title"],
+            "examples": ch.get("examples", []),
+        }
+        for ch in store.phase1_chapters()
+    }
 
 
 def training_catalog(ids=None) -> dict:

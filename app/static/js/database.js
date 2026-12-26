@@ -88,10 +88,29 @@ export function rememberExit(row, id, elapsed, saved, free) {
   } catch { /* normal checkpoint remains available when localStorage is full */ }
 }
 
+function clearExitRecord() {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.removeItem(exitKey());
+  } catch { /* ignore storage restrictions */ }
+}
+
 async function recoverExit() {
   const raw = localStorage.getItem(exitKey());
   if (!raw) return;
-  const event = JSON.parse(raw);
+  let event;
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    clearExitRecord();
+    return;
+  }
+  if (!event || typeof event.key !== "string" || !Number.isInteger(event.revision) ||
+      typeof event.id !== "string" || !Number.isInteger(event.elapsed) ||
+      !Number.isInteger(event.delta) || event.delta <= 0) {
+    clearExitRecord();
+    return;
+  }
   await transaction(["collections"], "readwrite", async table => {
     const store = table("collections");
     const row = await request(store.get(event.key));
@@ -100,7 +119,7 @@ async function recoverExit() {
     next.revision++;
     store.put(next);
   });
-  if (localStorage.getItem(exitKey()) === raw) localStorage.removeItem(exitKey());
+  if (localStorage.getItem(exitKey()) === raw) clearExitRecord();
 }
 
 export async function openDatabase(normalize) {
@@ -232,18 +251,76 @@ export async function replaceDatabase(payload, normalize, onlyEmpty = false) {
     }
     return true;
   });
+  if (replaced) clearExitRecord();
   return replaced;
 }
 
 export async function erase() {
   await transaction(names, "readwrite", table => names.forEach(n => table(n).clear()));
   localStorage.removeItem(legacyKey);
-  localStorage.removeItem(exitKey());
+  clearExitRecord();
 }
 
 export function saveExample(row) {
   return transaction(["phase0_learn_progress"], "readwrite", table => {
     table("phase0_learn_progress").put(row);
+  });
+}
+
+// Pure persistence adapter for prepared mutations (E3, E5): checks both
+// collection revisions and expected_rating without recomputing gameplay or Elo.
+export async function commitPrepared({
+  changes = [],
+  puzzle_state = null,
+  expected_rating = null,
+  rating_after = null,
+  rating_delta = null,
+  puzzle_rating = null,
+  now = null,
+  learn_row = null,
+} = {}) {
+  const hasRating = rating_after !== null || rating_delta !== null || expected_rating !== null;
+  const stores = ["collections"];
+  if (puzzle_state) stores.push("puzzle_state");
+  if (hasRating) {
+    stores.push("meta");
+    if (rating_delta) stores.push("rating_history");
+  }
+  if (learn_row) stores.push("phase0_learn_progress");
+  return transaction(stores, "readwrite", async table => {
+    for (const row of changes) {
+      const old = await request(table("collections").get(row.key));
+      if ((old?.revision || 0) !== row.revision)
+        throw Error("Progress changed in another tab. Reload to continue.");
+    }
+    if (hasRating) {
+      const current = Number((await request(table("meta").get("user_rating")))?.value || START_RATING);
+      if (current !== expected_rating)
+        throw Error("Progress changed in another tab. Reload to continue.");
+    }
+    for (const row of changes) {
+      table("collections").put({...row, revision: row.revision + 1});
+    }
+    if (puzzle_state) table("puzzle_state").put(puzzle_state);
+    if (hasRating) {
+      table("meta").put({key: "user_rating", value: String(rating_after)});
+      if (rating_delta) {
+        table("rating_history").add({
+          created_at: now || puzzle_state?.last_played_at || new Date().toISOString(),
+          rating: rating_after,
+          delta: rating_delta,
+          puzzle_id: puzzle_state?.puzzle_id ?? null,
+          puzzle_rating,
+        });
+      }
+    }
+    if (learn_row) table("phase0_learn_progress").put(learn_row);
+    return {
+      ok: true,
+      state: puzzle_state,
+      rating_after: hasRating ? rating_after : null,
+      delta: hasRating ? rating_delta : 0,
+    };
   });
 }
 

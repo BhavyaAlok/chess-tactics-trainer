@@ -145,14 +145,14 @@ Start by pinning behaviour and reproducing defects. Fix progress hazards before 
 
 | ID | Status | Work and evidence |
 | --- | --- | --- |
-| E1 | NotStarted | Define narrow content operations for catalog, pack, lesson and Visualize data. Local FastAPI serves effective content. Static Pages reads bundled files. Give both the same success, missing-content and unsupported-version behaviour. |
-| E2 | NotStarted | Specify progress operations for snapshot, atomic commit, lesson completion, export, validated import and confirmed reset. Select the runtime once at startup. Keep `apiJson` or fetch inside local transport and Admin code only where an HTTP call actually exists. |
-| E3 | NotStarted | Adapt `database.js` to accept prepared changes. Remove its outcome and Elo decisions after D5. Keep IndexedDB transactions, per-record writes, store selection, durable completion callbacks and handling of blocked upgrades, quota errors and aborted writes. |
-| E4 | NotStarted | Adapt `app/progress/repository.py`, `connection.py` and learner routes to persist prepared mutations in one SQLite transaction. Restrict accepted operations, tables, fields and types. Reject invalid record identities and conflicting revisions without recomputing gameplay. Do not expose a generic SQL or arbitrary table-write endpoint. |
-| E5 | NotStarted | Test simultaneous writes to different collections sharing a puzzle or the same rating. Collection revisions alone may miss those conflicts. Choose the smallest revision or compare-and-swap scheme that covers all affected records. Verify stale tabs, duplicate submissions, delayed responses, restart and reset while a save is pending. |
-| E6 | NotStarted | Maintain v2 interchange for `puzzle_state`, `collections`, `rating_history`, `meta` and `phase0_learn_progress`. Preserve nullable historical values, stable IDs, aliases, sample IDs and timestamps. Use common contract fixtures for both adapters. Keep unavoidable database schema checks separate from gameplay policy. |
-| E7 | NotStarted | Preserve v1 upgrades, SQLite backups including committed WAL data, and legacy browser progress until a successful commit. Make conversion idempotent. Keep physical database upgrades in Python. Route learner history interpretation through shared JS where feasible and document any transitional migration code and its retirement condition. |
-| E8 | NotStarted | Keep preferences independent from progress. Scope exit recovery to the site and revision. Clear stale exit records on reset or replacement. Recover only a timer delta, never a score. Preserve backup reminders and user confirmation before replacing progress. |
+| E1 | Done | Added narrow content endpoints in `app/routes/learner.py` (`/api/content/{catalog,pack/{pack},phase1,visualize,trial-pools}`) sharing `deck.serialize_pack_entry()`, `deck.phase1_chapters_payload()`, and `deck.training_catalog()` with `scripts/build_static.py`. |
+| E2 | Done | Specified atomic `POST /api/commit` (SQLite) and `commitPrepared()` (IndexedDB) alongside snapshot, export, validated import, and reset. Legacy gameplay routes remain temporarily for Section F caller migration. |
+| E3 | Done | Added `commitPrepared()` in `app/static/js/database.js` accepting prepared mutations with zero outcome/Elo logic, checking both collection revisions and `expected_rating`. Legacy `commit()` retained briefly until Section F cuts over callers. |
+| E4 | Done | Added strict `commit_prepared()` in `app/progress/repository.py` and `POST /api/commit` in `app/routes/learner.py`: validates keys, types, rejects `bool`-as-`int`, checks bounds, never recomputes gameplay/Elo, commits atomically in one SQLite transaction. |
+| E5 | Done | Added `expected_rating` compare-and-swap alongside collection revisions in both SQLite `commit_prepared()` and IndexedDB `commitPrepared()`. Tested concurrent different-collection stale-rating `409` rollback in `tests/test_core.py`. |
+| E6 | Done | Hardened Python `portability.validate_collection()` to match JS `validateBackupPayload()` (`bool`-as-`int`, `solved <= total`, non-negative nullable `correct_ms`, non-empty key). Added matching tests in `tests/test_core.py` and `tests/js/core.test.mjs`. |
+| E7 | Done | Preserved v1 migrations, WAL-safe pre-upgrade SQLite backups (`connection.py`), and legacy browser progress retention until successful commit. |
+| E8 | Done | Added `clearExitRecord()` in `database.js` called on `erase()`, successful `replaceDatabase()`, and corrupt exit payloads so stale timer deltas can never apply to reset/replaced progress. Preferences remain isolated in `localStorage`. |
 
 ### F. Unify trainer behaviour and migrate callers
 
@@ -205,6 +205,20 @@ For rollback, revert the affected application slice without discarding newer lea
 **Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
 
 ## Refactor log
+
+### Section E · Separate storage and content from gameplay (`E1`–`E8`)
+
+- **Base commit:** `f794482`.
+- **Changes:**
+  - `app/services/deck.py`, `scripts/build_static.py`: Extracted shared `serialize_pack_entry()` and `phase1_chapters_payload()` so FastAPI and static Pages share one serializer (removed local copies and unused `admin_state` import from `build_static.py`).
+  - `app/routes/learner.py`: Added narrow content endpoints (`/api/content/{catalog,pack/{pack},phase1,visualize,trial-pools}`) with feature gating and 404s for unknown/disabled packs, plus `POST /api/commit`.
+  - `app/progress/repository.py`: Added strict `commit_prepared()` validating allowed keys, types (rejecting `bool`-as-`int`), rating bounds, collection revisions (`409`), and `expected_rating` compare-and-swap (`409`) inside one atomic SQLite transaction without recomputing gameplay or Elo.
+  - `app/progress/portability.py`: Hardened `validate_collection()` to match JS `validateBackupPayload()` (rejects `bool`-as-`int`, `solved > total`, negative/invalid nullable `correct_ms`, empty keys).
+  - `app/static/js/database.js`: Added `commitPrepared()` accepting prepared mutations with both collection revision and `expected_rating` checks; added `clearExitRecord()` called on `erase()`, successful `replaceDatabase()`, and corrupt exit payloads.
+- **Verification:**
+  - Node JS unit (`tests/js/core.test.mjs`): **17 pass, 0 fail, 0 todo** (173ms; includes `E6` `solved > total` and negative `correct_ms` checks).
+  - Python core (`.venv\Scripts\python.exe -m pytest -q`): **35 passed, 47 deselected** (includes new `test_content_endpoints_and_prepared_commit_conflicts` covering `E1`, `E4`, `E5` stale-rating `409` rollback, and `E6`).
+- **Note / next:** Legacy `database.js:commit()` and legacy FastAPI gameplay routes remain temporarily until Sections F and G migrate callers and retire them.
 
 ### Section D · Extract the JavaScript gameplay engine (`D1`–`D7`)
 

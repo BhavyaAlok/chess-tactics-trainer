@@ -613,3 +613,94 @@ def test_js_packs_matches_python_packs():
     assert _js_set("THEMES_VISIBLE") == set(packs._THEMES_VISIBLE)
     assert _js_set("RATING_HIDDEN") == set(packs._RATING_HIDDEN)
 
+
+def test_content_endpoints_and_prepared_commit_conflicts(http):
+    # E1: narrow content endpoints mirror static catalog and reject unknown packs.
+    cat = http.get("/api/content/catalog")
+    assert cat.status_code == 200
+    cat_data = cat.json()
+    assert len(cat_data["version"]) == 12
+    assert len(cat_data["puzzles"]) == sum(cat_data["totals"].values())
+
+    p2 = http.get("/api/content/pack/p2_1")
+    assert p2.status_code == 200
+    assert len(p2.json()["entries"]) == cat_data["totals"]["p2_1"]
+    assert "moves" in p2.json()["entries"][0]
+    assert http.get("/api/content/pack/does_not_exist").status_code == 404
+    assert http.get("/api/content/phase1").status_code == 200
+    assert http.get("/api/content/trial-pools").status_code == 200
+
+    # E4/E5: atomic prepared commit persists collection + state + rating together.
+    http.post("/api/reset", json={"confirm": "RESET"})
+    good_col = {
+        "key": "p2_1:fork",
+        "revision": 0,
+        "data": {
+            "title": "Fork",
+            "count": 0,
+            "history": [],
+            "lifetime_ms": 4000,
+        },
+    }
+    good_state = {
+        "puzzle_id": "e_test_1",
+        "pack": "p2_1",
+        "track": "fork",
+        "status": "solved",
+        "first_result": "solved",
+        "first_time_ms": 4000,
+        "latest_time_ms": 4000,
+        "times_failed": 0,
+        "last_solved_at": "2026-01-01T00:00:00+00:00",
+        "last_played_at": "2026-01-01T00:00:00+00:00",
+        "recovery_count": 0,
+    }
+    r = http.post("/api/commit", json={
+        "changes": [good_col],
+        "puzzle_state": good_state,
+        "expected_rating": 1500,
+        "rating_after": 1501,
+        "rating_delta": 1,
+        "puzzle_rating": 1500,
+        "now": "2026-01-01T00:00:00+00:00",
+    })
+    assert r.status_code == 200
+    assert r.json()["rating_after"] == 1501
+
+    # Simultaneous write to a DIFFERENT collection sharing the same rating must 409.
+    other_col = {
+        "key": "p3_2:1",
+        "revision": 0,
+        "data": {"title": "Set 1", "count": 0, "history": [], "lifetime_ms": 2000},
+    }
+    conflict = http.post("/api/commit", json={
+        "changes": [other_col],
+        "expected_rating": 1500,  # stale: rating is now 1501
+        "rating_after": 1512,
+        "rating_delta": 12,
+    })
+    assert conflict.status_code == 409
+    # Verify rollback: other_col was NOT inserted.
+    keys = [c["key"] for c in http.get("/api/collections").json()]
+    assert "p3_2:1" not in keys
+
+    # Unknown field, bool-as-int, and solved > total must 400.
+    assert http.post("/api/commit", json={"unexpected": True}).status_code == 400
+    bad_bool = {**good_state, "times_failed": True}
+    assert http.post("/api/commit", json={"puzzle_state": bad_bool}).status_code == 400
+    bad_col = {
+        "key": "p3_2:2",
+        "revision": 0,
+        "data": {
+            "title": "Bad",
+            "count": 1,
+            "lifetime_ms": 1000,
+            "history": [{
+                "number": 1, "total": 2, "solved": 3, "elapsed_ms": 1000,
+                "completed_at": "2026-01-01T00:00:00+00:00",
+            }],
+        },
+    }
+    assert http.post("/api/commit", json={"changes": [bad_col]}).status_code == 400
+    http.post("/api/reset", json={"confirm": "RESET"})
+

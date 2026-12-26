@@ -342,6 +342,14 @@ test("B03: validateBackupPayload rejects every malformed fixture before writes",
   };
   const clean = validateBackupPayload(valid, packs.normalizePack);
   assert.equal(clean.collections[0].data.history[0].correct_ms, null);
+
+  // E6 parity: solved > total and negative correct_ms must be rejected.
+  const badSolved = structuredClone(valid);
+  badSolved.tables.collections[0].data.history[0].solved = 11;
+  assert.throws(() => validateBackupPayload(badSolved, packs.normalizePack), Error);
+  const badCorrectMs = structuredClone(valid);
+  badCorrectMs.tables.collections[0].data.history[0].correct_ms = -1;
+  assert.throws(() => validateBackupPayload(badCorrectMs, packs.normalizePack), Error);
 });
 
 test("B07: Elo Math.round matches Python round across reachable samples", () => {

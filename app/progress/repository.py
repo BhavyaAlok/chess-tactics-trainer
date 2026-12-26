@@ -165,6 +165,113 @@ def apply_changes(conn, changes):
                      (key, revision + 1, json.dumps(change["data"], separators=(",", ":"))))
 
 
+def _is_non_neg_int(val: object) -> bool:
+    return type(val) is int and val >= 0
+
+
+def _validate_state_record(state: object) -> dict:
+    if not isinstance(state, dict) or set(state) != set(STATE_COLUMNS):
+        raise ValueError("Invalid puzzle_state payload")
+    if not isinstance(state["puzzle_id"], str) or not state["puzzle_id"]:
+        raise ValueError("Invalid puzzle_id")
+    if not isinstance(state["pack"], str) or not state["pack"]:
+        raise ValueError("Invalid pack")
+    if state["track"] is not None and not isinstance(state["track"], str):
+        raise ValueError("Invalid track")
+    if state["status"] not in ("solved", "failed"):
+        raise ValueError("Invalid status")
+    if state["first_result"] not in ("solved", "failed", None):
+        raise ValueError("Invalid first_result")
+    for field in ("first_time_ms", "latest_time_ms"):
+        if state[field] is not None and not _is_non_neg_int(state[field]):
+            raise ValueError(f"Invalid {field}")
+    if not _is_non_neg_int(state["times_failed"]):
+        raise ValueError("Invalid times_failed")
+    if type(state["recovery_count"]) is not int or state["recovery_count"] not in (0, 1, 2):
+        raise ValueError("Invalid recovery_count")
+    if not isinstance(state["last_played_at"], str) or not state["last_played_at"]:
+        raise ValueError("Invalid last_played_at")
+    if state["last_solved_at"] is not None and not isinstance(state["last_solved_at"], str):
+        raise ValueError("Invalid last_solved_at")
+    return state
+
+
+def commit_prepared(conn: sqlite3.Connection, payload: dict) -> dict:
+    """Persist prepared mutations atomically without recomputing gameplay or Elo."""
+    from fastapi import HTTPException
+
+    allowed_keys = {
+        "changes", "puzzle_state", "expected_rating", "rating_after",
+        "rating_delta", "puzzle_rating", "now", "learn_row",
+    }
+    if not isinstance(payload, dict) or not set(payload) <= allowed_keys:
+        raise HTTPException(400, "Invalid commit payload")
+
+    changes = payload.get("changes") or []
+    if not isinstance(changes, list) or len(changes) > 2:
+        raise HTTPException(400, "Invalid collection changes")
+
+    # Validate everything before modifying any table.
+    state_raw = payload.get("puzzle_state")
+    state = None
+    if state_raw is not None:
+        try:
+            state = _validate_state_record(state_raw)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    expected_rating = payload.get("expected_rating")
+    rating_after = payload.get("rating_after")
+    rating_delta = payload.get("rating_delta")
+    puzzle_rating = payload.get("puzzle_rating")
+    has_rating = rating_after is not None or rating_delta is not None or expected_rating is not None
+    if has_rating:
+        if (type(expected_rating) is not int or type(rating_after) is not int
+                or type(rating_delta) is not int):
+            raise HTTPException(400, "Invalid rating update")
+        if not (rating.MIN_RATING <= rating_after <= rating.MAX_RATING):
+            raise HTTPException(400, "Rating out of bounds")
+        if puzzle_rating is not None and type(puzzle_rating) is not int:
+            raise HTTPException(400, "Invalid puzzle_rating")
+        current = _current_rating(conn)
+        if current != expected_rating:
+            raise HTTPException(409, "Progress changed in another tab. Reload to continue.")
+
+    learn_row = payload.get("learn_row")
+    if learn_row is not None:
+        if (not isinstance(learn_row, dict)
+                or set(learn_row) != {"chapter_key", "example_id", "completed_at"}
+                or not all(isinstance(learn_row[k], str) and learn_row[k] for k in learn_row)):
+            raise HTTPException(400, "Invalid learn_row")
+
+    apply_changes(conn, changes)
+    if state is not None:
+        _upsert_state(conn, state)
+    if has_rating:
+        _put_meta(conn, "user_rating", str(rating_after))
+        if rating_delta != 0:
+            created_at = payload.get("now") or (state["last_played_at"] if state else now_iso())
+            conn.execute(
+                "INSERT INTO rating_history(created_at, rating, delta, puzzle_id, puzzle_rating) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (created_at, rating_after, rating_delta,
+                 state["puzzle_id"] if state else None, puzzle_rating),
+            )
+    if learn_row is not None:
+        conn.execute(
+            "INSERT INTO phase0_learn_progress(chapter_key, example_id, completed_at) "
+            "VALUES (?, ?, ?) ON CONFLICT(chapter_key, example_id) "
+            "DO UPDATE SET completed_at = excluded.completed_at",
+            (learn_row["chapter_key"], learn_row["example_id"], learn_row["completed_at"]),
+        )
+    return {
+        "ok": True,
+        "state": state,
+        "rating_after": rating_after if has_rating else _current_rating(conn),
+        "delta": rating_delta if has_rating else 0,
+    }
+
+
 def mistakes(limit: int = 100000) -> list[dict]:
     return [dict(r) for r in fetch_all(
         "SELECT * FROM puzzle_state WHERE times_failed > 0 AND recovery_count < 2 "

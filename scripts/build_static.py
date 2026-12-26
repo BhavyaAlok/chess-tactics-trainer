@@ -7,7 +7,6 @@ import shutil
 from pathlib import Path
 
 from app import features
-from app.content import admin_state
 from app.content.store import store
 from app.domain import packs
 from app.progress.rating import START_RATING
@@ -78,30 +77,6 @@ def _copy_static(dest_static: Path) -> None:
     shutil.copytree(src_static, dest_static, ignore=_ignore)
 
 
-def _serialize_puzzle(entry: dict) -> dict:
-    note = admin_state.note_for(entry)
-    return {
-        "id": entry["id"],
-        "pack": entry["pack"],
-        "start_fen": entry["start_fen"],
-        "moves": list(entry.get("moves") or []),
-        "solver_moves": list(entry.get("solver_moves") or []),
-        "rating": entry["rating"],
-        "themes": sorted(entry.get("themes") or []),
-        "track": entry.get("track"),
-        "subtheme": entry.get("subtheme"),
-        "track_index": entry.get("track_index"),
-        "curriculum_index": entry.get("curriculum_index"),
-        "ladder_index": entry.get("ladder_index"),
-        "deck_index": entry.get("deck_index"),
-        "set_index": entry.get("set_index"),
-        "set_position": entry.get("set_position"),
-        "game_url": entry.get("game_url") or "",
-        "note_before": note["before"],
-        "note_after": note["after"],
-    }
-
-
 def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     """Render static HTML, copy public assets, and export pack/lesson JSON."""
     clean_base = base_path.rstrip("/")
@@ -121,7 +96,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     for pack in EXPORT_PACKS:
         if pack not in store.packs:
             continue
-        entries = [_serialize_puzzle(p) for p in store.ordered(pack)]
+        entries = [deck.serialize_pack_entry(p) for p in store.ordered(pack)]
         _write_json(
             data_dir / "packs" / f"{pack}.json",
             {"pack": pack, "meta": store.meta(pack), "entries": entries},
@@ -129,14 +104,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
 
     _write_json(data_dir / "trial-pools.json", deck.trial_pools())
     chapters = store.phase1_chapters()
-    phase1_chapters_json = {
-        ch["track"]: {
-            "track": ch["track"],
-            "title": ch["title"],
-            "examples": ch.get("examples", []),
-        }
-        for ch in chapters
-    }
+    phase1_chapters_json = deck.phase1_chapters_payload()
     phase1_cards = views.phase1_chapter_cards()
     training_cat = deck.training_catalog()
 
