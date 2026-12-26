@@ -82,35 +82,3 @@ def dashboard(pack_totals: dict[str, int]) -> dict:
         )[::-1],
 
     }
-
-
-def phase1_summary(phase1_totals: dict[str, int]) -> dict:
-    from app.content.store import store
-
-    completed = phase1_completed_map()
-    if store.learn_examples_by_id:
-        active_ex = set(store.learn_examples_by_id)
-        completed = {
-            k: ids & active_ex for k, ids in completed.items() if ids & active_ex
-        }
-
-    active_ids = store.effective_ids() if store.packs else None
-    states = [
-        s
-        for s in all_states().values()
-        if active_ids is None or s["puzzle_id"] in active_ids
-    ]
-    per_pack = {}
-    for pack, total in phase1_totals.items():
-        counts = _counts(s for s in states if s["pack"] == pack)
-        per_pack[pack] = {
-            "total": total,
-            "attempted": counts["attempted"],
-            "solved": counts["solved"],
-            "mistakes": counts["mistakes"],
-        }
-    return {
-        "learn_completed": sum(len(v) for v in completed.values()),
-        "completed_by_chapter": completed,
-        "per_pack": per_pack,
-    }

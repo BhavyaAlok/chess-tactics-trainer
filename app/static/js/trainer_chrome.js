@@ -178,3 +178,85 @@ export function mountTrainerChrome({
     isSettingsOpen: () => Boolean(settingsMenu && !settingsMenu.classList.contains("hidden")),
   };
 }
+
+// Monotonic active-time clock shared across trainer views.
+// Pause always accumulates the running segment once without inspecting document.hidden.
+export function createActiveClock({
+  now = () => Date.now(),
+  onTick = () => {},
+  onCheckpoint = () => {},
+  intervalMs = 1000,
+  checkpointEveryMs = 5000,
+  setIntervalFn = setInterval,
+  clearIntervalFn = clearInterval,
+} = {}) {
+  let accumulated = 0;
+  let startedAt = null;
+  let lastCheckpointed = 0;
+  let started = false;
+  let timerId = null;
+
+  const elapsed = () =>
+    accumulated + (startedAt === null ? 0 : Math.max(0, now() - startedAt));
+
+  const stopInterval = () => {
+    if (timerId !== null) {
+      clearIntervalFn(timerId);
+      timerId = null;
+    }
+  };
+
+  const pause = () => {
+    if (startedAt !== null) {
+      accumulated += Math.max(0, now() - startedAt);
+      startedAt = null;
+    }
+    stopInterval();
+    return accumulated;
+  };
+
+  const checkTick = () => {
+    const ms = elapsed();
+    onTick(ms);
+    if (ms - lastCheckpointed >= checkpointEveryMs) {
+      lastCheckpointed = ms;
+      onCheckpoint(ms);
+    }
+  };
+
+  const resume = () => {
+    if (!started) return;
+    if (startedAt === null) startedAt = now();
+    if (timerId === null) {
+      timerId = setIntervalFn(checkTick, intervalMs);
+    }
+  };
+
+  const start = (initialMs = accumulated) => {
+    if (started) return;
+    pause();
+    started = true;
+    accumulated = initialMs;
+    lastCheckpointed = initialMs;
+    resume();
+    onTick(elapsed());
+  };
+
+  const reset = (initialMs = 0) => {
+    pause();
+    started = false;
+    accumulated = initialMs;
+    lastCheckpointed = initialMs;
+    onTick(initialMs);
+  };
+
+  return {
+    elapsed,
+    start,
+    pause,
+    resume,
+    reset,
+    isStarted: () => started,
+    isRunning: () => startedAt !== null,
+  };
+}

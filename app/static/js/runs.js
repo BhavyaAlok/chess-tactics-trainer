@@ -1,11 +1,14 @@
-import { HISTORY_CAP } from "./packs.js";
+import { HISTORY_CAP, parseSetNo } from "./packs.js";
 
 // One bounded document per collection, shared by FastAPI and static play.
 export function collectionKey({pack, track, mode, set, trial}) {
   if (trial) return "trial:" + trial;
   if (mode) return "notebook";
   if (pack === "p2_1" || pack === "pv_0") return pack + ":" + (track || "all");
-  return set ? pack + ":" + set : pack;
+  if (set === undefined || set === null || set === "") return pack;
+  const canonical = parseSetNo(set);
+  if (canonical === null) throw new RangeError("Invalid set number: " + set);
+  return pack + ":" + canonical;
 }
 
 export function fresh(key, title) {
@@ -86,7 +89,10 @@ export function packProgress(key, rows) {
   let partial = 0;
   for (const row of rows) {
     if (!row.key.startsWith(key + ":")) continue;
-    const set = row.key.split(":")[1];
+    const rawSet = row.key.slice(key.length + 1);
+    const setNo = parseSetNo(rawSet);
+    if (setNo === null || String(setNo) !== rawSet) continue;
+    const set = String(setNo);
     const a = row.data.active;
     if (!a || frozen[set] || (a.pack_run ?? 1) !== number) continue;
     const t = totals(a);
@@ -116,13 +122,19 @@ export function project({row, parent, ids, set, setCount, free}, id, elapsed, de
   if (active.resume_at) return changes;
   const result = archive(data);
   const cycle = packNumber(parent);
-  if (cycle && (active.pack_run ?? 1) === cycle && !parent.data.active?.results[set]) {
+  const canonicalSet = set == null || set === "" ? null : parseSetNo(set);
+  const setKey = canonicalSet === null ? null : String(canonicalSet);
+  if (cycle && setKey && (active.pack_run ?? 1) === cycle && !parent.data.active?.results[setKey]) {
     const aggregate = structuredClone(parent);
     const pack = aggregate.data;
     if (!pack.active) startPack(aggregate, setCount, result.started_at);
-    pack.active.results[set] = result;
+    pack.active.results[setKey] = result;
     pack.updated_at = data.updated_at;
-    if (Object.keys(pack.active.results).length === setCount) archive(pack);
+    let complete = Number.isInteger(setCount) && setCount > 0;
+    for (let n = 1; complete && n <= setCount; n++) {
+      if (!Object.hasOwn(pack.active.results, String(n))) complete = false;
+    }
+    if (complete) archive(pack);
     changes.push(aggregate);
   }
   return changes;

@@ -156,10 +156,6 @@ def pack_back_url(pack: str | None) -> str:
     return PACK_META.get(pack or "", {}).get("back_url", "/review")
 
 
-def pack_nav_url(pack: str | None) -> str | None:
-    return PACK_META.get(pack or "", {}).get("nav_url")
-
-
 def pack_badge(pack: str | None, set_no: int | None = None, mode: str | None = None) -> tuple[str, str]:
     """Return ``(badge_tone, badge_text)`` for header and admin pills."""
     if mode:

@@ -4,6 +4,9 @@ import test from "node:test";
 import { Chess } from "../../app/static/vendor/chess.js";
 import * as packs from "../../app/static/js/packs.js";
 import * as runs from "../../app/static/js/runs.js";
+import { validateBackupPayload } from "../../app/static/js/database.js";
+import { Training } from "../../app/static/js/training.js";
+import { createActiveClock } from "../../app/static/js/trainer_chrome.js";
 
 const fixtures = JSON.parse(
   fs.readFileSync(new URL("./fixtures.json", import.meta.url), "utf8"),
@@ -133,18 +136,217 @@ test("runs: packProgress prefers frozen results over independent replays", () =>
   assert.equal(progress.solved, 2);
 });
 
-test("runs: B04 regression placeholder — leading-zero set alias", { todo: "Fix in Section B (B04)" }, () => {
+test("B04: parseSetNo, collectionKey, and cycle completion reject aliases and gaps", () => {
+  assert.equal(packs.parseSetNo("01"), 1);
+  assert.equal(packs.parseSetNo(" 12 "), 12);
+  assert.equal(packs.parseSetNo(3, 5), 3);
+  for (const bad of ["0", "-1", "1.5", "1abc", "", null, "6"]) {
+    assert.equal(packs.parseSetNo(bad, 5), null, `should reject ${String(bad)}`);
+  }
   assert.equal(runs.collectionKey({ pack: "p3_2", set: "01" }), "p3_2:1");
+  assert.throws(() => runs.collectionKey({ pack: "p3_2", set: "0" }), RangeError);
+  assert.throws(() => runs.collectionKey({ pack: "p3_2", set: "1x" }), RangeError);
+
+  // Synthetic 2-set cycle: completing set 1, replaying "01", must NOT archive cycle.
+  const parent = runs.fresh("p3_2", "Mixed Ladder");
+  runs.startPack(parent, 2, "2026-01-01T00:00:00Z");
+  const set1 = runs.fresh("p3_2:1", "Set 1");
+  runs.start(set1, ["a"]);
+  const [, parentAfter1] = runs.project(
+    { row: set1, parent, ids: ["a"], set: "01", setCount: 2 },
+    "a", 1000, 1000, "solved",
+  );
+  assert.equal(parentAfter1.data.count, 0);
+  assert.deepEqual(Object.keys(parentAfter1.data.active.results), ["1"]);
+
+  // Completing set 1 again under "01" keeps set 2 outstanding.
+  const set1Replay = runs.fresh("p3_2:1", "Set 1");
+  runs.start(set1Replay, ["a"]);
+  const replayChanges = runs.project(
+    { row: set1Replay, parent: parentAfter1, ids: ["a"], set: "01", setCount: 2 },
+    "a", 500, 500, "solved",
+  );
+  assert.equal(replayChanges.length, 1);
+
+  // Even a corrupted parent with key "01" + "1" must not complete before "2" exists.
+  const corrupted = structuredClone(parentAfter1);
+  corrupted.data.active.results["01"] = { total: 1, solved: 1, elapsed_ms: 500 };
+  const set1Again = runs.fresh("p3_2:1", "Set 1");
+  runs.start(set1Again, ["a"]);
+  const set2 = runs.fresh("p3_2:2", "Set 2");
+  runs.start(set2, ["b"]);
+  const [, parentAfter2] = runs.project(
+    { row: set2, parent: corrupted, ids: ["b"], set: 2, setCount: 2 },
+    "b", 2000, 2000, "solved",
+  );
+  assert.equal(parentAfter2.data.count, 1);
+  assert.equal(parentAfter2.data.active, undefined);
 });
 
-test("B01 regression placeholder — delayed save must not taint next visit", { todo: "Fix in Section B (B01)" }, () => {
-  assert.fail("Pending Section B");
+test("B01: delayed save on A does not taint visit B or double-score A", async () => {
+  const calls = [];
+  let releaseA;
+  const api = async (path, options) => {
+    const body = options?.body ? JSON.parse(options.body) : null;
+    calls.push({ path, body });
+    if (path === "/api/collections" && !options) {
+      return [];
+    }
+    if (path === "/api/collections") {
+      return { ok: true };
+    }
+    if (path === "/api/finish" && body.puzzle_id === "A") {
+      await new Promise((resolve) => { releaseA = resolve; });
+      return { recorded: true };
+    }
+    return { recorded: true };
+  };
+
+  const t = new Training({ api, byId: () => null });
+  await t.open({ pack: "pv_0", track: "mate_in_1" }, [{ id: "A" }, { id: "B" }], "V.0", {}, () => {});
+  t.begin("A");
+  const saveA = t.send("/api/finish", { puzzle_id: "A", result: "revealed", elapsed_ms: 12000 }, "failed");
+
+  // Navigate to B while A's save is still in flight.
+  t.begin("B");
+  assert.equal(t.recorded, false);
+  assert.equal(t.saved, 0);
+
+  // Let queued task invoke api() so releaseA is assigned.
+  await Promise.resolve();
+  assert.equal(typeof releaseA, "function");
+  releaseA();
+  await saveA;
+  assert.equal(t.recorded, false, "A's late resolution must not mark B recorded");
+  assert.equal(t.saved, 0, "A's elapsed time must not leak into B");
+
+  // Now solve B cleanly — must record B as solved with its own 4000ms duration.
+  await t.send("/api/attempt", { puzzle_id: "B", elapsed_ms: 4000 }, "solved");
+  assert.equal(t.recorded, true);
+  assert.equal(t.saved, 4000);
+  assert.equal(t.finished.total, 2);
+  assert.equal(t.finished.solved, 1);
+  assert.equal(t.finished.correct_ms, 4000);
 });
 
-test("B02 regression placeholder — Visualize timer preserves elapsed on tab hide", { todo: "Fix in Section B (B02)" }, () => {
-  assert.fail("Pending Section B");
+test("B01: rejected save leaves current visit retryable", async () => {
+  let failOnce = true;
+  const api = async (path, options) => {
+    if (path === "/api/collections" && !options) return [];
+    if (path === "/api/collections") return { ok: true };
+    if (failOnce) {
+      failOnce = false;
+      throw new Error("network down");
+    }
+    return { recorded: true };
+  };
+  const t = new Training({ api, byId: () => null });
+  await t.open({ pack: "pv_0", track: "mate_in_1" }, [{ id: "A" }, { id: "B" }], "V.0", {}, () => {});
+  t.begin("A");
+  await assert.rejects(
+    t.send("/api/finish", { puzzle_id: "A", elapsed_ms: 3000 }, "failed"),
+    /network down/,
+  );
+  assert.equal(t.recorded, false);
+  await t.send("/api/finish", { puzzle_id: "A", elapsed_ms: 5000 }, "failed");
+  assert.equal(t.recorded, true);
+  assert.equal(t.saved, 5000);
 });
 
-test("B03 regression placeholder — import rejects array active.results and pending", { todo: "Fix in Section B (B03)" }, () => {
-  assert.fail("Pending Section B");
+test("B02: active clock preserves elapsed on hide and resumes ticks and checkpoints", () => {
+  let nowMs = 0;
+  let intervalFn = null;
+  const ticks = [];
+  const checkpoints = [];
+  const clock = createActiveClock({
+    now: () => nowMs,
+    onTick: (ms) => ticks.push(ms),
+    onCheckpoint: (ms) => checkpoints.push(ms),
+    setIntervalFn: (fn) => { intervalFn = fn; return 1; },
+    clearIntervalFn: () => { intervalFn = null; },
+  });
+
+  clock.start(0);
+  nowMs = 12000;
+  const atHide = clock.pause();
+  assert.equal(atHide, 12000);
+  assert.equal(intervalFn, null);
+
+  // Hidden for 2s adds nothing.
+  nowMs = 14000;
+  assert.equal(clock.elapsed(), 12000);
+
+  // Resume restores both elapsed tracking and interval scheduling.
+  clock.resume();
+  assert.ok(intervalFn, "resume must restart tick interval");
+  nowMs = 17000;
+  intervalFn();
+  assert.equal(clock.elapsed(), 15000);
+  assert.equal(ticks.at(-1), 15000);
+  assert.equal(checkpoints.at(-1), 15000);
+
+  // Next active 5s fires another checkpoint.
+  nowMs = 22000;
+  intervalFn();
+  assert.equal(checkpoints.at(-1), 20000);
+});
+
+test("B03: validateBackupPayload rejects every malformed fixture before writes", () => {
+  for (const fx of fixtures.malformed_backups) {
+    assert.throws(
+      () => validateBackupPayload(fx.payload, packs.normalizePack),
+      Error,
+      `should reject ${fx.name}`,
+    );
+  }
+  const duplicateKey = {
+    version: 2,
+    tables: {
+      puzzle_state: [
+        { puzzle_id: "x", pack: "p2_1", last_played_at: "2026-01-01T00:00:00Z", status: "solved", recovery_count: 0, times_failed: 0 },
+        { puzzle_id: "x", pack: "p2_1", last_played_at: "2026-01-01T00:00:00Z", status: "failed", recovery_count: 0, times_failed: 1 },
+      ],
+      collections: [],
+      rating_history: [],
+      meta: [],
+      phase0_learn_progress: [],
+    },
+  };
+  assert.throws(() => validateBackupPayload(duplicateKey, packs.normalizePack), /Duplicate/);
+
+  // Valid backup with unknown historical correct_ms (null) is accepted intact.
+  const valid = {
+    version: 2,
+    tables: {
+      puzzle_state: [],
+      collections: [
+        {
+          key: "p2_1:fork",
+          revision: 1,
+          data: {
+            title: "Fork",
+            count: 1,
+            lifetime_ms: 50000,
+            history: [
+              { number: 1, total: 10, solved: 8, elapsed_ms: 50000, correct_ms: null, completed_at: "2026-01-01T00:00:00Z" },
+            ],
+          },
+        },
+      ],
+      rating_history: [],
+      meta: [],
+      phase0_learn_progress: [],
+    },
+  };
+  const clean = validateBackupPayload(valid, packs.normalizePack);
+  assert.equal(clean.collections[0].data.history[0].correct_ms, null);
+});
+
+test("B07: Elo Math.round matches Python round across reachable samples", () => {
+  const expected = [12, -12, 1, 18, -18, 20, -2];
+  fixtures.elo_samples.forEach((s, i) => {
+    const exp = 1.0 / (1.0 + 10.0 ** ((s.puzzle_rating - s.rating) / 400.0));
+    const delta = Math.round(s.k * (s.score - exp));
+    assert.equal(delta, expected[i]);
+  });
 });

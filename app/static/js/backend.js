@@ -16,6 +16,7 @@ import {
   isPhaseV,
   kFactorFor,
   normalizePack,
+  parseSetNo,
   setLabel as packSetLabel,
   showsRating,
   showsThemes,
@@ -64,7 +65,7 @@ export function basePath() {
 }
 
 export function isStaticMode() {
-  return Boolean(window.CTP?.staticMode);
+  return typeof window !== "undefined" && Boolean(window.CTP?.staticMode);
 }
 
 export function appUrl(path) {
@@ -188,7 +189,6 @@ function publicPuzzle(puzzle, reveal = false) {
     deck_index: puzzle.deck_index ?? null,
     set_index: puzzle.set_index ?? null,
     set_position: puzzle.set_position ?? null,
-    pre_index: puzzle.pre_index ?? null,
     solver_moves: (puzzle.solver_moves || []).length,
     mate_in: showThemes ? mateIn(themes) : null,
     game_url: showThemes || reveal ? puzzle.game_url || "" : "",
@@ -398,8 +398,8 @@ async function handleStaticDeck(params) {
     const [packData, siteMeta] = await Promise.all([loadStaticPack(pack), loadStaticMeta()]);
     entries = packData.entries || [];
     if (SET_PACKS.has(pack)) {
-      const setNumber = Number.parseInt(setParam || "1", 10);
-      if (!Number.isFinite(setNumber) || setNumber < 1) {
+      const setNumber = setParam === null ? 1 : parseSetNo(setParam);
+      if (setNumber === null) {
         throw new Error("unknown set");
       }
       entries = [...entries]

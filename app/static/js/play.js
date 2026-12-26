@@ -15,6 +15,7 @@ import {
   packBackUrl,
   packBadge,
   packNavUrl,
+  parseSetNo,
   showsThemes,
 } from "./packs.js";
 import {
@@ -103,6 +104,10 @@ const root = $("trainer");
 const qs = new URLSearchParams(location.search);
 const hasQsCfg = qs.has("pack") || qs.has("mode");
 const rawPack = (hasQsCfg ? qs.get("pack") : root.dataset.pack) || "";
+const rawSet = (hasQsCfg ? qs.get("set") : root.dataset.set) || "";
+const canonicalSet = SET_PACKS.has(normalizePack(rawPack)) && rawSet !== ""
+  ? parseSetNo(rawSet)
+  : null;
 const cfg = {
   trial: rawPack === "p1_tagged" && /^[1-4]$/.test(qs.get("trial")) ? Number(qs.get("trial")) : 0,
   pack: normalizePack(rawPack),
@@ -110,7 +115,7 @@ const cfg = {
   mode: (hasQsCfg ? qs.get("mode") : root.dataset.mode) || "",
   filter: (hasQsCfg ? qs.get("filter") : root.dataset.filter) || "all",
   start: (hasQsCfg ? qs.get("start") : root.dataset.start) || "",
-  set: (hasQsCfg ? qs.get("set") : root.dataset.set) || "",
+  set: canonicalSet !== null ? String(canonicalSet) : rawSet,
 };
 
 let settings = readSettings();
@@ -633,7 +638,15 @@ function syncPlayHeader(data) {
 }
 
 async function loadDeck() {
-  if (SET_PACKS.has(cfg.pack) && !cfg.set) cfg.set = "1";
+  if (SET_PACKS.has(cfg.pack)) {
+    const parsed = cfg.set === "" ? 1 : parseSetNo(cfg.set);
+    if (parsed === null) {
+      setFeedback("bad", "Invalid set number.");
+      showEmpty();
+      return;
+    }
+    cfg.set = String(parsed);
+  }
   const params = new URLSearchParams();
   if (cfg.mode) {
     params.set("mode", cfg.mode);

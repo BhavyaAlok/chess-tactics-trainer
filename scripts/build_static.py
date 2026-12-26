@@ -96,7 +96,6 @@ def _serialize_puzzle(entry: dict) -> dict:
         "deck_index": entry.get("deck_index"),
         "set_index": entry.get("set_index"),
         "set_position": entry.get("set_position"),
-        "pre_index": entry.get("pre_index"),
         "game_url": entry.get("game_url") or "",
         "note_before": note["before"],
         "note_after": note["after"],

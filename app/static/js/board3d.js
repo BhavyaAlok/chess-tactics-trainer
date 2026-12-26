@@ -38,7 +38,6 @@ function writeCustomView(view) {
   }
 }
 
-const SQUARE_SIZE = 1.0;
 const BOARD_SPAN = 8.0;
 const BORDER_WIDTH = 0.88;
 const TOTAL_SPAN = BOARD_SPAN + BORDER_WIDTH * 2;

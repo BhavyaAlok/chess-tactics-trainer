@@ -131,39 +131,97 @@ export async function snapshot(stores = names) {
   });
 }
 
-export async function replaceDatabase(payload, normalize, onlyEmpty = false) {
-  if (![1,2].includes(payload?.version) || !Array.isArray(payload.tables?.puzzle_state))
+const isPlainObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const isNonNegInt = v => Number.isInteger(v) && v >= 0;
+const isValidIso = v => typeof v === "string" && v.length > 0 && !Number.isNaN(Date.parse(v));
+
+function assertUniqueKey(seen, key, label) {
+  if (seen.has(key)) throw Error(`Duplicate ${label}`);
+  seen.add(key);
+}
+
+// Pure validation for v1/v2 backup payloads. Throws before any store is cleared.
+export function validateBackupPayload(payload, normalize = x => x) {
+  if (!isPlainObject(payload) || ![1, 2].includes(payload.version) || !isPlainObject(payload.tables))
     throw Error("Invalid backup or unsupported version");
-  const data = payload.version === 1 ? migrate(payload.tables) : payload.tables;
-  for (const name of names) if (!Array.isArray(data[name])) throw Error("Missing " + name);
+  const allowed = payload.version === 1 ? [...names, "attempts"] : names;
+  for (const key of Object.keys(payload.tables)) {
+    if (!allowed.includes(key)) throw Error("Unknown backup table: " + key);
+  }
+  if (!Array.isArray(payload.tables.puzzle_state))
+    throw Error("Invalid backup or unsupported version");
+  const raw = payload.version === 1 ? migrate(payload.tables) : payload.tables;
+  const data = {};
+  for (const name of names) {
+    if (!Array.isArray(raw[name])) throw Error("Missing " + name);
+    data[name] = raw[name].map(r => structuredClone(r));
+  }
+  const validResult = v =>
+    isPlainObject(v) &&
+    isNonNegInt(v.total) &&
+    isNonNegInt(v.solved) &&
+    v.solved <= v.total &&
+    isNonNegInt(v.elapsed_ms) &&
+    (v.correct_ms === undefined || v.correct_ms === null || isNonNegInt(v.correct_ms));
+
+  const seenPuzzles = new Set();
   for (const r of data.puzzle_state) {
-    if (!r.puzzle_id || !r.pack || !r.last_played_at || !["solved","failed"].includes(r.status)
-        || ![0,1,2].includes(r.recovery_count) || !Number.isInteger(r.times_failed))
+    if (!isPlainObject(r) || typeof r.puzzle_id !== "string" || !r.puzzle_id ||
+        typeof r.pack !== "string" || !r.pack || !isValidIso(r.last_played_at) ||
+        !["solved", "failed"].includes(r.status) ||
+        ![0, 1, 2].includes(r.recovery_count) || !isNonNegInt(r.times_failed) ||
+        (r.first_time_ms !== undefined && r.first_time_ms !== null && !isNonNegInt(r.first_time_ms)) ||
+        (r.latest_time_ms !== undefined && r.latest_time_ms !== null && !isNonNegInt(r.latest_time_ms)))
       throw Error("Invalid puzzle record");
+    assertUniqueKey(seenPuzzles, r.puzzle_id, "puzzle record");
     r.pack = normalize(r.pack);
   }
+  const seenCollections = new Set();
   for (const r of data.collections) {
+    if (!isPlainObject(r) || !isPlainObject(r.data)) throw Error("Invalid collection");
     const d = r.data;
-    const validResult = v => ["solved","total","elapsed_ms"].every(k => Number.isInteger(v?.[k]));
-    if (!d || typeof r.key !== "string" || !Number.isInteger(r.revision) || r.revision < 0 ||
-        typeof d.title !== "string" || !Number.isInteger(d.lifetime_ms) || d.lifetime_ms < 0 ||
-        !Number.isInteger(d.count) || !Array.isArray(d.history) || d.history.length !== Math.min(HISTORY_CAP,d.count) ||
-        d.history.some(v => !validResult(v) || typeof v.completed_at !== "string" || !Number.isInteger(v.number)))
+    if (typeof r.key !== "string" || !r.key || !isNonNegInt(r.revision) ||
+        typeof d.title !== "string" || !isNonNegInt(d.lifetime_ms) ||
+        !isNonNegInt(d.count) || !Array.isArray(d.history) ||
+        d.history.length !== Math.min(HISTORY_CAP, d.count) ||
+        d.history.some(v => !validResult(v) || !isValidIso(v.completed_at) || !isNonNegInt(v.number)))
       throw Error("Invalid collection");
+    assertUniqueKey(seenCollections, r.key, "collection");
     const a = d.active;
-    if (a && (!Number.isInteger(a.total) || !a.pending || !a.results ||
-        !Object.values(a.results).every(validResult) ||
-        !Object.values(a.pending).every(t => Number.isInteger(t) && t >= 0)))
-      throw Error("Invalid active run");
+    if (a !== undefined) {
+      if (!isPlainObject(a) || !isNonNegInt(a.total) ||
+          !isPlainObject(a.pending) || !isPlainObject(a.results) ||
+          !Object.values(a.results).every(validResult) ||
+          !Object.values(a.pending).every(isNonNegInt))
+        throw Error("Invalid active run");
+    }
   }
-  for (const r of data.meta)
-    if (typeof r.value !== "string" || (["extra_ms","user_rating"].includes(r.key) && !/^\d+$/.test(r.value)))
+  const seenMeta = new Set();
+  for (const r of data.meta) {
+    if (!isPlainObject(r) || typeof r.key !== "string" || !r.key || typeof r.value !== "string" ||
+        (["extra_ms", "user_rating"].includes(r.key) && !/^\d+$/.test(r.value)))
       throw Error("Invalid progress settings");
-  for (const r of data.rating_history)
-    if (!Number.isInteger(r.rating) || !Number.isInteger(r.delta) || typeof r.created_at !== "string")
+    assertUniqueKey(seenMeta, r.key, "progress setting");
+  }
+  const seenRatings = new Set();
+  for (const r of data.rating_history) {
+    if (!isPlainObject(r) || !Number.isInteger(r.rating) || !Number.isInteger(r.delta) ||
+        !isValidIso(r.created_at))
       throw Error("Invalid rating history");
-  for (const r of data.phase0_learn_progress)
-    if (!r.chapter_key || !r.example_id || !r.completed_at) throw Error("Invalid learning history");
+    if (r.id !== undefined) assertUniqueKey(seenRatings, r.id, "rating history entry");
+  }
+  const seenLearn = new Set();
+  for (const r of data.phase0_learn_progress) {
+    if (!isPlainObject(r) || typeof r.chapter_key !== "string" || !r.chapter_key ||
+        typeof r.example_id !== "string" || !r.example_id || !isValidIso(r.completed_at))
+      throw Error("Invalid learning history");
+    assertUniqueKey(seenLearn, `${r.chapter_key}\0${r.example_id}`, "learning history entry");
+  }
+  return data;
+}
+
+export async function replaceDatabase(payload, normalize, onlyEmpty = false) {
+  const data = validateBackupPayload(payload, normalize);
   const replaced = await transaction(names, "readwrite", async table => {
     if (onlyEmpty && (await Promise.all(names.map(n => request(table(n).count())))).some(Boolean))
       return false;

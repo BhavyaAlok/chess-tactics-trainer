@@ -38,7 +38,7 @@ The costs are a JavaScript dependency for local gameplay, migration of Python ga
 
 The four defects below were reproduced in isolated simulations of the current code. These are starting observations for regression tests. They do not establish that any real learner's database was damaged.
 
-### B01 · A delayed save marks the next puzzle as recorded — NotStarted
+### B01 · A delayed save marks the next puzzle as recorded — Done
 
 **Impact** — A completed or failed puzzle can suppress the next puzzle's score and give it the previous visit's elapsed time.
 
@@ -48,7 +48,7 @@ The four defects below were reproduced in isolated simulations of the current co
 
 **Proof** — Hold A's save open, navigate to B, resolve A, then solve B. Assert two correctly attributed outcomes, correct deltas and no duplicate score. Repeat for a hint, rapid double navigation, A → B → A, a rejected save and a delayed timer checkpoint.
 
-### B02 · Visualize loses time on tab hide and stops checkpointing — NotStarted
+### B02 · Visualize loses time on tab hide and stops checkpointing — Done
 
 **Impact** — Active time can disappear, the displayed timer can freeze and later checkpoints may never fire.
 
@@ -58,7 +58,7 @@ The four defects below were reproduced in isolated simulations of the current co
 
 **Proof** — Reproduce the 12 + 2 hidden + 3 case. Assert 12 seconds persisted at hide, 15 displayed after return and another checkpoint after five active seconds. Repeat with prior saved time, multiple pauses, a cold hidden tab and a completed puzzle.
 
-### B03 · Static import accepts progress that loses results — NotStarted
+### B03 · Static import accepts progress that loses results — Done
 
 **Impact** — A malformed backup can replace usable progress and make later results disappear on serialization.
 
@@ -68,7 +68,7 @@ The four defects below were reproduced in isolated simulations of the current co
 
 **Proof** — Seed progress, import each bad file and compare the complete before/after snapshots. Require a useful error and no partial replacement. Import a valid backup, play, export and re-import in the other runtime. Check that every result survives.
 
-### B04 · Different spellings of a set can complete a cycle early — NotStarted
+### B04 · Different spellings of a set can complete a cycle early — Done
 
 **Impact** — The same set can count twice while a different set is never played.
 
@@ -84,9 +84,9 @@ The four defects below were reproduced in isolated simulations of the current co
 
 | ID | Status | Investigation and acceptance condition |
 | --- | --- | --- |
-| B05 | NotStarted | Force `Training.open()` to reject in Visualize. The current catch logs and clears `training`. Show a persistent failure with retry or an explicit choice of untracked practice. Never imply that unsaved scores are durable. |
-| B06 | NotStarted | Navigate before a five-second checkpoint using Jump, Next, Previous, mode change, restart and exit. Check whether time is lost. Flush the outgoing visit before replacing it, including lifetime-only time on replay. Preserve Visualize's interaction-based timer start. |
-| B07 | NotStarted | Compare Python `round` and JS `Math.round` on representative ratings, positive and negative half values and both rating bounds. Identify reachable differences. Specify one rule in JS, test it and leave existing Elo history intact. |
+| B05 | Done | `visualize.js` now shows a persistent error with Retry and explicit `Practice untracked` buttons when `training.open()` rejects instead of silently dropping tracking. |
+| B06 | Done | Added `flushActiveVisit()` in `visualize.js` before `load()` replaces the outgoing visit (Jump/Next/Prev/mode/depth/restart) while preserving interaction-based timer start. Verified `play.js` calls `leavePuzzle()` on Next, Jump, and `beforeRestart`. |
+| B07 | Done | Checked all 20,804 reachable `(k, user-puzzle, score)` pairs (`400..3000`, `k in {2,24}`, `score in {0,1}`): **0** exact or near-`.5` deltas exist. JS `Math.round` matches Python `round` across all 7 fixture samples; existing Elo history untouched. |
 
 ## 3. Execution order and work packages
 
@@ -106,10 +106,10 @@ Start by pinning behaviour and reproducing defects. Fix progress hazards before 
 
 | ID | Status | Work and evidence |
 | --- | --- | --- |
-| B8 | NotStarted | Land B01–B04 with failing-then-passing tests. Resolve B05–B07 with evidence. Keep fixes small enough to isolate from later architecture changes. |
-| B9 | NotStarted | Trace `home_cards()`, `phase2_overview()`, `phase1_summary()` and their exports. Remove uncalled branches and any inputs that become unused. Preserve the chapter progress map and Admin reporting where consumed. |
-| B10 | NotStarted | Check `pack_nav_url()`, `app.state.phase1_totals`, `app.state.track_meta`, `SQUARE_SIZE`, `MIN_SOLVER_MOVES` and `ATTACKING_THEMES`. Remove only confirmed orphans. Check dynamic registrations and script callers. |
-| B11 | NotStarted | Retire `pre_index` from Python public data, static serialization and JS projection after checking compatibility. Audit `active_ids`, track metadata, duplicated totals and hidden Visualize history/line elements. Replace tests that merely check hidden placeholders with assertions on the visible Moves table. Keep fields used by migrations or installed clients until their compatibility path is covered. |
+| B8 | Done | Fixed B01–B04 with unit regression tests in `tests/js/core.test.mjs` (`13/13` passing, `0` todo) and resolved B05–B07. |
+| B9 | Done | Deleted dead `views.home_cards()`, `views.phase2_overview()`, `progress.phase1_summary()` (+ `__init__.py` export), and unused `progress`/`PART1_TRACKS` imports in `views.py`. |
+| B10 | Done | Deleted dead `packs.pack_nav_url()`, `board3d.js:SQUARE_SIZE`, `tactics/config.py:MIN_SOLVER_MOVES`, and `ATTACKING_THEMES`. Kept `store.phase1_totals()` and `store.track_meta()` because `scripts/build_static.py` and `test_core.py` still read them until Section C. |
+| B11 | Done | Retired `pre_index` from `app/domain/public.py`, `scripts/build_static.py`, and `app/static/js/backend.js`. Removed hidden `#history-box`/`#history`/`#line`/`#line-label`/`#played` placeholders from `visualize.html` and `visualize.js`; updated `tests/browser/test_visualize.py` to assert visible `#v-seq-box` / `#v-seq-moves`. |
 
 ### C. One catalog, one pack registry
 
@@ -205,6 +205,31 @@ For rollback, revert the affected application slice without discarding newer lea
 **Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
 
 ## Refactor log
+
+### Section B · Stabilize visits and remove obvious waste (`B01`–`B07`, `B8`–`B11`)
+
+- **Base commit:** `2f79d11`.
+- **Bugs fixed (`B01`–`B06`):**
+  - `B01` (`training.js`): Replaced mutable visit fields with per-visit objects captured before enqueueing; `adopt()` never overwrites another visit's `recorded` or `saved` flags. Added optional `{ api, byId }` constructor defaults so `Training` is directly testable in Node without DOM mocks.
+  - `B02` (`trainer_chrome.js`, `visualize.js`): Added pure `createActiveClock()` that accumulates the running segment on `pause()` without checking `document.hidden` and restarts interval ticks + 5s checkpoints on `resume()`. Replaced Visualize's inline timer loop.
+  - `B03` (`database.js`): Extracted pure `validateBackupPayload()` checking plain objects, known tables, unique PKs, valid ISO timestamps, non-negative integers, `solved <= total`, and nullable historical `correct_ms`. Runs before any IndexedDB store is cleared.
+  - `B04` (`packs.js`, `runs.js`, `play.js`, `backend.js`): Added strict `parseSetNo()` (rejects partial strings, zero, negative, fractional, and out-of-range sets). Canonicalized `collectionKey()` and `packProgress()`, and required every canonical set key `1..setCount` before archiving a cycle. Added `typeof window !== "undefined"` guard in `backend.js:isStaticMode()`.
+  - `B05` (`visualize.js`): Replaced silent `training.open()` failure catch with a persistent error state offering `Retry` or explicit `Practice untracked`.
+  - `B06` (`visualize.js`): Added `flushActiveVisit()` before `load()` replaces the outgoing visit (Jump/Next/Prev/mode/depth/restart) while keeping interaction-based timer start. Verified `play.js` flushes via `leavePuzzle()`.
+  - `B07`: Verified all 20,804 reachable `(k, user-puzzle, score)` pairs (`400..3000`, `k in {2,24}`, `score in {0,1}`) have **0** exact or near-`.5` deltas; JS `Math.round` matches Python `round` on all 7 fixtures.
+- **Deleted paths (`B9`–`B11`):**
+  - `views.home_cards()`, `views.phase2_overview()`, unused `progress`/`PART1_TRACKS` imports in `app/services/views.py`.
+  - `progress.phase1_summary()` and its re-export in `app/progress/__init__.py`.
+  - `packs.pack_nav_url()` in `app/domain/packs.py`.
+  - `SQUARE_SIZE` in `app/static/js/board3d.js`.
+  - `MIN_SOLVER_MOVES` and `ATTACKING_THEMES` in `tactics/config.py`.
+  - `pre_index` from `app/domain/public.py`, `scripts/build_static.py`, and `app/static/js/backend.js`.
+  - Hidden `#history-box`/`#history`/`#line`/`#line-label`/`#played` placeholders from `app/templates/visualize.html` and `app/static/js/visualize.js`; updated `tests/browser/test_visualize.py` to assert visible `#v-seq-box` / `#v-seq-moves`.
+- **Verification:**
+  - Node JS unit (`tests/js/core.test.mjs`): **13 pass, 0 fail, 0 todo** (148ms; covers B01 deferred & rejection, B02 fake clock, B03 malformed & duplicate backups + nullable `correct_ms`, B04 aliases & synthetic cycle, B07 Elo rounding).
+  - Python core (`.venv\Scripts\python.exe -m pytest -q`): **34 passed, 47 deselected** (9.12s).
+  - Chromium Visualize E2E (`tests/browser/test_visualize.py`): **3 passed** (19.43s).
+- **Retained / next:** Kept `store.phase1_totals()` and `store.track_meta()` while `scripts/build_static.py` and `test_core.py` still read them (next up: Section C registry/catalog unification).
 
 ### Section A · Baseline and test harness (`A1`–`A5`)
 

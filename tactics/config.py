@@ -45,7 +45,6 @@ SCHEMA_VERSION = 1
 # Global safety bounds. Nothing outside these is ever used.
 MIN_RATING = 800
 MAX_RATING = 2800
-MIN_SOLVER_MOVES = 1
 MAX_ANY_SOLVER_MOVES = 6
 
 
@@ -451,22 +450,6 @@ TACTICAL_THEMES: frozenset[str] = frozenset(
         "short",
         "long",
         "veryLong",
-    }
-)
-
-# Themes that indicate a king attack; used by the custom attacking track.
-ATTACKING_THEMES = frozenset(
-    {
-        "attackingF2F7",
-        "kingsideAttack",
-        "queensideAttack",
-        "exposedKing",
-        "sacrifice",
-        "mate",
-        "mateIn2",
-        "mateIn3",
-        "mateIn4",
-        "mateIn5",
     }
 )
 

@@ -83,6 +83,18 @@ export function setLabel(pack, number) {
     : `Set ${number}`;
 }
 
+export function parseSetNo(value, maxSets = null) {
+  if (typeof value === "number") {
+    if (!Number.isInteger(value) || value < 1) return null;
+    return maxSets != null && value > maxSets ? null : value;
+  }
+  const s = String(value ?? "").trim();
+  if (!/^\d+$/.test(s)) return null;
+  const n = Number(s);
+  if (!Number.isSafeInteger(n) || n < 1) return null;
+  return maxSets != null && n > maxSets ? null : n;
+}
+
 export function isPhaseV(pack) {
   return Boolean(pack) && pack.startsWith("pv_");
 }

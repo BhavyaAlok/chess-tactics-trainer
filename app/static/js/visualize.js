@@ -7,6 +7,7 @@ import {
   bindBoard3DToggle,
   buildNumberedMoveRows,
   copyTextWithToast,
+  createActiveClock,
   fmtClock,
   mountTrainerChrome,
 } from "./trainer_chrome.js";
@@ -22,45 +23,29 @@ let payload = JSON.parse($("visualize-payload").textContent);
 let deck = payload.items || [];
 let board, session, index = 0, cursor = 0;
 let training = null;
-let failed = false, assisted = false, startedAt = 0, baseElapsed = 0, tickTimer = null, timerStarted = false;
+let failed = false, assisted = false;
 
 const fmtTime = fmtClock;
-
-function currentElapsed() {
-  if (!startedAt) return baseElapsed;
-  return baseElapsed + (document.hidden ? 0 : Math.max(0, Date.now() - startedAt));
-}
-
-function stopTimer() {
-  baseElapsed = currentElapsed();
-  startedAt = 0;
-  clearInterval(tickTimer);
-  tickTimer = null;
-}
-
-function resetTimer(initialMs = 0) {
-  stopTimer();
-  timerStarted = false;
-  baseElapsed = initialMs;
-  $("timer").textContent = fmtTime(initialMs);
-}
-
-function startTimer(initialMs = baseElapsed) {
-  if (timerStarted) return;
-  stopTimer();
-  timerStarted = true;
-  baseElapsed = initialMs;
-  startedAt = document.hidden ? 0 : Date.now();
-  $("timer").textContent = fmtTime(currentElapsed());
-  let ticks = 0;
-  tickTimer = setInterval(() => {
-    const ms = currentElapsed();
+const clock = createActiveClock({
+  onTick: ms => {
     $("timer").textContent = fmtTime(ms);
-    ticks += 1;
-    if (ticks % 5 === 0 && training && !training.replay && !training.recorded && session?.phase !== "review") {
+  },
+  onCheckpoint: ms => {
+    if (training && !training.replay && !training.recorded && session?.phase !== "review") {
       training.checkpoint(ms).catch(() => {});
     }
-  }, 1000);
+  },
+});
+
+const currentElapsed = () => clock.elapsed();
+const stopTimer = () => clock.pause();
+const resetTimer = (initialMs = 0) => clock.reset(initialMs);
+const startTimer = (initialMs) => clock.start(initialMs);
+
+function flushActiveVisit() {
+  if (!training || !clock.isStarted() || session?.phase === "review") return;
+  const ms = stopTimer();
+  if (ms > training.saved) training.checkpoint(ms).catch(() => {});
 }
 
 function feedback(message, kind = "info") {
@@ -352,6 +337,7 @@ function updateFeedbackPrompt() {
 }
 
 function load(n = index) {
+  flushActiveVisit();
   board?.destroy();
   index = Math.max(0, Math.min(deck.length - 1, n));
   const item = deck[index];
@@ -386,7 +372,6 @@ function load(n = index) {
     ? "Live"
     : `${depth} ${depth === 1 ? "ply" : "plies"}`;
   $("deck-label").textContent = payload.pack === "proto" ? "Learning examples" : "Set progress";
-  $("line").hidden = true;
   $("solution").textContent = "Solution";
   syncVModeButtons();
   updateVHint();
@@ -409,10 +394,6 @@ function updateCopy(redrawBoard = true) {
   const { history, offset, remaining, side, phase } = session;
   if (redrawBoard) board.render();
   const isLive = history.length === 1;
-  $("history-box").hidden = true;
-  if (!isLive) {
-    $("history").textContent = notation(history, offset) || "All moves revealed";
-  }
   refreshAnalysisLinks();
   $("one").hidden = $("reveal").hidden = isLive;
   $("one").disabled = $("reveal").disabled = !remaining;
@@ -445,7 +426,6 @@ function handleAttempt(result) {
   }
   if (result.status === "solved") return finish(result);
   updateTurnBanner();
-  $("played").textContent = notation(session.played);
   feedback("Correct. Opponent played " + result.reply + ". Your move.", "ok");
 }
 
@@ -466,9 +446,6 @@ function finish(result) {
       "solved",
     ).catch(() => {});
   }
-  // Keep legacy duplicate boxes hidden — all moves live in the single Moves table.
-  $("history-box").hidden = true;
-  $("line").hidden = true;
   renderVMoveTable(session.review.length - 1);
   $("one").disabled = $("reveal").disabled = true;
   $("next").hidden = index !== deck.length - 1;
@@ -600,19 +577,17 @@ $("jump").onchange = () => load(Number($("jump").value));
 $("prev").onclick = () => load(index - 1);
 $("advance").onclick = $("next").onclick = () => load(index + 1);
 document.addEventListener("visibilitychange", () => {
-  if (!training || !timerStarted || session?.phase === "review") return;
+  if (!training || !clock.isStarted() || session?.phase === "review") return;
   if (document.hidden) {
-    const ms = currentElapsed();
-    stopTimer();
+    const ms = stopTimer();
     training.checkpoint(ms).catch(() => {});
   } else {
-    startedAt = Date.now();
+    clock.resume();
   }
 });
 window.addEventListener("pagehide", () => {
-  if (!training || !timerStarted || session?.phase === "review") return;
-  const ms = currentElapsed();
-  stopTimer();
+  if (!training || !clock.isStarted() || session?.phase === "review") return;
+  const ms = stopTimer();
   rememberExit(training.row, training.id, ms, training.saved, training.free);
   training.checkpoint(ms).catch(() => {});
 });
@@ -656,21 +631,41 @@ async function boot() {
   if (payload.tracked) {
     $("run-state").hidden = false;
     $("v-stats").hidden = false;
-    training = new Training();
-    const resumeId = await training.open(
-      { pack: payload.pack, track: payload.track, set: payload.set },
-      deck,
-      payload.title,
-      { sets: PACK_META.pv_1.defaultSets },
-      () => { stopTimer(); },
-    ).catch(err => {
+    const candidate = new Training();
+    try {
+      const resumeId = await candidate.open(
+        { pack: payload.pack, track: payload.track, set: payload.set },
+        deck,
+        payload.title,
+        { sets: PACK_META.pv_1.defaultSets },
+        () => { stopTimer(); },
+      );
+      training = candidate;
+      if (resumeId) {
+        const idx = deck.findIndex(p => p.id === resumeId);
+        if (idx >= 0) startIndex = idx;
+      }
+    } catch (err) {
       console.warn(err);
       training = null;
-      return null;
-    });
-    if (resumeId) {
-      const idx = deck.findIndex(p => p.id === resumeId);
-      if (idx >= 0) startIndex = idx;
+      const runState = $("run-state");
+      runState.textContent = "Progress unavailable · ";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "btn sm";
+      retry.textContent = "Retry";
+      retry.onclick = () => location.reload();
+      const untracked = document.createElement("button");
+      untracked.type = "button";
+      untracked.className = "btn sm ghost";
+      untracked.textContent = "Practice untracked";
+      untracked.onclick = () => {
+        runState.textContent = "Untracked practice (not saved)";
+        load(startIndex);
+      };
+      runState.append(retry, " ", untracked);
+      feedback("Could not load saved progress: " + (err?.message || "unknown error") + ". Retry or choose untracked practice.", "bad");
+      return;
     }
   }
   load(startIndex);

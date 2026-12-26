@@ -3,12 +3,10 @@ from __future__ import annotations
 
 import json
 
-from app import progress
 from app.content.store import store
 from app.domain import packs
 from app.progress.dashboard import is_open_mistake
 from tactics.config import (
-    PART1_TRACKS,
     PV_0_PLIES,
     PV_0_TRACKS,
     PV_1_BANDS,
@@ -217,83 +215,6 @@ def visualize_play_payload(pack: str, track: str | None = None, set_no: int | No
 
 def track_labels() -> dict[str, str]:
     return {item["key"]: item["label"] for item in store.track_labels()}
-
-
-def home_cards(
-    dash: dict, phase1_totals: dict[str, int]
-) -> list[dict]:
-    phase1 = progress.phase1_summary(phase1_totals)
-    chapters = store.phase1_chapters()
-    tagged = phase1["per_pack"].get(packs.P1_TAGGED, {})
-    mixed = phase1["per_pack"].get(packs.P1_MIXED, {})
-    learn_total = sum(len(ch.get("examples", [])) for ch in chapters)
-    p1_done = phase1["learn_completed"] + tagged.get("attempted", 0) + mixed.get("attempted", 0)
-    p1_total = learn_total + tagged.get("total", 0) + mixed.get("total", 0)
-
-    p3_total = sum(len(store.entries(k)) for k in packs.PHASE3_PACKS if k in store.packs)
-    p3_attempted = sum(
-        dash["per_pack"].get(k, {}).get("attempted", 0)
-        for k in packs.PHASE3_PACKS
-        if k in store.packs
-    )
-    low, high = PHASE1_RATING_RANGE
-    return [
-        {
-            "key": "phase1",
-            "title": "Thematic Learning",
-            "subtitle": "13 chapters and drills",
-            "href": "/phase1",
-            "progress": {"attempted": p1_done, "total": p1_total},
-            "meta": {"actual_lo": low, "actual_hi": high, "count": p1_total},
-        },
-        {
-            "key": "phase2",
-            "title": "Thematic Practice",
-            "subtitle": "1000 puzzles · 13 tracks",
-            "href": "/phase2",
-            "progress": dash["per_pack"].get(packs.P2_1, {}),
-            "meta": store.meta(packs.P2_1),
-        },
-        {
-            "key": "phase3",
-            "title": "Apply the Concepts",
-            "subtitle": "3000+ puzzles",
-            "href": "/phase3",
-            "progress": {"attempted": p3_attempted, "total": p3_total},
-            "meta": {"count": p3_total},
-        },
-    ]
-
-
-def phase2_overview(
-    dash: dict, track_meta: dict[str, dict], total: int
-) -> tuple[list[dict], dict]:
-    """Per-track rows plus the merged "all tracks" totals for Phase 2.1."""
-    notes = {t.key: getattr(t, "note", "") for t in PART1_TRACKS}
-    rows = []
-    for item in store.track_labels():
-        key = item["key"]
-        meta = track_meta.get(key, {})
-        progress_row = dash["per_track"].get(key, {})
-        rows.append(
-            {
-                **item,
-                "note": notes.get(key, ""),
-                "min_rating": meta.get("min_rating"),
-                "max_rating": meta.get("max_rating"),
-                "solved": progress_row.get("solved", 0),
-                "attempted": progress_row.get("attempted", 0),
-                "mistakes": progress_row.get("mistakes", 0),
-            }
-        )
-    p2_totals = dash["per_pack"].get(packs.P2_1, {})
-    merged = {
-        "total": total,
-        "solved": p2_totals.get("solved", 0),
-        "attempted": p2_totals.get("attempted", 0),
-        "mistakes": p2_totals.get("mistakes", 0),
-    }
-    return rows, merged
 
 
 def phase3_overview(dash: dict) -> list[dict]:
