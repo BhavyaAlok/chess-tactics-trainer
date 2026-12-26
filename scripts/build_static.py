@@ -9,7 +9,6 @@ from pathlib import Path
 from app import features
 from app.content.store import store
 from app.domain import packs
-from app.progress.rating import START_RATING
 from app.services import deck, views
 from app.templating import APP_DIR, render_html
 from tactics.analysis import build_report as build_category_analysis
@@ -34,29 +33,6 @@ def _write_json(path: Path, payload: object) -> None:
 def _write_html(path: Path, html: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(html, encoding="utf-8")
-
-
-def _empty_dashboard(pack_totals: dict[str, int]) -> dict:
-    return {
-        "rating": START_RATING,
-        "per_pack": {
-            key: {
-                "total": total,
-                "attempted": 0,
-                "solved": 0,
-                "mistakes": 0,
-            }
-            for key, total in pack_totals.items()
-        },
-        "per_track": {},
-        "solved": 0,
-        "attempted": 0,
-        "mistakes": 0,
-        "resolved": 0,
-        "accuracy": None,
-        "total_time_ms": 0,
-        "rating_history": [],
-    }
 
 
 def _copy_static(dest_static: Path) -> None:
@@ -123,7 +99,6 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
         },
     )
 
-    d = _empty_dashboard(pack_totals)
     def _page(template: str, **ctx) -> str:
         return render_html(
             template,
@@ -216,7 +191,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
 
     _emit(
         "phase3/index.html",
-        _page("phase3.html", sections=views.phase3_overview(d), active="phase3"),
+        _page("phase3.html", sections=views.phase3_overview(), active="phase3"),
     )
     for sub, p_key in packs.PHASE3_PACK_BY_SUB.items():
         if p_key in store.packs:
@@ -226,7 +201,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
                     "phase3_sets.html",
                     sub=sub,
                     active="phase3",
-                    **views.phase3_section_sets(p_key, {}),
+                    **views.phase3_section_sets(p_key),
                 ),
             )
 
@@ -259,7 +234,7 @@ def build_static(out_dir: Path, base_path: str = "") -> dict[str, int]:
     _emit("analysis/index.html", _page("analysis.html", report=report, active="stats"))
     _emit(
         "settings/index.html",
-        _page("settings.html", d=d, manifest=store.manifest, active="settings"),
+        _page("settings.html", manifest=store.manifest, active="settings"),
     )
 
     return {"pages": pages_written, "chapters": len(chapters)}

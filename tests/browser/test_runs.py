@@ -166,7 +166,8 @@ def test_indexeddb_migration_and_exchange(chromium, static_site, http):
     page.set_default_timeout(8000)
     page.on("dialog", lambda dialog: dialog.accept())
     page.goto(static_site+"/data/meta.json")
-    pid = http.get("/api/deck?pack=p2_1&track=fork").json()["items"][0]["id"]
+    entries = http.get("/api/content/pack/p2_1").json()["entries"]
+    pid = sorted([e for e in entries if e.get("track") == "fork"], key=lambda e: e.get("track_index", 0))[0]["id"]
     old = {"version":1,"tables":{"puzzle_state":[dict(puzzle_id=pid,pack="p1",track="fork",
         attempts=2,solved=1,wrong=0,last_seen_at="2026-12-01",total_time_ms=5000)],
         "attempts":[dict(id=1,puzzle_id=pid,result="missed",elapsed_ms=4000),
@@ -204,7 +205,8 @@ def test_clean_board_recovery_and_pause(site, http):
     hint(page)
     pid = backup(page)["tables"]["puzzle_state"][0]["puzzle_id"]
     assert backup(page)["tables"]["puzzle_state"][0]["first_time_ms"] >= 300
-    moves = http.get("/api/solution", params={"puzzle_id":pid}).json()["moves"]
+    entries = http.get("/api/content/pack/p2_1").json()["entries"]
+    moves = [{"uci": u} for u in next(e for e in entries if e["id"] == pid)["moves"][1:]]
     for expected in (1,2):
         open_board(page, base+"/play?mode=mistakes")
         uci = moves[0]["uci"]
@@ -370,7 +372,7 @@ def test_backup_reminder_and_download(site):
 
 def test_trial_difficulty_and_stable_draw(site, http):
     page,base = site
-    pools = http.get("/api/trial-pools").json()
+    pools = http.get("/api/content/trial-pools").json()
     assert [p["pack"] for p in pools] == ["p1_tagged","p2_1","p3_1","p3_2"]
     drawn = set()
     for number,pool in enumerate(pools,1):

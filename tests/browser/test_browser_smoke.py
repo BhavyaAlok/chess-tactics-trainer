@@ -120,7 +120,8 @@ def test_hint_and_phase1_example_reset(browser_page, live_server, http):
 def test_admin_move_navigation_and_lesson_editor(browser_page, live_server, http):
     page = browser_page
     errors = track_errors(page)
-    puzzle = http.get("/api/deck", params={"pack": "p2_1", "track": "mate_in_1"}).json()["items"][0]
+    pack_entries = http.get("/api/content/pack/p2_1").json()["entries"]
+    puzzle = next(e for e in pack_entries if e.get("track") == "mate_in_1")
     page.goto(f"{live_server}/admin/puzzle/{puzzle['id']}")
     page.locator("#step-next").click()
     assert page.locator("#step-label").inner_text().startswith("Move 1 /")

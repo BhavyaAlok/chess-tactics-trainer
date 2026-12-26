@@ -8,12 +8,11 @@ from fastapi.staticfiles import StaticFiles
 
 from . import progress
 from .content.store import store
-from .routes import admin, admin_phase1, learner, pages, phase1, puzzles
+from .routes import admin, admin_phase1, learner, pages, phase1
 from .templating import APP_DIR
 
 ROUTERS = (
     pages.router,
-    puzzles.router,
     learner.router,
     phase1.router,
     admin.router,

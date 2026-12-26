@@ -6,7 +6,6 @@ import json
 
 from fastapi import HTTPException
 
-from app import progress
 from app.content import admin_state
 from app.content.store import store
 from app.domain import packs
@@ -113,80 +112,6 @@ def heading(
         subtitle = f"Set {set_no} of {len(sets)} · {info['count']} puzzles"
         return deck_title(pack, track, set_no), subtitle, set_no
     return deck_title(pack, track), packs.PACK_SUBTITLES[pack], None
-
-
-def puzzle_status(state: dict | None) -> str:
-    return state["status"] if state else "new"
-
-
-def matches_filter(state, name):
-    return name in ("all", puzzle_status(state)) or (name == "unsolved" and puzzle_status(state) != "solved")
-
-
-def _deck_item(entry: dict, index: int, state: dict | None, visible: str) -> dict:
-    show_themes = packs.shows_themes(visible)
-    return {
-        "id": entry["id"],
-        "index": index,
-        "rating": entry["rating"] if packs.shows_rating(visible) else None,
-        "track": entry.get("track") if show_themes else None,
-        "subtheme": entry.get("subtheme") if show_themes else None,
-        "themes": sorted(entry.get("themes") or []) if show_themes else None,
-        "set_index": entry.get("set_index"),
-        "set_position": entry.get("set_position"),
-        "state": puzzle_status(state),
-    }
-
-
-def build_deck(
-    *,
-    pack: str | None,
-    track: str | None,
-    filter: str = "all",
-    mode: str | None = None,
-    set_no: int | None = None,
-) -> dict:
-    states = progress.all_states()
-    pack = packs.normalize_pack(pack)
-
-    if mode in packs.REVIEW_MODES:
-        entries = [store.effective_by_id[r["puzzle_id"]] for r in progress.mistakes()
-                   if r["puzzle_id"] in store.effective_by_id
-                   and (not pack or r["pack"] == pack)
-                   and (pack or not packs.is_phase_v(r["pack"]))
-                   and (not track or motif(store.effective_by_id[r["puzzle_id"]]) == track)]
-        title = packs.MODE_TITLES[mode]
-        pack, meta, filter_applies = None, {}, False
-    else:
-        if pack not in store.packs:
-            raise HTTPException(404, "unknown pack")
-        if pack in packs.SET_PACKS:
-            set_no = resolve_set(pack, set_no)
-        entries = store.ordered(pack, track, set_no)
-        if pack in (packs.P2_1, packs.PV_0) and track and track != "all" and not entries:
-            raise HTTPException(404, "unknown track")
-        title = deck_title(pack, track, set_no)
-        meta, filter_applies = store.meta(pack), True
-
-    visible = pack or packs.MIXED_VIEW
-    items: list[dict] = []
-    for entry in entries:
-        state = states.get(entry["id"])
-        if filter_applies and not matches_filter(state, filter):
-            continue
-        items.append(_deck_item(entry, len(items), state, visible))
-
-    return {
-        "pack": pack,
-        "track": track,
-        "mode": mode,
-        "filter": filter,
-        "title": title,
-        "count": len(items),
-        "total": len(entries),
-        "meta": meta,
-        "items": items,
-    }
 
 
 def trial_pools() -> list[dict]:

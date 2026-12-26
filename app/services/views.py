@@ -5,7 +5,6 @@ import json
 
 from app.content.store import store
 from app.domain import packs
-from app.progress.dashboard import is_open_mistake
 from tactics.config import (
     PV_0_PLIES,
     PV_0_TRACKS,
@@ -220,8 +219,8 @@ def track_labels() -> dict[str, str]:
     return {item["key"]: item["label"] for item in store.track_labels()}
 
 
-def phase3_overview(dash: dict) -> list[dict]:
-    """Summary cards for the Apply the Concepts subsections."""
+def phase3_overview() -> list[dict]:
+    """Summary cards for the Apply the Concepts subsections (progress hydrated in JS)."""
     specs = [
         (packs.P3_1, "Drills", "Daily Mixed Sets", "/phase3/1"),
         (packs.P3_2, "Ladder", "Mixed Ladder", "/phase3/2"),
@@ -229,7 +228,6 @@ def phase3_overview(dash: dict) -> list[dict]:
     ]
     out = []
     for pack, label, title, href in specs:
-        prog = dash["per_pack"].get(pack, {})
         meta = store.meta(pack) if pack in store.packs else {}
         sets = store.pack_sets(pack) if pack in store.packs else []
         out.append(
@@ -239,52 +237,39 @@ def phase3_overview(dash: dict) -> list[dict]:
                 "title": title,
                 "href": href,
                 "sets_count": len(sets),
-                "total": prog.get("total", meta.get("count", 0)),
-                "solved": prog.get("solved", 0),
-                "attempted": prog.get("attempted", 0),
-                "mistakes": prog.get("mistakes", 0),
+                "total": meta.get("count", len(store.entries(pack)) if pack in store.packs else 0),
+                "solved": 0,
+                "attempted": 0,
+                "mistakes": 0,
             }
         )
     return out
 
 
-def phase3_section_sets(pack: str, states: dict[str, dict]) -> dict:
-    """Per-set progress for an Apply the Concepts subsection."""
+def phase3_section_sets(pack: str) -> dict:
+    """Static set structure for an Apply the Concepts subsection (progress hydrated in JS)."""
     entries = store.ordered(pack)
     by_set: dict[int, list[dict]] = {}
     for entry in entries:
         by_set.setdefault(entry.get("set_index", 0), []).append(entry)
 
-    sets = []
-    for set_index in sorted(by_set):
-        items = by_set[set_index]
-        set_states = [states.get(e["id"]) for e in items]
-        sets.append(
-            {
-                "number": set_index,
-                "label": packs.set_label(pack, set_index),
-                "count": len(items),
-                "solved": sum(1 for s in set_states if s and s["status"] == "solved"),
-                "attempted": sum(1 for s in set_states if s),
-                "mistakes": sum(1 for s in set_states if s and is_open_mistake(s)),
-            }
-        )
-
-    merged = {
-        "total": sum(s["count"] for s in sets),
-        "solved": sum(s["solved"] for s in sets),
-        "attempted": sum(s["attempted"] for s in sets),
-        "mistakes": sum(s["mistakes"] for s in sets),
-    }
-    next_set = next(
-        (s["number"] for s in sets if s["solved"] < s["count"]),
-        sets[0]["number"] if sets else 1,
-    )
+    sets = [
+        {
+            "number": set_index,
+            "label": packs.set_label(pack, set_index),
+            "count": len(by_set[set_index]),
+            "solved": 0,
+            "attempted": 0,
+            "mistakes": 0,
+        }
+        for set_index in sorted(by_set)
+    ]
+    first_set = sets[0]["number"] if sets else 1
     return {
         "pack": pack,
         "title": packs.PACK_TITLES[pack],
         "sets": sets,
-        "next_set_label": packs.set_label(pack, next_set),
-        "merged": merged,
-        "next_set": next_set,
+        "next_set_label": packs.set_label(pack, first_set),
+        "merged": {"total": sum(s["count"] for s in sets), "solved": 0, "attempted": 0, "mistakes": 0},
+        "next_set": first_set,
     }

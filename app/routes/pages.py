@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app import features, progress
+from app import features
 from app.content.store import store
 from app.deps import require_feature
 from app.domain import packs
@@ -91,11 +91,10 @@ def phase2(request: Request):
 
 @router.get("/phase3", response_class=HTMLResponse)
 def phase3(request: Request):
-    dash = progress.dashboard(request.app.state.pack_totals)
     return render(
         request,
         "phase3.html",
-        sections=views.phase3_overview(dash),
+        sections=views.phase3_overview(),
         active="phase3",
     )
 
@@ -105,7 +104,7 @@ def phase3_sub(request: Request, sub: int):
     pack = packs.PHASE3_PACK_BY_SUB.get(sub)
     if not pack or pack not in store.packs:
         raise HTTPException(404, "unknown Phase 3 section")
-    overview = views.phase3_section_sets(pack, progress.all_states())
+    overview = views.phase3_section_sets(pack)
     return render(
         request,
         "phase3_sets.html",

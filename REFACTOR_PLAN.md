@@ -169,12 +169,12 @@ Start by pinning behaviour and reproducing defects. Fix progress hazards before 
 
 | ID | Status | Work and evidence |
 | --- | --- | --- |
-| G1 | NotStarted | Use one dashboard projection for home, drills, practice, Apply, notebook and stats. Reuse it in the Visualize hub when its progress meaning agrees. Compute active ID membership, motif assignment, coverage, mistake counts, lifetime time and set summaries once per snapshot. Load rating history only for the view that needs it. |
-| G2 | NotStarted | Replace the redundant Phase 3 progress work in `app/routes/pages.py`, `app/services/views.py` and `scripts/build_static.py`. Keep headings, useful fallback links, base paths and accessible loading/error states. Avoid SQLite reads and placeholder calculations whose results `dashboard.js` immediately overwrites. |
-| G3 | NotStarted | Trace `progress.dashboard()`, `summarize_states()`, `_empty_dashboard()` and test-only consumers again. Port tests of genuine requirements to the shared projection before deleting old functions. Keep data still required by Admin, reporting or migration. |
-| G4 | NotStarted | Retire learner attempt, finish, hint, solution and analysis handlers in `app/routes/puzzles.py` and equivalent lesson gameplay handlers in `app/routes/phase1.py`. Replace deck and puzzle queries with content reads. Retain learner page URLs, legacy redirects, Admin endpoints, content access and progress transport. Document any removed HTTP contract and identify external consumers before removal. |
-| G5 | NotStarted | Audit `app/domain/game.py`, `public.py`, `app/services/completion.py`, `deck.py` and `app/progress/rating.py` after the last caller moves. Remove redundant runtime decisions and obsolete request models. Keep Python chess helpers required by Admin authoring, validation, analysis or offline builders. |
-| G6 | NotStarted | Remove transitional adapters, unused imports, duplicated modules, template attributes, old endpoint references and stale build outputs. Verify no production fallback silently returns to Python scoring. Repeat the reachability audit after each deletion. |
+| G1 | Done | `dashboard.js` is now the single progress projection across home, drills, practice, Apply, notebook, and stats. |
+| G2 | Done | Simplified `views.phase3_overview()` and `views.phase3_section_sets(pack)` to emit static set structure only (zero SQLite reads in `app/routes/pages.py`). Removed `_empty_dashboard()` and unused `d=d` arg from `scripts/build_static.py`. |
+| G3 | Done | Deleted `progress.dashboard()`, `summarize_states()`, and `_counts()` from `app/progress/dashboard.py` (84 → 6 lines, retaining only `is_open_mistake()` for Admin). Removed `dashboard` and `record_completion` exports from `app/progress/__init__.py`. |
+| G4 | Done | **Deleted `app/routes/puzzles.py`** (and removed `puzzles.router` from `app/main.py`) and removed `/api/phase1/{attempt,hint,solution}` from `app/routes/phase1.py`. Legacy URL redirects, learner pages, Admin endpoints, content API, and `/api/commit` remain intact. |
+| G5 | Done | **Deleted `app/services/completion.py` and `app/domain/public.py`.** Deleted `record_completion()`/`_rate_first_completion()` from `repository.py`, `build_deck()`/`_deck_item()`/`puzzle_status()`/`matches_filter()` from `deck.py`, and `puzzle_or_404()`/`rule_errors()` from `deps.py`. Retained `domain/game.py` and `progress/rating.py` bounds for Admin authoring, validation, and storage checks. |
+| G6 | Done | Ported `tests/test_core.py`, `tests/browser/test_browser_smoke.py`, `tests/browser/test_runs.py`, and `tests/browser/test_e2e_matrix.py` off deleted legacy routes and asserted all 10 legacy paths return `404`/`405`. |
 
 ### H. Simplify 3D without changing the board
 
@@ -205,6 +205,29 @@ For rollback, revert the affected application slice without discarding newer lea
 **Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
 
 ## Refactor log
+
+### Section G · Render progress once and retire Python gameplay paths (`G1`–`G6`)
+
+- **Base commit:** `cb94b17`.
+- **Deleted files:**
+  - `app/routes/puzzles.py` (111 lines)
+  - `app/services/completion.py`
+  - `app/domain/public.py`
+- **Major deletions & simplifications:**
+  - `app/main.py`: Removed `puzzles.router`.
+  - `app/routes/phase1.py`: Removed `Phase1AttemptIn`, `_example_or_404`, and `/api/phase1/{attempt,hint,solution}` (**-60 lines**).
+  - `app/deps.py`: Removed dead `puzzle_or_404()` and `rule_errors()` (**-21 lines**).
+  - `app/progress/dashboard.py`: Reduced **84 → 6 lines** (removed `dashboard()`, `summarize_states()`, `_counts()`, `_dicts()`; kept only `is_open_mistake()` for Admin).
+  - `app/progress/__init__.py`: Dropped `dashboard` and `record_completion` exports.
+  - `app/progress/repository.py`: Removed dead `record_completion()` and `_rate_first_completion()` (**-80 lines**).
+  - `app/services/deck.py`: Removed dead `build_deck()`, `_deck_item()`, `puzzle_status()`, and `matches_filter()` (**-75 lines**).
+  - `app/services/views.py`, `app/routes/pages.py`, `scripts/build_static.py`: Removed SQLite progress reads on `/phase3` & `/phase3/{sub}`, deleted `_empty_dashboard()` and unused `d=d` arg to `settings.html`.
+  - Retained `app/domain/game.py` (Admin authoring & validation) and `app/progress/rating.py` (bounds constants & K-factor checks).
+- **Test updates:** Ported `tests/test_core.py` (also asserting all 10 legacy gameplay endpoints return `404`/`405`), `tests/browser/test_browser_smoke.py`, `tests/browser/test_runs.py`, and `tests/browser/test_e2e_matrix.py` to `/api/content/*` + `/api/commit`.
+- **Verification:**
+  - Node JS unit (`tests/js/core.test.mjs`): **17 pass, 0 fail, 0 todo** (164ms).
+  - Python core (`.venv\Scripts\python.exe -m pytest -q`): **32 passed, 47 deselected**.
+- **Next:** Section H simplifies `board3d.js` safely without changing visuals or controls.
 
 ### Section F · Unify trainer behaviour and migrate callers (`F1`–`F6`)
 

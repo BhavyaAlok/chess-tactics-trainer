@@ -1,25 +1,15 @@
-"""Phase 1 (Learning: 1.1–1.3) pages and unrated practice-example API."""
+"""Phase 1 (Learning: 1.1–1.3) hub and chapter lesson pages."""
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydantic import BaseModel, Field
 
 from app import progress
 from app.content.store import store
-from app.deps import rule_errors
-from app.domain import game
 from app.services import views
 from app.templating import render
 
 router = APIRouter()
-
-
-def _example_or_404(example_id: str) -> dict:
-    example = store.phase1_example(example_id)
-    if not example:
-        raise HTTPException(404, "unknown Phase 1 example")
-    return example
 
 
 def _chapter_cards() -> list[dict]:
@@ -85,52 +75,3 @@ def phase1_lesson(request: Request, track: str):
         next_ch=chapters[idx + 1] if idx + 1 < len(chapters) else None,
         active="phase1",
     )
-
-
-class Phase1AttemptIn(BaseModel):
-    example_id: str
-    uci: str
-    ply: int = Field(0, ge=0)
-
-
-@router.post("/api/phase1/attempt")
-def api_phase1_attempt(body: Phase1AttemptIn):
-    example = _example_or_404(body.example_id)
-    with rule_errors():
-        result = game.validate_move(example, body.uci, body.ply)
-
-    response: dict = {"validation": result, "completed": False}
-    if result["correct"] and result["solved"]:
-        progress.mark_phase1_example(example["track"], example["id"])
-        response.update(
-            completed=True,
-            arrows=example.get("arrows", []),
-            markers=example.get("markers", []),
-            explanation=example.get("explanation", ""),
-            themes=example.get("themes", []),
-            rating=example.get("rating"),
-        )
-    return response
-
-
-@router.get("/api/phase1/hint")
-def api_phase1_hint(example_id: str, ply: int = 0):
-    example = _example_or_404(example_id)
-    with rule_errors():
-        hint = game.hint(example, ply)
-    hint["markers"] = example.get("markers", [])
-    return hint
-
-
-@router.get("/api/phase1/solution")
-def api_phase1_solution(example_id: str, ply: int = 0):
-    example = _example_or_404(example_id)
-    with rule_errors():
-        moves = game.solution(example, ply)
-    progress.mark_phase1_example(example["track"], example["id"])
-    return {
-        "moves": moves,
-        "arrows": example.get("arrows", []),
-        "markers": example.get("markers", []),
-        "explanation": example.get("explanation", ""),
-    }
