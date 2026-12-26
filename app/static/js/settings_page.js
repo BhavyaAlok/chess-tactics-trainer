@@ -1,5 +1,5 @@
 import { readSettings, writeSettings } from "./settings.js";
-import { apiJson } from "./backend.js";
+import { exportProgress, importProgress, resetProgress } from "./backend.js";
 
 const fields = {
   uiTheme: document.getElementById("ui-theme"),
@@ -62,7 +62,7 @@ function showBackupDate() {
 }
 
 showBackupDate();
-apiJson("/api/export").then(({ tables }) => {
+exportProgress().then(({ tables }) => {
   const count = tables.collections
     .filter((r) => !r.key.startsWith("trial:") && !["p3_2", "p3_3"].includes(r.key))
     .reduce((n, r) => n + r.data.count, 0);
@@ -73,7 +73,7 @@ apiJson("/api/export").then(({ tables }) => {
 document.getElementById("export-btn").addEventListener("click", async (e) => {
   e.preventDefault();
   try {
-    const data = await apiJson("/api/export");
+    const data = await exportProgress();
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -95,11 +95,7 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
   if (!file) return;
   try {
     const payload = JSON.parse(await file.text());
-    await apiJson("/api/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    await importProgress(payload);
     localStorage.removeItem(backupKey);
     window.toast("Progress imported");
     setTimeout(() => location.reload(), 700);
@@ -118,11 +114,7 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
   }
   if (!confirm("Erase all puzzle results, runs and ratings?")) return;
   try {
-    await apiJson("/api/reset", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ confirm: "RESET" }),
-    });
+    await resetProgress();
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
       if (k && k.startsWith("ctp.resume:")) localStorage.removeItem(k);

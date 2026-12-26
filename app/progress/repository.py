@@ -249,14 +249,13 @@ def commit_prepared(conn: sqlite3.Connection, payload: dict) -> dict:
         _upsert_state(conn, state)
     if has_rating:
         _put_meta(conn, "user_rating", str(rating_after))
-        if rating_delta != 0:
-            created_at = payload.get("now") or (state["last_played_at"] if state else now_iso())
-            conn.execute(
-                "INSERT INTO rating_history(created_at, rating, delta, puzzle_id, puzzle_rating) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (created_at, rating_after, rating_delta,
-                 state["puzzle_id"] if state else None, puzzle_rating),
-            )
+        created_at = payload.get("now") or (state["last_played_at"] if state else now_iso())
+        conn.execute(
+            "INSERT INTO rating_history(created_at, rating, delta, puzzle_id, puzzle_rating) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (created_at, rating_after, rating_delta,
+             state["puzzle_id"] if state else None, puzzle_rating),
+        )
     if learn_row is not None:
         conn.execute(
             "INSERT INTO phase0_learn_progress(chapter_key, example_id, completed_at) "

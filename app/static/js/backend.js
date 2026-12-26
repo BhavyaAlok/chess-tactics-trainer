@@ -1,20 +1,24 @@
 /**
- * Dual-mode backend adapter: talks to FastAPI in dev mode, or executes the
- * same puzzle rules, Elo and run progression, and JSON import/export cleanly
- * in the browser for static GitHub Pages builds.
+ * Dual-mode content & progress adapter.
+ * JavaScript (engine.js) owns all gameplay rules in both runtimes.
+ * Local FastAPI serves effective content & persists prepared mutations in SQLite.
+ * Static GitHub Pages reads bundled JSON & persists prepared mutations in IndexedDB.
  */
-import { openDatabase, snapshot, replaceDatabase, erase, commit, saveExample } from "./database.js";
 import {
-  analysisLinks,
+  commitPrepared,
+  erase,
+  openDatabase,
+  replaceDatabase,
+  snapshot,
+} from "./database.js";
+import {
+  nextPuzzleState,
   matchesFilter,
   orderPackEntries,
   projectDeckItem,
   publicPuzzle,
-  puzzleHint,
-  puzzleSolution,
   ratingChange,
   selectMistakeStates,
-  validateMove,
 } from "./engine.js";
 import {
   ALL_PACKS,
@@ -23,13 +27,14 @@ import {
   PACK_TITLES,
   SET_PACKS,
   START_RATING,
+  isRated,
   normalizePack,
   setLabel as packSetLabel,
 } from "./packs.js";
 
 export const setLabel = packSetLabel;
 
-let data;
+let data = { tables: { meta: [], puzzle_state: [], phase0_learn_progress: [] } };
 if (isStaticMode()) {
   try {
     await openDatabase(normalizePack);
@@ -38,10 +43,13 @@ if (isStaticMode()) {
     if (
       document.getElementById("trainer") ||
       document.getElementById("visualize-payload") ||
-      page === "phase1" && !document.getElementById("training-view")
-    )
+      (page === "phase1" && !document.getElementById("training-view"))
+    ) {
       stores.push("puzzle_state");
-    if (page === "phase1" && !document.getElementById("training-view")) stores.push("phase0_learn_progress");
+    }
+    if (page === "phase1" && !document.getElementById("training-view")) {
+      stores.push("phase0_learn_progress");
+    }
     data = await snapshot(stores);
   } catch (error) {
     const notice = document.createElement("p");
@@ -61,12 +69,13 @@ async function ensureStores(...storeNames) {
 }
 
 let metaPromise = null;
+let catalogPromise = null;
 let phase0Promise = null;
 const packPromises = new Map();
 const puzzleCache = new Map();
 
 export function basePath() {
-  return String(window.CTP?.basePath || "").replace(/\/+$/, "");
+  return typeof window !== "undefined" ? String(window.CTP?.basePath || "").replace(/\/+$/, "") : "";
 }
 
 export function isStaticMode() {
@@ -78,107 +87,216 @@ export function appUrl(path) {
   return `${basePath()}${clean}`;
 }
 
-function nowIso(offsetDays = 0) {
-  const d = new Date(Date.now() + offsetDays * 86400 * 1000);
-  return d.toISOString().replace(/\.\d{3}Z$/, "+00:00");
+function nowIso() {
+  return new Date().toISOString().replace(/\.\d{3}Z$/, "+00:00");
 }
 
-function getUserRating(data) {
-  const row = data.tables.meta.find((r) => r.key === "user_rating");
+function getUserRating(store) {
+  const row = store.tables.meta.find((r) => r.key === "user_rating");
   const parsed = row ? Number.parseInt(row.value, 10) : NaN;
   return Number.isFinite(parsed) ? parsed : START_RATING;
 }
 
-async function fetchStaticJson(relPath) {
-  const ver = typeof window !== "undefined" ? window.CTP?.assetVersion : "";
-  const url = appUrl(relPath) + (ver ? `?v=${encodeURIComponent(ver)}` : "");
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to load ${relPath}`);
-  return res.json();
+async function fetchJson(url, options) {
+  const res = await fetch(url, options);
+  const text = await res.text();
+  let parsed = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
+  }
+  if (!res.ok) {
+    const detail = parsed?.detail || parsed?.message || text || res.statusText;
+    throw new Error(detail);
+  }
+  return parsed;
 }
 
+function staticJsonUrl(relPath) {
+  const ver = typeof window !== "undefined" ? window.CTP?.assetVersion : "";
+  return appUrl(relPath) + (ver ? `?v=${encodeURIComponent(ver)}` : "");
+}
+
+// ------------------------------------------------------------ content readers
+
 export async function loadStaticMeta() {
-  if (!metaPromise) metaPromise = fetchStaticJson("/data/meta.json");
+  if (!metaPromise) {
+    metaPromise = isStaticMode()
+      ? fetchJson(staticJsonUrl("/data/meta.json"))
+      : loadCatalog().then((cat) => ({
+          version: cat.version,
+          pack_totals: cat.totals,
+          pack_meta: Object.fromEntries(
+            Object.entries(cat.sets || {}).map(([k, counts]) => [k, { sets: counts.length }]),
+          ),
+          track_labels: Object.fromEntries((cat.tracks || []).map((t) => [t.key, t.label])),
+        }));
+  }
   return metaPromise;
 }
 
-async function loadStaticPack(pack) {
-  if (!packPromises.has(pack)) {
-    packPromises.set(pack, fetchStaticJson(`/data/packs/${pack}.json`));
+export async function loadCatalog() {
+  if (!catalogPromise) {
+    catalogPromise = fetchJson(
+      isStaticMode() ? staticJsonUrl("/data/training.json") : appUrl("/api/content/catalog"),
+    );
   }
-  return packPromises.get(pack);
+  return catalogPromise;
 }
 
-async function loadPhase1Chapters() {
+export async function loadPack(pack) {
+  const norm = normalizePack(pack);
+  if (!packPromises.has(norm)) {
+    const url = isStaticMode()
+      ? staticJsonUrl(`/data/packs/${norm}.json`)
+      : appUrl(`/api/content/pack/${encodeURIComponent(norm)}`);
+    packPromises.set(norm, fetchJson(url));
+  }
+  return packPromises.get(norm);
+}
+
+export async function loadPhase1Chapters() {
   if (!phase0Promise) {
-    phase0Promise = fetchStaticJson("/data/phase1_chapters.json");
+    phase0Promise = fetchJson(
+      isStaticMode() ? staticJsonUrl("/data/phase1_chapters.json") : appUrl("/api/content/phase1"),
+    );
   }
   return phase0Promise;
 }
 
-async function findPuzzle(puzzleId) {
+export async function loadTrialPools() {
+  return fetchJson(
+    isStaticMode() ? staticJsonUrl("/data/trial-pools.json") : appUrl("/api/content/trial-pools"),
+  );
+}
+
+export async function loadVisualizeBundle() {
+  return fetchJson(
+    isStaticMode() ? staticJsonUrl("/data/visualize_v.json") : appUrl("/api/content/visualize"),
+  );
+}
+
+// ------------------------------------------------------------ puzzle / deck ops
+
+export function getCachedRawPuzzle(puzzleId) {
+  return puzzleCache.get(puzzleId) || null;
+}
+
+async function getStatesList() {
+  if (isStaticMode()) {
+    await ensureStores("puzzle_state");
+    return data.tables.puzzle_state;
+  }
+  const snap = await getTraining(false);
+  return snap.tables.puzzle_state || [];
+}
+
+export async function findPuzzle(puzzleId, packHint = null) {
   if (puzzleCache.has(puzzleId)) return puzzleCache.get(puzzleId);
-  await ensureStores("puzzle_state");
-  const store = data;
-  const state = store.tables.puzzle_state.find((s) => s.puzzle_id === puzzleId);
-  const candidates = state?.pack
-    ? [normalizePack(state.pack), ...ALL_PACKS]
+  const candidates = packHint
+    ? [normalizePack(packHint), ...ALL_PACKS]
     : ALL_PACKS;
   const tried = new Set();
   for (const pack of candidates) {
-    if (tried.has(pack) || !(await loadStaticMeta()).pack_meta[pack]) continue;
+    if (!pack || tried.has(pack)) continue;
     tried.add(pack);
+    if (isStaticMode()) {
+      const meta = await loadStaticMeta();
+      if (!meta.pack_meta?.[pack]) continue;
+    }
     try {
-      const data = await loadStaticPack(pack);
-      const found = (data.entries || []).find((p) => p.id === puzzleId);
-      if (found) {
-        puzzleCache.set(puzzleId, found);
-        return found;
-      }
+      const packData = await loadPack(pack);
+      for (const entry of packData.entries || []) puzzleCache.set(entry.id, entry);
+      if (puzzleCache.has(puzzleId)) return puzzleCache.get(puzzleId);
     } catch {
-      // Optional pack not built into static bundle
+      // Optional pack not present in this build/feature config
     }
   }
   return null;
 }
 
-async function findPhase1Example(exampleId) {
-  const chapters = await loadPhase1Chapters();
-  for (const ch of Object.values(chapters)) {
-    const found = (ch.examples || []).find((ex) => ex.id === exampleId);
-    if (found) return { ...found, track: ch.track };
+export async function fetchDeck({ pack = null, track = null, mode = null, filter = "all", set = null } = {}) {
+  const statesList = await getStatesList();
+  const states = new Map(statesList.map((s) => [s.puzzle_id, s]));
+  let normPack = normalizePack(pack || null);
+  let entries = [];
+  let title = "";
+  let meta = {};
+
+  if (mode === "mistakes") {
+    title = MODE_TITLES.mistakes;
+    const { puzzles } = await loadCatalog();
+    const sourceRows = selectMistakeStates(statesList, {
+      catalogPuzzles: puzzles,
+      pack: normPack,
+      track,
+    });
+    for (const row of sourceRows) {
+      const p = await findPuzzle(row.puzzle_id, row.pack);
+      if (p) entries.push(p);
+    }
+    normPack = null;
+  } else {
+    if (!normPack) throw new Error("unknown pack");
+    const [packData, siteMeta] = await Promise.all([loadPack(normPack), loadStaticMeta()]);
+    entries = packData.entries || [];
+    for (const e of entries) puzzleCache.set(e.id, e);
+    if (SET_PACKS.has(normPack)) {
+      entries = orderPackEntries(normPack, entries, { setNo: set });
+      if (!entries.length) throw new Error("unknown set");
+      const canonical = entries[0]?.set_index || 1;
+      title = `${PACK_TITLES[normPack] || normPack} · ${setLabel(normPack, canonical)}`;
+    } else if (normPack === "p2_1" && track === "all") {
+      entries = orderPackEntries(normPack, entries, { track });
+      title = "All Thematic Practice";
+    } else if (normPack === "p2_1" && track) {
+      entries = orderPackEntries(normPack, entries, { track });
+      if (!entries.length) throw new Error("unknown track");
+      title = siteMeta.track_labels?.[track] || track;
+    } else {
+      title = PACK_TITLES[normPack] || normPack;
+    }
+    meta = packData.meta || siteMeta.pack_meta?.[normPack] || {};
   }
-  return null;
+
+  const visiblePack = normPack || MIXED_VIEW;
+  const items = [];
+  for (const entry of entries) {
+    const state = states.get(entry.id) || null;
+    if (!mode && !matchesFilter(state, filter)) continue;
+    puzzleCache.set(entry.id, entry);
+    items.push(projectDeckItem(entry, items.length, state, visiblePack));
+  }
+
+  return {
+    pack: normPack,
+    track,
+    mode,
+    filter,
+    title,
+    count: items.length,
+    total: entries.length,
+    meta,
+    items,
+  };
 }
 
-async function recordCompletion(puzzle, body, clean) {
-  await ensureStores("puzzle_state", "meta");
-  const recorded = await commit(body.changes, body.practice_only ? null : {
-    puzzle, clean, elapsed:body.elapsed_ms || 0, now:nowIso(),
-    rate: before => ratingChange(before, puzzle.rating, puzzle.pack, clean).delta,
-  });
-  if (recorded.state) {
-    const rows = data.tables.puzzle_state;
-    const i = rows.findIndex(r => r.puzzle_id === puzzle.id);
-    rows[i < 0 ? rows.length : i] = recorded.state;
-    window.CTP.rating = recorded.rating_after;
-  }
-  return recorded;
+export async function fetchPuzzle(puzzleId, packHint = null) {
+  const raw = await findPuzzle(puzzleId, packHint);
+  if (!raw) throw new Error("unknown puzzle");
+  return { puzzle: publicPuzzle(raw, false), raw };
 }
 
-async function markPhase1Example(chapter_key, example_id) {
-  await ensureStores("phase0_learn_progress");
-  const row = {chapter_key, example_id, completed_at:nowIso()};
-  await saveExample(row);
-  data.tables.phase0_learn_progress.push(row);
-}
+// ------------------------------------------------------------ progress storage
 
 export function clientRating() {
   return getUserRating(data);
 }
 
 export function clientPhase1CompletedIds(track) {
-
   return new Set(
     data.tables.phase0_learn_progress
       .filter((r) => r.chapter_key === track)
@@ -203,211 +321,136 @@ export function clientPhase1Summary(meta) {
   return { learn_completed: learnCompleted, completed_by_chapter: completedByChapter };
 }
 
-async function handleStaticDeck(params) {
-  await ensureStores("puzzle_state");
-  const store = data;
-  const states = new Map(store.tables.puzzle_state.map((s) => [s.puzzle_id, s]));
-  let pack = normalizePack(params.get("pack") || null);
-  const track = params.get("track") || null;
-  const filter = params.get("filter") || "all";
-  const mode = params.get("mode") || null;
-  const setParam = params.get("set") || null;
-
-  let entries = [];
-  let title = "";
-  let meta = {};
-  if (mode === "mistakes") {
-    title = MODE_TITLES.mistakes;
-    const { puzzles } = await fetchStaticJson("/data/training.json");
-    const sourceRows = selectMistakeStates(store.tables.puzzle_state, {
-      catalogPuzzles: puzzles,
-      pack,
-      track,
-    });
-    for (const row of sourceRows) {
-      const p = await findPuzzle(row.puzzle_id);
-      if (p) entries.push(p);
-    }
-    pack = null;
-  } else {
-    if (!pack) throw new Error("unknown pack");
-    const [packData, siteMeta] = await Promise.all([loadStaticPack(pack), loadStaticMeta()]);
-    entries = packData.entries || [];
-    if (SET_PACKS.has(pack)) {
-      entries = orderPackEntries(pack, entries, { setNo: setParam });
-      if (!entries.length) throw new Error("unknown set");
-      const canonical = entries[0]?.set_index || 1;
-      title = `${PACK_TITLES[pack] || pack} · ${setLabel(pack, canonical)}`;
-    } else if (pack === "p2_1" && track === "all") {
-      entries = orderPackEntries(pack, entries, { track });
-      title = "All Thematic Practice";
-    } else if (pack === "p2_1" && track) {
-      entries = orderPackEntries(pack, entries, { track });
-      if (!entries.length) throw new Error("unknown track");
-      const label = siteMeta.track_labels?.[track] || track;
-      title = label;
-    } else {
-      title = PACK_TITLES[pack] || pack;
-    }
-    meta = siteMeta.pack_meta?.[pack] || packData.meta || {};
-  }
-
-  const visiblePack = pack || MIXED_VIEW;
-  const items = [];
-  for (const entry of entries) {
-    const state = states.get(entry.id) || null;
-    if (!mode && !matchesFilter(state, filter)) continue;
-    puzzleCache.set(entry.id, entry);
-    items.push(projectDeckItem(entry, items.length, state, visiblePack));
-  }
-
-  return { pack, track, mode, filter, title, count: items.length, total: entries.length, meta, items };
+export async function getCollections() {
+  if (isStaticMode()) return (await snapshot(["collections"])).tables.collections;
+  return fetchJson(appUrl("/api/collections"));
 }
 
-async function staticRequest(path, options = {}) {
-  const url = new URL(path, "https://ctp.local");
-  const pathname = url.pathname;
-  const method = (options.method || "GET").toUpperCase();
-  const body = options.body ? JSON.parse(options.body) : {};
-
-  if (pathname === "/api/training") {
-    const stores = ["meta", "collections", "puzzle_state", "phase0_learn_progress"];
-    if (url.searchParams.get("history") === "1") stores.push("rating_history");
-    const [catalog, {tables}] = await Promise.all([
-      fetchStaticJson("/data/training.json"), snapshot(stores)
-    ]);
-    return {catalog, tables};
-  }
-  if (pathname === "/api/trial-pools") {
-    return fetchStaticJson("/data/trial-pools.json");
-  }
-  if (pathname === "/api/deck" && method === "GET") {
-    return handleStaticDeck(url.searchParams);
-  }
-  if (pathname.startsWith("/api/puzzle/") && method === "GET") {
-    const puzzleId = decodeURIComponent(pathname.slice("/api/puzzle/".length));
-    const puzzle = await findPuzzle(puzzleId);
-    if (!puzzle) throw new Error("unknown puzzle");
-    await ensureStores("puzzle_state");
-    const store = data;
-    const state = store.tables.puzzle_state.find((s) => s.puzzle_id === puzzleId) || null;
-    return {
-      puzzle: publicPuzzle(puzzle, false),
-      state,
-    };
-  }
-  if (pathname === "/api/attempt" && method === "POST") {
-    const puzzle = await findPuzzle(body.puzzle_id);
-    if (!puzzle) throw new Error("unknown puzzle");
-    const validation = validateMove(puzzle, body.uci, body.ply || 0);
-    const response = { validation, recorded: null };
-    if (validation.correct && validation.solved) {
-      const firstTry = (body.wrong_moves || 0) === 0 && (body.hints || 0) === 0;
-      const recorded = await recordCompletion(puzzle, body, firstTry);
-      Object.assign(response, {
-        recorded,
-        themes: [...(puzzle.themes || [])].sort(),
-        rating: puzzle.rating,
-        first_try: firstTry,
-        mate_in: mateIn(puzzle.themes || []),
-        note_after: puzzle.note_after || "",
-      });
-    }
-    return response;
-  }
-  if (pathname === "/api/finish" && method === "POST") {
-    const puzzle = await findPuzzle(body.puzzle_id);
-    if (!puzzle) throw new Error("unknown puzzle");
-    const result = body.result || "revealed";
-    if (result === "skipped" && (body.wrong_moves || 0) === 0 && (body.hints || 0) === 0) {
-      return { recorded: null, themes: [...(puzzle.themes || [])].sort() };
-    }
-    const recorded = await recordCompletion(puzzle, body, false);
-    return {
-      recorded,
-      themes: [...(puzzle.themes || [])].sort(),
-      rating: puzzle.rating,
-      note_after: puzzle.note_after || "",
-    };
-  }
-  if (pathname === "/api/hint" && method === "GET") {
-    const puzzle = await findPuzzle(url.searchParams.get("puzzle_id"));
-    if (!puzzle) throw new Error("unknown puzzle");
-    return puzzleHint(puzzle, Number.parseInt(url.searchParams.get("ply") || "0", 10));
-  }
-  if (pathname === "/api/solution" && method === "GET") {
-    const puzzle = await findPuzzle(url.searchParams.get("puzzle_id"));
-    if (!puzzle) throw new Error("unknown puzzle");
-    const moves = puzzleSolution(puzzle, Number.parseInt(url.searchParams.get("ply") || "0", 10));
-    return { moves };
-  }
-  if (pathname === "/api/analysis" && method === "GET") {
-    const puzzle = await findPuzzle(url.searchParams.get("puzzle_id"));
-    if (!puzzle) throw new Error("unknown puzzle");
-    return analysisLinks(puzzle, Number.parseInt(url.searchParams.get("ply") || "0", 10));
-  }
-  if (pathname === "/api/collections") {
-    if (method === "POST") return commit(body);
-    return (await snapshot(["collections"])).tables.collections;
-  }
-  if (pathname === "/api/export") return snapshot();
-  if (pathname === "/api/phase1/attempt" && method === "POST") {
-    const ex = await findPhase1Example(body.example_id);
-    if (!ex) throw new Error("unknown Phase 1 example");
-    const validation = validateMove(ex, body.uci, body.ply || 0);
-    const response = { validation, completed: false };
-    if (validation.correct && validation.solved) {
-      await markPhase1Example(ex.track, ex.id);
-      Object.assign(response, {
-        completed: true,
-        arrows: ex.arrows || [],
-        markers: ex.markers || [],
-        explanation: ex.explanation || "",
-        themes: ex.themes || [],
-        rating: ex.rating,
-      });
-    }
-    return response;
-  }
-  if (pathname === "/api/phase1/hint" && method === "GET") {
-    const ex = await findPhase1Example(url.searchParams.get("example_id"));
-    if (!ex) throw new Error("unknown Phase 1 example");
-    const h = puzzleHint(ex, Number.parseInt(url.searchParams.get("ply") || "0", 10));
-    h.markers = ex.markers || [];
-    return h;
-  }
-  if (pathname === "/api/phase1/solution" && method === "GET") {
-    const ex = await findPhase1Example(url.searchParams.get("example_id"));
-    if (!ex) throw new Error("unknown Phase 1 example");
-    const moves = puzzleSolution(ex, Number.parseInt(url.searchParams.get("ply") || "0", 10));
-    await markPhase1Example(ex.track, ex.id);
-    return {
-      moves,
-      arrows: ex.arrows || [],
-      markers: ex.markers || [],
-      explanation: ex.explanation || "",
-    };
-  }
-  if (pathname === "/api/import" && method === "POST") {
-    await replaceDatabase(body, normalizePack);
-    return {ok:true};
-  }
-  if (pathname === "/api/reset" && method === "POST") {
-    if (body.confirm !== "RESET") throw new Error("confirmation required");
-    await erase();
-    return {ok:true};
-  }
-  throw new Error(`Unsupported static endpoint: ${method} ${pathname}`);
+export async function saveCollections(changes) {
+  if (isStaticMode()) return commitPrepared({ changes });
+  return fetchJson(appUrl("/api/commit"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ changes }),
+    keepalive: true,
+  });
 }
 
-export async function apiJson(path, options = {}) {
+export async function getTraining(withHistory = false) {
   if (isStaticMode()) {
-    return staticRequest(path, options);
+    const stores = ["meta", "collections", "puzzle_state", "phase0_learn_progress"];
+    if (withHistory) stores.push("rating_history");
+    const [catalog, { tables }] = await Promise.all([loadCatalog(), snapshot(stores)]);
+    return { catalog, tables };
   }
-  const res = await fetch(appUrl(path), options);
-  const payload = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(payload.detail || `Request failed (${res.status})`);
+  return fetchJson(appUrl("/api/training" + (withHistory ? "?history=1" : "")));
+}
+
+export async function commitOutcome(puzzle, { changes = [], practice_only = false, clean = false, elapsed_ms = 0 } = {}) {
+  if (practice_only) {
+    if (changes.length) await saveCollections(changes);
+    return { ok: true, recorded: changes.length > 0 };
   }
-  return payload;
+  const now = nowIso();
+  let old = null;
+  let before = START_RATING;
+  if (isStaticMode()) {
+    await ensureStores("puzzle_state", "meta");
+    old = data.tables.puzzle_state.find((r) => r.puzzle_id === puzzle.id) || null;
+    before = getUserRating(data);
+  } else {
+    const snap = await getTraining(false);
+    old = (snap.tables.puzzle_state || []).find((r) => r.puzzle_id === puzzle.id) || null;
+    const ratingRow = (snap.tables.meta || []).find((r) => r.key === "user_rating");
+    before = ratingRow ? Number.parseInt(ratingRow.value, 10) || START_RATING : START_RATING;
+  }
+
+  const state = nextPuzzleState(old, puzzle, { clean, elapsed: elapsed_ms, now });
+  const firstLifetime = !old && isRated(normalizePack(puzzle.pack));
+  const { delta, after } = firstLifetime
+    ? ratingChange(before, puzzle.rating, puzzle.pack, clean)
+    : { delta: 0, after: before };
+
+  const payload = {
+    changes,
+    puzzle_state: state,
+    expected_rating: firstLifetime ? before : null,
+    rating_after: firstLifetime ? after : null,
+    rating_delta: firstLifetime ? delta : null,
+    puzzle_rating: firstLifetime ? puzzle.rating : null,
+    now,
+  };
+
+  const res = isStaticMode()
+    ? await commitPrepared(payload)
+    : await fetchJson(appUrl("/api/commit"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+  if (isStaticMode()) {
+    const rows = data.tables.puzzle_state;
+    const idx = rows.findIndex((r) => r.puzzle_id === puzzle.id);
+    rows[idx < 0 ? rows.length : idx] = state;
+    if (firstLifetime) {
+      const m = data.tables.meta.find((r) => r.key === "user_rating");
+      if (m) m.value = String(after);
+      else data.tables.meta.push({ key: "user_rating", value: String(after) });
+    }
+  }
+  if (firstLifetime && typeof window !== "undefined") {
+    window.CTP.rating = res.rating_after;
+  }
+  return {
+    recorded: true,
+    state,
+    rating_before: before,
+    rating_after: firstLifetime ? res.rating_after : before,
+    delta: firstLifetime ? res.delta : 0,
+  };
+}
+
+export async function completePhase1Example(chapterKey, exampleId) {
+  const learn_row = { chapter_key: chapterKey, example_id: exampleId, completed_at: nowIso() };
+  if (isStaticMode()) {
+    await ensureStores("phase0_learn_progress");
+    await commitPrepared({ learn_row });
+    data.tables.phase0_learn_progress.push(learn_row);
+  } else {
+    await fetchJson(appUrl("/api/commit"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ learn_row }),
+    });
+  }
+}
+
+export async function exportProgress() {
+  if (isStaticMode()) return snapshot();
+  return fetchJson(appUrl("/api/export"));
+}
+
+export async function importProgress(payload) {
+  if (isStaticMode()) {
+    await replaceDatabase(payload, normalizePack);
+    return { ok: true };
+  }
+  return fetchJson(appUrl("/api/import"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function resetProgress() {
+  if (isStaticMode()) {
+    await erase();
+    return { ok: true };
+  }
+  return fetchJson(appUrl("/api/reset"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ confirm: "RESET" }),
+  });
 }

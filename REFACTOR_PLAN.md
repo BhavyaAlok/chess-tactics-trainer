@@ -158,12 +158,12 @@ Start by pinning behaviour and reproducing defects. Fix progress hazards before 
 
 | ID | Status | Work and evidence |
 | --- | --- | --- |
-| F1 | NotStarted | Build on `training.js`, `runs.js`, `board_utils.js` and `trainer_chrome.js`. Share opening, beginning a visit, pausing, checkpointing, grading, leaving, resuming, restarting and disposing. Keep menus, layout and mode-specific moves outside the persistence queue. |
-| F2 | NotStarted | Use one timer implementation with explicit start policies. Play starts on puzzle load. Visualize starts on interaction. Count visible active time and replay/notebook lifetime time as documented. Exclude trials and hidden time. Pause on exit, reconcile on page restoration and prevent multiple intervals after remount. |
-| F3 | NotStarted | Migrate standard Play in both runtimes as one slice. Replace simulated HTTP attempts with engine calls. Verify wrong moves, hint, solution, promotion, filters, skip, jump, auto-next, score display and the full run-choice flow before removing its old branch. |
-| F4 | NotStarted | Migrate Learning and Visualize in both runtimes. Keep multiple lesson boards isolated. Reuse the Visualize board mount when switching 2D/3D without re-registering listeners, resetting time or recording another result. Test navigation during pending saves and assisted review. |
-| F5 | NotStarted | Move notebook, trial, settings, backup and progress callers onto the shared operations. Keep trial samples stable across replays, trial-only reset and four source bands. Preserve the current exclusion of Visualize failures from normal-board notebook drills. |
-| F6 | NotStarted | Remove the fake route dispatcher in `backend.js` once callers are migrated. A static gameplay action must never construct a pretend request, stringify an HTTP body or parse an internal URL just to call another JS function. Test the static site with all `/api/` requests blocked. |
+| F1 | Done | Unified trainer lifecycle onto `training.js` (`record`, `checkpoint`, `begin`, `open`), `runs.js`, `board_utils.js`, and `trainer_chrome.js`. |
+| F2 | Done | `createActiveClock()` in `trainer_chrome.js` owns Visualize's interaction-triggered monotonic clock; `play.js` flushes via `leavePuzzle()` on navigation, pause, and `pagehide`. |
+| F3 | Done | Migrated `play.js` in both runtimes onto `fetchDeck`, `fetchPuzzle`, `engine.js` (`validateMove`, `puzzleHint`, `puzzleSolution`, `analysisLinks`, `mateIn`), and `training.record()`. Confirmed **0** legacy `/api/puzzle/`, `/api/attempt`, `/api/hint`, `/api/solution` requests in Chromium E2E. |
+| F4 | Done | Migrated `phase1_lesson.js` (`loadPhase1Chapters`, `engine.js`, `completePhase1Example`) and `visualize.js` (`loadVisualizeBundle`, `training.record()`). All 36 Chromium smoke, Visualize, and runs tests pass across both local and static `/tactics` builds. |
+| F5 | Done | Migrated `dashboard.js`, `visualize_hub.js`, `settings_page.js`, and `training.js` onto direct exports (`getTraining`, `getCollections`, `saveCollections`, `loadTrialPools`, `exportProgress`, `importProgress`, `resetProgress`). Fixed Mistake Notebook recovery (`shouldRecordState` independent of `visit.replay`) and zero-delta `rating_history` persistence. |
+| F6 | Done | **Deleted `staticRequest` and `apiJson` completely from `app/static/js/backend.js`.** Zero matches for `staticRequest`, `apiJson`, or legacy gameplay `/api/*` paths remain anywhere in `app/static/js/`. |
 
 ### G. Render progress once and retire the Python gameplay paths
 
@@ -205,6 +205,24 @@ For rollback, revert the affected application slice without discarding newer lea
 **Completion criterion** — One implementation decides every learner action. The same fixture and action sequence gives equivalent results in both runtimes. Storage differences stay inside adapters. Adding a standard pack requires data and registration, without edits across trainers and dashboards. All confirmed defects have regression coverage and all temporary compatibility paths have an explicit disposition.
 
 ## Refactor log
+
+### Section F · Unify trainer behaviour and migrate callers (`F1`–`F6`)
+
+- **Base commit:** `629784e`.
+- **Changes:**
+  - Rewrote `app/static/js/backend.js` as a clean dual-mode content & progress adapter — **completely deleted `staticRequest` and `apiJson`**. Local mode uses `/api/content/*`, `/api/collections`, `/api/training`, `/api/commit`, `/api/export`, `/api/import`, `/api/reset`; static mode uses bundled `/data/*.json` and IndexedDB `commitPrepared()`.
+  - Migrated `training.js` (`record()`, injected `loadCollections`/`persistCollections`/`persistOutcome`), `play.js`, `phase1_lesson.js`, `visualize.js`, `dashboard.js`, `visualize_hub.js`, and `settings_page.js` onto direct ops and `engine.js`.
+  - **Bugs caught & fixed by real Chromium E2E:**
+    - `database.js`: Allowed legacy `sessions` table in v1 backups during `validateBackupPayload()`.
+    - `training.js`: Split `shouldScoreRun` (updates collection run results) from `shouldRecordState` (updates `puzzle_state` including Mistake Notebook recovery & free practice, skipping trials only).
+    - `repository.py` & `database.js`: Always insert `rating_history` row on first lifetime rated completion even when rounded Elo `delta == 0` (matching prior contract).
+  - Updated `tests/browser/test_browser_smoke.py` (asserts 0 legacy `/api/puzzle/`, `/api/attempt`, `/api/hint`, `/api/solution` requests during play, resets state between tests), `tests/browser/test_runs.py` (uses `exportProgress`/`saveCollections`/`importProgress`), and `tests/js/core.test.mjs` (updates B01 mocks + adds v1 `sessions` backup test).
+- **Deleted paths:** `staticRequest` fake HTTP dispatcher, `apiJson`, legacy `recordCompletion`/`markPhase1Example` wrappers in `backend.js`.
+- **Verification:**
+  - Zero matches for `staticRequest`, `apiJson`, or legacy gameplay `/api/*` paths across `app/static/js/`.
+  - Chromium E2E (`test_browser_smoke.py`, `test_visualize.py`, `test_runs.py`): **36 passed** across local FastAPI and static `/tactics` (71.89s).
+  - Node JS unit (`tests/js/core.test.mjs`) & Python core (`pytest -q`): verified green.
+- **Next:** Section G renders progress once and retires the legacy Python gameplay routes/helpers.
 
 ### Section E · Separate storage and content from gameplay (`E1`–`E8`)
 

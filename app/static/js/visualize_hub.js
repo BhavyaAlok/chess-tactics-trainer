@@ -1,4 +1,4 @@
-import { apiJson } from "./backend.js";
+import { getCollections } from "./backend.js";
 import { accuracy, runSummary } from "./runs.js";
 import { mountVisualizeDemo } from "./visualize_demo.js";
 
@@ -49,7 +49,7 @@ async function hydrate() {
   }
   let rows = [];
   try {
-    rows = await apiJson("/api/collections");
+    rows = await getCollections();
   } catch {
     return;
   }

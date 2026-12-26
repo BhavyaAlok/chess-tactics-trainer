@@ -1,4 +1,4 @@
-import {apiJson} from "./backend.js";
+import {commitOutcome, getCollections, loadTrialPools, saveCollections} from "./backend.js";
 import {drawTrialSample} from "./engine.js";
 import {PACK_TITLES, TRIAL_SET_SIZE} from "./packs.js";
 import {collectionKey, fresh, start, project, totals, describe, duration, bests, packNumber} from "./runs.js";
@@ -30,14 +30,21 @@ async function trialDeck(row, deck, number) {
     d.sample = deck.slice((number-1)*TRIAL_SET_SIZE, number*TRIAL_SET_SIZE).map(p => p.id);
     d.legacy = true;
   }
-  const pool = d.legacy ? deck.map(p => p.id) : (await apiJson("/api/trial-pools"))[number-1].ids;
+  const pool = d.legacy ? deck.map(p => p.id) : (await loadTrialPools())[number-1].ids;
   d.sample = drawTrialSample(pool, d.sample || [], TRIAL_SET_SIZE);
   deck.splice(0,deck.length,...d.sample.map(id => ({id,state:"new"})));
 }
 
 export class Training {
-  constructor({ api = apiJson, byId = $ } = {}) {
-    this.api = api;
+  constructor({
+    loadCollections = getCollections,
+    persistCollections = saveCollections,
+    persistOutcome = commitOutcome,
+    byId = $,
+  } = {}) {
+    this.loadCollections = loadCollections;
+    this.persistCollections = persistCollections;
+    this.persistOutcome = persistOutcome;
     this.byId = byId;
     this.visit = { id: null, replay: false, saved: 0, recorded: false };
     this.queue = Promise.resolve();
@@ -53,7 +60,7 @@ export class Training {
   set recorded(v) { if (this.visit) this.visit.recorded = Boolean(v); }
 
   async open(cfg, deck, title, meta, beforeRestart) {
-    const rows = await this.api("/api/collections");
+    const rows = await this.loadCollections();
     const find = (key, label) => rows.find(r => r.key === key) || fresh(key, label);
     this.row = find(collectionKey(cfg), title);
     const previous = JSON.stringify(this.row.data);
@@ -134,8 +141,7 @@ export class Training {
   }
 
   async save(changes) {
-    await this.api("/api/collections", {method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify(changes), keepalive:true});
+    await this.persistCollections(changes);
     this.adopt(changes);
   }
 
@@ -166,25 +172,26 @@ export class Training {
     });
   }
 
-  send(path, body, outcome) {
+  record(puzzle, elapsed, outcome) {
     const visit = this.visit;
-    const id = body.puzzle_id;
-    const time = body.elapsed_ms;
+    const id = puzzle.id;
     return this.enqueue(async () => {
-      const delta = Math.max(0, time - visit.saved);
-      const shouldScore = !visit.recorded && !visit.replay && outcome;
+      const delta = Math.max(0, elapsed - visit.saved);
+      const shouldScoreRun = !visit.recorded && !visit.replay && Boolean(outcome);
+      const shouldRecordState = !visit.recorded && !this.trial && Boolean(outcome);
       const changes = project(
         { row: this.row, parent: this.parent, ids: this.ids, set: this.set, setCount: this.setCount, free: visit.replay },
-        id, time, delta, shouldScore ? outcome : null,
+        id, elapsed, delta, shouldScoreRun ? outcome : null,
       );
-      const response = await this.api(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, changes, practice_only: Boolean(this.trial || visit.recorded) }),
+      const response = await this.persistOutcome(puzzle, {
+        changes,
+        practice_only: !shouldRecordState,
+        clean: outcome === "solved",
+        elapsed_ms: elapsed,
       });
       if (response.recorded) {
         this.adopt(changes);
-        visit.saved = time;
+        visit.saved = elapsed;
         visit.recorded = true;
       }
       return response;

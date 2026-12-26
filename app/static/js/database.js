@@ -164,7 +164,7 @@ function assertUniqueKey(seen, key, label) {
 export function validateBackupPayload(payload, normalize = x => x) {
   if (!isPlainObject(payload) || ![1, 2].includes(payload.version) || !isPlainObject(payload.tables))
     throw Error("Invalid backup or unsupported version");
-  const allowed = payload.version === 1 ? [...names, "attempts"] : names;
+  const allowed = payload.version === 1 ? [...names, "attempts", "sessions"] : names;
   for (const key of Object.keys(payload.tables)) {
     if (!allowed.includes(key)) throw Error("Unknown backup table: " + key);
   }
@@ -283,8 +283,7 @@ export async function commitPrepared({
   const stores = ["collections"];
   if (puzzle_state) stores.push("puzzle_state");
   if (hasRating) {
-    stores.push("meta");
-    if (rating_delta) stores.push("rating_history");
+    stores.push("meta", "rating_history");
   }
   if (learn_row) stores.push("phase0_learn_progress");
   return transaction(stores, "readwrite", async table => {
@@ -304,15 +303,13 @@ export async function commitPrepared({
     if (puzzle_state) table("puzzle_state").put(puzzle_state);
     if (hasRating) {
       table("meta").put({key: "user_rating", value: String(rating_after)});
-      if (rating_delta) {
-        table("rating_history").add({
-          created_at: now || puzzle_state?.last_played_at || new Date().toISOString(),
-          rating: rating_after,
-          delta: rating_delta,
-          puzzle_id: puzzle_state?.puzzle_id ?? null,
-          puzzle_rating,
-        });
-      }
+      table("rating_history").add({
+        created_at: now || puzzle_state?.last_played_at || new Date().toISOString(),
+        rating: rating_after,
+        delta: rating_delta,
+        puzzle_id: puzzle_state?.puzzle_id ?? null,
+        puzzle_rating,
+      });
     }
     if (learn_row) table("phase0_learn_progress").put(learn_row);
     return {

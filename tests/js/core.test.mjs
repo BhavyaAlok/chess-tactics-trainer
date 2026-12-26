@@ -186,35 +186,30 @@ test("B04: parseSetNo, collectionKey, and cycle completion reject aliases and ga
 });
 
 test("B01: delayed save on A does not taint visit B or double-score A", async () => {
-  const calls = [];
   let releaseA;
-  const api = async (path, options) => {
-    const body = options?.body ? JSON.parse(options.body) : null;
-    calls.push({ path, body });
-    if (path === "/api/collections" && !options) {
-      return [];
-    }
-    if (path === "/api/collections") {
-      return { ok: true };
-    }
-    if (path === "/api/finish" && body.puzzle_id === "A") {
-      await new Promise((resolve) => { releaseA = resolve; });
+  const opts = {
+    loadCollections: async () => [],
+    persistCollections: async () => ({ ok: true }),
+    persistOutcome: async (puzzle) => {
+      if (puzzle.id === "A") {
+        await new Promise((resolve) => { releaseA = resolve; });
+      }
       return { recorded: true };
-    }
-    return { recorded: true };
+    },
+    byId: () => null,
   };
 
-  const t = new Training({ api, byId: () => null });
+  const t = new Training(opts);
   await t.open({ pack: "pv_0", track: "mate_in_1" }, [{ id: "A" }, { id: "B" }], "V.0", {}, () => {});
   t.begin("A");
-  const saveA = t.send("/api/finish", { puzzle_id: "A", result: "revealed", elapsed_ms: 12000 }, "failed");
+  const saveA = t.record({ id: "A", pack: "pv_0", track: "mate_in_1", rating: 1200 }, 12000, "failed");
 
   // Navigate to B while A's save is still in flight.
   t.begin("B");
   assert.equal(t.recorded, false);
   assert.equal(t.saved, 0);
 
-  // Let queued task invoke api() so releaseA is assigned.
+  // Let queued task invoke persistOutcome() so releaseA is assigned.
   await Promise.resolve();
   assert.equal(typeof releaseA, "function");
   releaseA();
@@ -223,7 +218,7 @@ test("B01: delayed save on A does not taint visit B or double-score A", async ()
   assert.equal(t.saved, 0, "A's elapsed time must not leak into B");
 
   // Now solve B cleanly — must record B as solved with its own 4000ms duration.
-  await t.send("/api/attempt", { puzzle_id: "B", elapsed_ms: 4000 }, "solved");
+  await t.record({ id: "B", pack: "pv_0", track: "mate_in_1", rating: 1200 }, 4000, "solved");
   assert.equal(t.recorded, true);
   assert.equal(t.saved, 4000);
   assert.equal(t.finished.total, 2);
@@ -233,24 +228,26 @@ test("B01: delayed save on A does not taint visit B or double-score A", async ()
 
 test("B01: rejected save leaves current visit retryable", async () => {
   let failOnce = true;
-  const api = async (path, options) => {
-    if (path === "/api/collections" && !options) return [];
-    if (path === "/api/collections") return { ok: true };
-    if (failOnce) {
-      failOnce = false;
-      throw new Error("network down");
-    }
-    return { recorded: true };
-  };
-  const t = new Training({ api, byId: () => null });
+  const t = new Training({
+    loadCollections: async () => [],
+    persistCollections: async () => ({ ok: true }),
+    persistOutcome: async () => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error("network down");
+      }
+      return { recorded: true };
+    },
+    byId: () => null,
+  });
   await t.open({ pack: "pv_0", track: "mate_in_1" }, [{ id: "A" }, { id: "B" }], "V.0", {}, () => {});
   t.begin("A");
   await assert.rejects(
-    t.send("/api/finish", { puzzle_id: "A", elapsed_ms: 3000 }, "failed"),
+    t.record({ id: "A", pack: "pv_0", track: "mate_in_1", rating: 1200 }, 3000, "failed"),
     /network down/,
   );
   assert.equal(t.recorded, false);
-  await t.send("/api/finish", { puzzle_id: "A", elapsed_ms: 5000 }, "failed");
+  await t.record({ id: "A", pack: "pv_0", track: "mate_in_1", rating: 1200 }, 5000, "failed");
   assert.equal(t.recorded, true);
   assert.equal(t.saved, 5000);
 });
@@ -350,6 +347,23 @@ test("B03: validateBackupPayload rejects every malformed fixture before writes",
   const badCorrectMs = structuredClone(valid);
   badCorrectMs.tables.collections[0].data.history[0].correct_ms = -1;
   assert.throws(() => validateBackupPayload(badCorrectMs, packs.normalizePack), Error);
+
+  // Legacy v1 backups containing `sessions` table migrate cleanly without failing.
+  const v1 = {
+    version: 1,
+    tables: {
+      puzzle_state: [
+        { puzzle_id: "old1", pack: "p1", attempts: 1, wrong: 0, solved: 1, last_seen_at: "2026-01-01T00:00:00Z", total_time_ms: 2000 },
+      ],
+      attempts: [],
+      sessions: [],
+      rating_history: [],
+      meta: [],
+      phase0_learn_progress: [],
+    },
+  };
+  const migrated = validateBackupPayload(v1, packs.normalizePack);
+  assert.equal(migrated.puzzle_state[0].pack, "p2_1");
 });
 
 test("B07: Elo Math.round matches Python round across reachable samples", () => {

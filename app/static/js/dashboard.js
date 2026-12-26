@@ -1,4 +1,4 @@
-import {apiJson, appUrl, setLabel} from "./backend.js";
+import {appUrl, getTraining, saveCollections, setLabel} from "./backend.js";
 import {PACK_CODES, PACK_TITLES, PHASE1_PACKS, PHASE3_PACKS, START_RATING, isPhaseV} from "./packs.js";
 import {fresh, packProgress, startPack, perCorrect, bests, runSummary, combine,
   accuracy, outcomes, groupSetsByRange} from "./runs.js";
@@ -122,7 +122,7 @@ function home() {
 
 async function save(changes,hash) {
   try {
-    await apiJson("/api/collections",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(changes)});
+    await saveCollections(changes);
     if (hash) location.hash = hash;
     location.reload();
   } catch(error) {
@@ -449,7 +449,7 @@ function stats() {
 
 async function boot() {
   if (!root) return;
-  ({catalog,tables} = await apiJson("/api/training"+(page==="stats"?"?history=1":"")));
+  ({catalog,tables} = await getTraining(page==="stats"));
   states = tables.puzzle_state.filter(s=>Object.hasOwn(catalog.puzzles,s.puzzle_id) && Object.hasOwn(catalog.totals,s.pack)).map(s=>{
     const [rating,motif] = catalog.puzzles[s.puzzle_id];
     return {...s,rating,motif};

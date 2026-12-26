@@ -1,5 +1,5 @@
 import { Chess } from "../vendor/chess.js";
-import { apiJson, appUrl, isStaticMode } from "./backend.js";
+import { appUrl, isStaticMode, loadVisualizeBundle } from "./backend.js";
 import { readSettings, writeSettings } from "./settings.js";
 import { PACK_CODES, PACK_META } from "./packs.js";
 import { rememberExit } from "./database.js";
@@ -272,8 +272,7 @@ async function resolveStaticPayload() {
   if (pack === "proto") {
     return { pack, title: "Visualize · Prototype", subtitle: "Available in local dev only.", items: [] };
   }
-  const res = await fetch(appUrl("/data/visualize_v.json"));
-  const bundle = await res.json();
+  const bundle = await loadVisualizeBundle();
   const trial = pack === "pv_0";
   const mode = trial ? "pv_0" : "pv_1";
   const track = trial ? params.get("track") || bundle.default_track : null;
@@ -296,21 +295,10 @@ function populateJump() {
   sel.innerHTML = deck.map((_, i) => `<option value="${i}">Puzzle ${i + 1}</option>`).join("");
 }
 
-function recordFailure(ply = 0) {
+function recordFailure() {
   if (!training || failed || training.recorded || training.replay) return;
   failed = true;
-  training.send(
-    "/api/finish",
-    {
-      puzzle_id: deck[index].id,
-      result: "revealed",
-      elapsed_ms: currentElapsed(),
-      hints: assisted ? 1 : 0,
-      wrong_moves: assisted ? 0 : 1,
-      ply,
-    },
-    "failed",
-  ).catch(() => {});
+  training.record(deck[index], currentElapsed(), "failed").catch(() => {});
 }
 
 function handleSelectChange(source) {
@@ -433,18 +421,7 @@ function finish(result) {
   stopTimer();
   const puzzle = deck[index];
   if (training && result && !failed && !assisted && !training.recorded && !training.replay) {
-    training.send(
-      "/api/attempt",
-      {
-        puzzle_id: puzzle.id,
-        uci: result.uci,
-        ply: result.ply,
-        elapsed_ms: currentElapsed(),
-        hints: 0,
-        wrong_moves: 0,
-      },
-      "solved",
-    ).catch(() => {});
+    training.record(puzzle, currentElapsed(), "solved").catch(() => {});
   }
   renderVMoveTable(session.review.length - 1);
   $("one").disabled = $("reveal").disabled = true;

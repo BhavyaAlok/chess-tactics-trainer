@@ -46,7 +46,7 @@ def backup(page):
     # Use the same versioned adapter as Settings, without opening another trainer tab.
     return page.evaluate("""async () => {
       const api = await import(window.CTP.basePath + '/static/js/backend.js');
-      return api.apiJson('/api/export');
+      return api.exportProgress();
     }""")
 
 
@@ -273,15 +273,14 @@ def test_conflict_and_import_rollback(site):
     before = backup(page)
     assert len(before["tables"]["rating_history"]) == 1
     errors = page.evaluate("""async payload => {
-      const {apiJson} = await import(window.CTP.basePath + '/static/js/backend.js');
-      const post = (url,body) => apiJson(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const {saveCollections, importProgress} = await import(window.CTP.basePath + '/static/js/backend.js');
       const messages = [];
       const row = payload.tables.collections[0];
-      try { await post('/api/collections',[{...row,revision:0}]); }
+      try { await saveCollections([{...row,revision:0}]); }
       catch (error) { messages.push(error.message); }
       payload.tables.puzzle_state = [];
       row.data.active.results = null;
-      try { await post('/api/import',payload); }
+      try { await importProgress(payload); }
       catch (error) { messages.push(error.message); }
       return messages;
     }""",before)
@@ -393,14 +392,13 @@ def test_manual_overall_run_and_partial_progress(site):
     page,base = site
     page.goto(base+"/phase3/2")
     page.evaluate("""async () => {
-      const {apiJson} = await import(window.CTP.basePath+'/static/js/backend.js');
+      const {saveCollections} = await import(window.CTP.basePath+'/static/js/backend.js');
       const now = new Date().toISOString();
       const h = {number:1, total:1101,solved:1000,elapsed_ms:2000000,correct_ms:1000000,
         started_at:now,completed_at:now};
       const row = {key:'p3_2',revision:0,data:{title:'Mixed Ladder',history:[h],
         count:1,lifetime_ms:0,best_accuracy:1000/1101,best_per_correct_ms:1000}};
-      await apiJson('/api/collections',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify([row])});
+      await saveCollections([row]);
     }""")
     page.reload()
     page.locator("#start-pack").filter(has_text="Start overall cycle 2").wait_for()

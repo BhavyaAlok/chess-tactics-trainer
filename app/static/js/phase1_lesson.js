@@ -1,6 +1,12 @@
 import { Chess } from "../vendor/chess.js";
 import { readSettings } from "./settings.js";
-import { apiJson, clientPhase1CompletedIds, isStaticMode } from "./backend.js";
+import {
+  clientPhase1CompletedIds,
+  completePhase1Example,
+  isStaticMode,
+  loadPhase1Chapters,
+} from "./backend.js";
+import { puzzleHint, puzzleSolution, validateMove } from "./engine.js";
 import {
   ARROW_TYPE,
   MARKER_TYPE,
@@ -133,12 +139,10 @@ function initExample(ex, idx) {
     const preFen = game.fen();
     const uci = `${from}${to}${promotion || ""}`;
     try {
-      const data = await apiJson("/api/phase1/attempt", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ example_id: ex.id, uci, ply }),
-      });
-      const v = data.validation;
+      const chapters = await loadPhase1Chapters();
+      const fullEx = chapters[chapter.track]?.examples?.find((e) => e.id === ex.id);
+      if (!fullEx) throw new Error("unknown Phase 1 example");
+      const v = validateMove(fullEx, uci, ply);
       if (!v.correct) {
         await board.setPosition(preFen, false);
         setFb("bad", v.legal ? "Not the winning tactic — try again." : "Illegal move.");
@@ -153,8 +157,9 @@ function initExample(ex, idx) {
       if (v.solved) {
         ply = v.next_ply;
         solved = true;
+        await completePhase1Example(chapter.track, ex.id);
         setFb("ok", "Correct! Notice the highlighted tactical pattern.");
-        markCompleted(data.arrows, data.markers, data.explanation);
+        markCompleted(fullEx.arrows || [], fullEx.markers || [], fullEx.explanation || "");
         return;
       }
 
@@ -191,9 +196,10 @@ function initExample(ex, idx) {
     if (locked || solved) return;
     let h;
     try {
-      h = await apiJson(
-        `/api/phase1/hint?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
-      );
+      const chapters = await loadPhase1Chapters();
+      const fullEx = chapters[chapter.track]?.examples?.find((e) => e.id === ex.id);
+      if (!fullEx) return;
+      h = { ...puzzleHint(fullEx, ply), markers: fullEx.markers || [] };
     } catch {
       return;
     }
@@ -215,23 +221,26 @@ function initExample(ex, idx) {
     locked = true;
     clearLegalMoveHints(board);
     board.disableMoveInput();
-    let data;
+    let fullEx;
+    let moves;
     try {
-      data = await apiJson(
-        `/api/phase1/solution?example_id=${encodeURIComponent(ex.id)}&ply=${ply}`,
-      );
+      const chapters = await loadPhase1Chapters();
+      fullEx = chapters[chapter.track]?.examples?.find((e) => e.id === ex.id);
+      if (!fullEx) throw new Error("unknown Phase 1 example");
+      moves = puzzleSolution(fullEx, ply);
+      await completePhase1Example(chapter.track, ex.id);
     } catch {
       locked = false;
       chessInput.enable();
       return;
     }
-    for (const step of data.moves) {
+    for (const step of moves) {
       await new Promise((r) => setTimeout(r, 340));
       await board.setPosition(step.fen, true);
     }
     solved = true;
     setFb("warn", "Solution shown. Study the pattern arrows and reset to retry anytime.");
-    markCompleted(data.arrows, data.markers, data.explanation);
+    markCompleted(fullEx.arrows || [], fullEx.markers || [], fullEx.explanation || "");
   });
 
   resetBtn?.addEventListener("click", async () => {
