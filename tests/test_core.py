@@ -283,10 +283,12 @@ def test_legacy_pack_migration_is_idempotent(state_dir):
 # ------------------------------------------------------------------ live gameplay, review & stats
 
 
-def test_phase1_example_completion(http):
-    chapters = http.get("/api/content/phase1").json()
+def test_phase1_example_completion(client):
+    # Use the same isolated database for the API write and the repository read.
+    chapters = client.get("/api/content/phase1").json()
     ex = chapters["mate_in_1"]["examples"][0]
-    resp = http.post("/api/commit", json={
+    assert ex["id"] not in progress.phase1_completed_map().get("mate_in_1", set())
+    resp = client.post("/api/commit", json={
         "learn_row": {"chapter_key": "mate_in_1", "example_id": ex["id"], "completed_at": "2026-01-01T00:00:00+00:00"}
     })
     assert resp.status_code == 200
