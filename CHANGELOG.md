@@ -2,6 +2,20 @@
 
 Notable changes to Chess Tactics Player, newest first.
 
+## 2026-12-30
+
+### Progress saves across tabs
+
+- Fixed a bug that could lose mistake recovery progress when the same puzzle
+  was open in the Mistake Notebook and its original pack. Both SQLite and
+  IndexedDB now reject stale saves and ask you to reload.
+- Local puzzle completions now fetch only the current puzzle state and user
+  rating through `/api/outcome-input`. This avoids loading the full training
+  catalog and progress history on each save.
+- Added regression tests for cross-tab recovery, conflict rollback and local
+  save requests. The board layout test now waits for the rating to render.
+  All 98 tests passed.
+
 ## 2026-12-26
 
 ### Single JS gameplay engine & maintainability refactor (`maintainability-updates`)

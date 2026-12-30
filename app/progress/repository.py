@@ -121,7 +121,7 @@ def commit_prepared(conn: sqlite3.Connection, payload: dict) -> dict:
     from fastapi import HTTPException
 
     allowed_keys = {
-        "changes", "puzzle_state", "expected_rating", "rating_after",
+        "changes", "puzzle_state", "expected_state", "expected_rating", "rating_after",
         "rating_delta", "puzzle_rating", "now", "learn_row",
     }
     if not isinstance(payload, dict) or not set(payload) <= allowed_keys:
@@ -139,6 +139,10 @@ def commit_prepared(conn: sqlite3.Connection, payload: dict) -> dict:
             state = _validate_state_record(state_raw)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
+
+        # Missing expectations from older clients can only insert a new puzzle.
+        if get_state(state["puzzle_id"]) != payload.get("expected_state"):
+            raise HTTPException(409, "Progress changed in another tab. Reload to continue.")
 
     expected_rating = payload.get("expected_rating")
     rating_after = payload.get("rating_after")

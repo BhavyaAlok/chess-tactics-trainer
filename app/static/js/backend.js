@@ -8,6 +8,7 @@ import {
   commitPrepared,
   erase,
   openDatabase,
+  readOutcomeInput,
   replaceDatabase,
   snapshot,
 } from "./database.js";
@@ -352,18 +353,9 @@ export async function commitOutcome(puzzle, { changes = [], practice_only = fals
     return { ok: true, recorded: changes.length > 0 };
   }
   const now = nowIso();
-  let old = null;
-  let before = START_RATING;
-  if (isStaticMode()) {
-    await ensureStores("puzzle_state", "meta");
-    old = data.tables.puzzle_state.find((r) => r.puzzle_id === puzzle.id) || null;
-    before = getUserRating(data);
-  } else {
-    const snap = await getTraining(false);
-    old = (snap.tables.puzzle_state || []).find((r) => r.puzzle_id === puzzle.id) || null;
-    const ratingRow = (snap.tables.meta || []).find((r) => r.key === "user_rating");
-    before = ratingRow ? Number.parseInt(ratingRow.value, 10) || START_RATING : START_RATING;
-  }
+  const {state: old, rating: before} = isStaticMode()
+    ? await readOutcomeInput(puzzle.id)
+    : await fetchJson(appUrl("/api/outcome-input?puzzle_id=" + encodeURIComponent(puzzle.id)));
 
   const state = nextPuzzleState(old, puzzle, { clean, elapsed: elapsed_ms, now });
   const firstLifetime = !old && isRated(normalizePack(puzzle.pack));
@@ -374,6 +366,7 @@ export async function commitOutcome(puzzle, { changes = [], practice_only = fals
   const payload = {
     changes,
     puzzle_state: state,
+    expected_state: old,
     expected_rating: firstLifetime ? before : null,
     rating_after: firstLifetime ? after : null,
     rating_delta: firstLifetime ? delta : null,
@@ -391,8 +384,10 @@ export async function commitOutcome(puzzle, { changes = [], practice_only = fals
 
   if (isStaticMode()) {
     const rows = data.tables.puzzle_state;
-    const idx = rows.findIndex((r) => r.puzzle_id === puzzle.id);
-    rows[idx < 0 ? rows.length : idx] = state;
+    if (rows) {
+      const idx = rows.findIndex((r) => r.puzzle_id === puzzle.id);
+      rows[idx < 0 ? rows.length : idx] = state;
+    }
     if (firstLifetime) {
       const m = data.tables.meta.find((r) => r.key === "user_rating");
       if (m) m.value = String(after);

@@ -47,7 +47,7 @@ for the changes and verification results.
 | Deduplicate Python `app/` & converge `scripts/build_static.py` | Done | Shared `sort_key`, `lookup_replacement`, `is_open_mistake`, `_insert_rows`, `views.py` helpers |
 | Consolidate `tactics/` & `scripts/` shared helpers | Done | Added `candidate_pool.py`, `fetch_games_ndjson()`, `analysis.py:_row()` |
 | Internal cleanup (`board3d.js`, `admin_utils.js`, `settings_page.js`, `visualize_hub.js`) | Done | Shared Admin actions, hub templates, analysis rows and browser test helpers |
-| Verify core & browser E2E test suites + static build | Done | **34/34** core, **47** Chromium E2E, and **31-page** static build pass |
+| Verify tests and static build | Done | **32** Python core, **17** JavaScript and **49** Chromium tests passed. The static build produced **31 pages**. |
 
 ## Find your next puzzle
 
@@ -481,9 +481,14 @@ twice.
 - `rating_history`, `meta` and `phase0_learn_progress` preserve Elo, legacy time
   and lesson completions. Run retention never prunes personal bests. Adding or
   replacing puzzles can grow lifetime state.
-- Local SQLite commits a validated move, its outcome, Elo and projected run
-  changes in one transaction. Browser play uses IndexedDB with per-record
-  writes on Pages. A revision mismatch asks the user to reload. Preferences stay
+- Before recording an outcome, the trainer reads the current puzzle state and
+  user rating by key. The local app uses `GET /api/outcome-input?puzzle_id=…`
+  and Pages reads IndexedDB directly.
+- SQLite and IndexedDB check the previous puzzle state, collection revisions
+  and any rating change in the same transaction as the save. If another tab
+  changed the same puzzle, even in a different collection, the trainer rejects
+  the stale save and asks you to reload. The local API returns HTTP 409.
+- Preferences stay
   in `localStorage`. On page exit, the static app also writes one short-lived
   timer delta under `ctp.exit:<basePath>`, applied on next load only if the
   IndexedDB revision has not advanced, then removed (it cannot score a puzzle).
@@ -725,6 +730,10 @@ migration.
 
 ### Verification notes
 
+On 2026-12-30, all **98 tests** passed (32 Python core, 17 JavaScript and
+49 Chromium). Regression tests cover two-tab mistake recovery in both runtimes,
+stale save rejection and local completion without a dashboard fetch.
+
 The 2026-12-26 `uiux-developments` quiet-play & Visualize update passed all
 **79 tests** (**31** core and **48** Chromium browser tests across FastAPI and
 static `/tactics` builds, including quiet-play stacking, Visualize drag/preview
@@ -752,7 +761,7 @@ app/                 FastAPI app, templates, static assets
   templating.py      shared Jinja2 templates & content-hashed asset version
   routes/            HTTP layer, one router per area
     pages.py           home, Phase 2, Phase 3 (3.1–3.3), Visualize, play, review, stats, analysis, settings
-    learner.py         /api content readers (/content/*), atomic /commit, /training, /collections, export, import, reset
+    learner.py         /api content readers (/content/*), /outcome-input, atomic /commit, /training, /collections, export, import, reset
     phase1.py          Phase 1 (1.1–1.3) hub and chapter lesson pages
     admin.py           Admin puzzle browser, swaps, pending, custom FENs, notes
     admin_phase1.py    Admin Phase 1 theory & diagram review/editor

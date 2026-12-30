@@ -30,16 +30,49 @@ def site(request, chromium, static_site, live_server, http):
     base = live_server if local else static_site
     if local:
         http.post("/api/reset", json={"confirm":"RESET"}).raise_for_status()
-    page = chromium.new_page()
+    context = chromium.new_context()
+    page = context.new_page()
     page.set_default_timeout(6500)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("dialog", lambda dialog: dialog.accept())
     yield page, base
-    page.close()
+    context.close()
     if local:
         http.post("/api/reset", json={"confirm":"RESET"}).raise_for_status()
     assert not errors
+
+
+def test_cross_tab_recovery(site):
+    page, base = site
+    other = page.context.new_page()
+    solve = """async clean => {
+      const api = await import(window.CTP.basePath + '/static/js/backend.js');
+      const puzzle = {id:'recovery', pack:'p2_1', track:'fork', rating:1500};
+      return (await api.commitOutcome(puzzle, {clean, elapsed_ms:1234})).state;
+    }"""
+    try:
+        for tab in (page, other):
+            tab.goto(base + "/")
+            tab.evaluate("async () => { await import(window.CTP.basePath + '/static/js/backend.js') }")
+        requests = []
+        page.on("request", lambda request: requests.append(request.url))
+        failed = page.evaluate(solve, False)
+        assert other.evaluate(solve, True)["recovery_count"] == 1
+        assert page.evaluate(solve, True)["recovery_count"] == 2
+        if page.evaluate("Boolean(window.CTP.staticMode)"):
+            assert page.evaluate("""async stale => {
+              const db = await import(window.CTP.basePath + '/static/js/database.js');
+              try {
+                await db.commitPrepared({expected_state: stale, puzzle_state: stale});
+                return false;
+              } catch (e) { return e.message.includes('another tab'); }
+            }""", failed)
+        else:
+            assert any("/api/outcome-input?" in url for url in requests)
+            assert not any("/api/training" in url for url in requests)
+    finally:
+        other.close()
 
 
 def backup(page):

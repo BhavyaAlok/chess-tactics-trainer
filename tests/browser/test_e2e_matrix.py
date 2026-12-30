@@ -319,7 +319,8 @@ def test_quiet_play_layout_menus_rating_and_single_row_next(live_server):
         assert page.locator("#turn-bar #prev-puzzle-btn").is_visible()
         assert page.locator("#turn-bar #skip-btn").is_visible()
         assert page.locator("#turn-bar #next-btn").is_hidden()
-        assert page.locator("#play-rating").is_visible()
+        # The board mounts before the first puzzle's metadata is rendered.
+        page.locator("#play-rating").wait_for(state="visible")
         assert page.locator("#play-rating").inner_text().startswith("Rating ")
         assert page.locator("#play-tag").is_visible()
         assert len(page.locator("#play-tag").inner_text().strip()) > 0

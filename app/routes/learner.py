@@ -14,7 +14,7 @@ from app.deps import require_feature
 from app.domain import packs
 from app.progress.connection import fetch_all, transaction
 from app.progress.portability import collection_rows
-from app.progress.repository import apply_changes, commit_prepared
+from app.progress.repository import apply_changes, commit_prepared, get_state, user_rating
 from app.services import deck, views
 from app.services.deck import training_catalog
 
@@ -31,7 +31,15 @@ def update_collections(changes: list[dict]):
 @router.post("/commit")
 def commit_changes(payload: dict):
     with transaction() as conn:
+        # SQLite otherwise defers the write lock until after the conflict checks.
+        conn.execute("BEGIN IMMEDIATE")
         return commit_prepared(conn, payload)
+
+
+@router.get("/outcome-input")
+def outcome_input(puzzle_id: str):
+    with transaction():
+        return {"state": get_state(puzzle_id), "rating": user_rating()}
 
 
 @router.get("/content/catalog")

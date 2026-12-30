@@ -267,11 +267,26 @@ export function saveExample(row) {
   });
 }
 
-// Pure persistence adapter for prepared mutations (E3, E5): checks both
-// collection revisions and expected_rating without recomputing gameplay or Elo.
+export function readOutcomeInput(id) {
+  return transaction(["puzzle_state", "meta"], "readonly", async table => {
+    const state = await request(table("puzzle_state").get(id));
+    const rating = await request(table("meta").get("user_rating"));
+    return {state: state ?? null, rating: Number(rating?.value || START_RATING)};
+  });
+}
+
+// Puzzle rows contain only scalar fields. Imported rows may have a different key order.
+function sameState(current, expected) {
+  if (!current || !expected) return current === expected;
+  const keys = Object.keys(current);
+  return keys.length === Object.keys(expected).length &&
+    keys.every(key => current[key] === expected[key]);
+}
+
 export async function commitPrepared({
   changes = [],
   puzzle_state = null,
+  expected_state = null,
   expected_rating = null,
   rating_after = null,
   rating_delta = null,
@@ -290,6 +305,11 @@ export async function commitPrepared({
     for (const row of changes) {
       const old = await request(table("collections").get(row.key));
       if ((old?.revision || 0) !== row.revision)
+        throw Error("Progress changed in another tab. Reload to continue.");
+    }
+    if (puzzle_state) {
+      const current = await request(table("puzzle_state").get(puzzle_state.puzzle_id));
+      if (!sameState(current ?? null, expected_state))
         throw Error("Progress changed in another tab. Reload to continue.");
     }
     if (hasRating) {

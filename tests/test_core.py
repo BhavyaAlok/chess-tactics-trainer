@@ -50,6 +50,7 @@ def _commit_state(client, puzzle_id: str, pack: str, *, track=None, status="solv
                   rating_before=None, rating_after=None, rating_delta=None, puzzle_rating=None):
     now = "2026-01-01T00:00:00+00:00"
     payload = {
+        "expected_state": client.get("/api/outcome-input", params={"puzzle_id": puzzle_id}).json()["state"],
         "puzzle_state": {
             "puzzle_id": puzzle_id,
             "pack": pack,
@@ -608,6 +609,17 @@ def test_content_endpoints_and_prepared_commit_conflicts(http):
     })
     assert conflict.status_code == 409
     # Verify rollback: other_col was NOT inserted.
+    url = "/api/outcome-input?puzzle_id=e_test_1"
+    assert http.get(url).json() == {"state": good_state, "rating": 1501}
+    replay = {**good_state, "latest_time_ms": 2000}
+    update = {"expected_state": good_state, "puzzle_state": replay}
+    assert http.post("/api/commit", json=update).status_code == 200
+    for stale in (None, good_state):
+        conflict = http.post("/api/commit", json={
+            "changes": [other_col], "expected_state": stale, "puzzle_state": good_state,
+        })
+        assert conflict.status_code == 409
+    assert http.get(url).json()["state"] == replay
     keys = [c["key"] for c in http.get("/api/collections").json()]
     assert "p3_2:1" not in keys
 
