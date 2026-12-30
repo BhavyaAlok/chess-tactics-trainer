@@ -13,10 +13,6 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-# Pre-alignment is off by default in features.toml; enable it for the core suite
-# so both enabled and disabled paths can be checked cleanly.
-os.environ.setdefault("CTART_FEATURES", "prealignment")
-
 from app import progress  # noqa: E402
 from app.content import admin_state
 from app.content.store import store
@@ -77,7 +73,7 @@ def live_server(tmp_path_factory):
         "CTART_PROGRESS_DB": str(state_dir / "progress.db"),
         "CTART_ADMIN_STATE": str(state_dir / "admin.json"),
         "ENABLE_ADMIN": "true",
-        "CTART_FEATURES": os.environ["CTART_FEATURES"] + ",visualize",
+        "CTART_FEATURES": "visualize",
     }
     log_path = state_dir / "server.log"
     with log_path.open("wb") as log:

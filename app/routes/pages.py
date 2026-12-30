@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app import features, progress
+from app import features
 from app.content.store import store
 from app.deps import require_feature
 from app.domain import packs
@@ -13,16 +13,6 @@ from app.templating import render
 from tactics.analysis import build_report as build_category_analysis
 
 router = APIRouter()
-
-PHASE3_PACK_BY_SUB = {
-    1: packs.P3_1,
-    2: packs.P3_2,
-    3: packs.P3_3,
-}
-
-
-def _dashboard(request: Request) -> dict:
-    return progress.dashboard(request.app.state.pack_totals)
 
 
 def _play_nav(pack: str | None) -> str:
@@ -39,32 +29,22 @@ def _play_nav(pack: str | None) -> str:
 
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
-    dash = _dashboard(request)
-    cards = views.home_cards(dash, request.app.state.phase1_totals)
-    return render(request, "home.html", d=dash, cards=cards, active="home")
-
-
-VISUALIZE_STAGE_TITLES = {
-    0: "Trial",
-    1: "Elementary",
-    2: "Advanced",
-}
+    return render(request, "home.html", active="home")
 
 
 @router.get("/visualize", response_class=HTMLResponse,
-            dependencies=[Depends(require_feature("visualize"))])
+            dependencies=[Depends(require_feature(features.VISUALIZE))])
 def visualize_hub(request: Request):
     return render(
         request,
         "visualize_hub.html",
         active="visualize",
-        d=_dashboard(request),
         overview=views.visualize_overview(),
     )
 
 
 @router.get("/visualize/play", response_class=HTMLResponse,
-            dependencies=[Depends(require_feature("visualize"))])
+            dependencies=[Depends(require_feature(features.VISUALIZE))])
 def visualize_play(
     request: Request,
     pack: str = "pv_0",
@@ -78,38 +58,24 @@ def visualize_play(
         request,
         "visualize.html",
         active="visualize",
-        d=_dashboard(request),
         payload=payload,
         examples=payload["items"],
     )
 
 
 @router.get("/visualize/{sub}", response_class=HTMLResponse,
-            dependencies=[Depends(require_feature("visualize"))])
+            dependencies=[Depends(require_feature(features.VISUALIZE))])
 def visualize_stage(request: Request, sub: int):
-    stage_title = VISUALIZE_STAGE_TITLES.get(sub)
+    stage_title = packs.VISUALIZE_STAGE_TITLES.get(sub)
     if stage_title is None:
         raise HTTPException(404, "unknown Visualize stage")
     return render(
         request,
         "visualize_stage.html",
         active="visualize",
-        d=_dashboard(request),
         sub=sub,
         stage_title=stage_title,
         overview=views.visualize_overview(),
-    )
-
-
-@router.get(
-    "/prealignment",
-    response_class=HTMLResponse,
-    dependencies=[Depends(require_feature(features.PREALIGNMENT))],
-)
-def prealignment(request: Request):
-    overview = views.prealignment_overview(progress.all_states())
-    return render(
-        request, "prealignment.html", d=_dashboard(request), active="pre", **overview
     )
 
 
@@ -120,43 +86,28 @@ def legacy_part1_redirect():
 
 @router.get("/phase2", response_class=HTMLResponse)
 def phase2(request: Request):
-    dash = _dashboard(request)
-    tracks, merged = views.phase2_overview(
-        dash, request.app.state.track_meta, request.app.state.pack_totals[packs.P2_1]
-    )
-    return render(
-        request,
-        "phase2.html",
-        d=dash,
-        tracks=tracks,
-        merged=merged,
-        meta=store.meta(packs.P2_1),
-        active="phase2",
-    )
+    return render(request, "hub.html", active="phase2", hub=views.HUBS["phase2"])
 
 
 @router.get("/phase3", response_class=HTMLResponse)
 def phase3(request: Request):
-    dash = _dashboard(request)
     return render(
         request,
         "phase3.html",
-        d=dash,
-        sections=views.phase3_overview(dash),
+        sections=views.phase3_overview(),
         active="phase3",
     )
 
 
 @router.get("/phase3/{sub}", response_class=HTMLResponse)
 def phase3_sub(request: Request, sub: int):
-    pack = PHASE3_PACK_BY_SUB.get(sub)
+    pack = packs.PHASE3_PACK_BY_SUB.get(sub)
     if not pack or pack not in store.packs:
         raise HTTPException(404, "unknown Phase 3 section")
-    overview = views.phase3_section_sets(pack, progress.all_states())
+    overview = views.phase3_section_sets(pack)
     return render(
         request,
         "phase3_sets.html",
-        d=_dashboard(request),
         sub=sub,
         active="phase3",
         **overview,
@@ -175,6 +126,7 @@ def play(
 ):
     norm_pack = packs.normalize_pack(pack)
     title, subtitle, set_no = deck.heading(mode, norm_pack, track, set_no)
+    badge_tone, badge_text = packs.pack_badge(norm_pack, set_no, mode)
     return render(
         request,
         "play.html",
@@ -186,6 +138,9 @@ def play(
         filter=filter,
         start=start or "",
         set_no=set_no or "",
+        back_url=packs.pack_back_url(norm_pack),
+        badge_tone=badge_tone,
+        badge_text=badge_text,
         track_labels=views.track_labels(),
         active=_play_nav(norm_pack),
     )
@@ -193,20 +148,12 @@ def play(
 
 @router.get("/review", response_class=HTMLResponse)
 def review(request: Request):
-    return render(request, "review.html", d=_dashboard(request), active="review")
+    return render(request, "hub.html", active="review", hub=views.HUBS["review"])
 
 
 @router.get("/stats", response_class=HTMLResponse)
 def stats(request: Request):
-    return render(
-        request,
-        "stats.html",
-        d=_dashboard(request),
-        labels=views.track_labels(),
-        track_totals={t["key"]: t["count"] for t in store.track_labels()},
-        manifest=store.manifest,
-        active="stats",
-    )
+    return render(request, "hub.html", active="stats", hub=views.HUBS["stats"])
 
 
 @router.get("/analysis", response_class=HTMLResponse)
@@ -219,10 +166,4 @@ def category_analysis(request: Request):
 
 @router.get("/settings", response_class=HTMLResponse)
 def settings(request: Request):
-    return render(
-        request,
-        "settings.html",
-        d=_dashboard(request),
-        manifest=store.manifest,
-        active="settings",
-    )
+    return render(request, "settings.html", manifest=store.manifest, active="settings")

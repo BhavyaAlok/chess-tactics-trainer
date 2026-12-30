@@ -1,8 +1,8 @@
 """Build Phase V (Visualize) packs and verified Lichess lead-in histories.
 
 Produces:
-- data/packs/phase_v_0.json  (50 puzzles: 10 themes x 5, 1000-1500, depths 0,1,2,2,3)
-- data/packs/phase_v_1.json  (324 puzzles: 9 bands x 4 sets x 9, 1200-2100, depths 0..8)
+- data/packs/phase_v_0.json  (50 puzzles: 10 themes x 5, 1000-1500, depths 1,1,2,2,3)
+- data/packs/phase_v_1.json  (324 puzzles: 9 bands x 4 sets x 9, 1200-2100, depths 1..7)
 - data/visualize_phase_v.json (verified 3-ply/8-ply game lead-ins keyed by puzzle ID)
 """
 from __future__ import annotations
@@ -11,11 +11,8 @@ import argparse
 import json
 import random
 import sqlite3
-from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 
 import chess
 
@@ -27,7 +24,6 @@ from tactics.config import (
     PHASE1_LEARN_FILE,
     PHASE1_PACK_FILES,
     PHASE_V_SEED,
-    PREALIGNMENT_PACK_FILE,
     PV_0_FILE,
     PV_0_PLIES,
     PV_0_RATING_HI,
@@ -43,27 +39,12 @@ from tactics.config import (
     STRICT_QUALITY,
 )
 from tactics.lichess import normalize_fen
-from tactics.visualize import extract_history, reference
+from tactics.candidate_pool import load_themes, open_candidates_ro, reserved_from_packs, track_matches
+from tactics.visualize import extract_history, fetch_games_ndjson, reference
 
 
 def _reserved() -> tuple[set[str], set[str]]:
-    ids: set[str] = set()
-    fens: set[str] = set()
-
-    def take(entry: dict) -> None:
-        ids.add(entry["id"])
-        fens.add(normalize_fen(entry["start_fen"]))
-
-    for path in (*PACK_FILES.values(), *PHASE1_PACK_FILES.values(), PREALIGNMENT_PACK_FILE):
-        if not path.exists():
-            continue
-        for entry in json.loads(path.read_text(encoding="utf-8")).get("puzzles", []):
-            take(entry)
-    if PHASE1_LEARN_FILE.exists():
-        for chapter in json.loads(PHASE1_LEARN_FILE.read_text(encoding="utf-8")).get("chapters", []):
-            for ex in chapter.get("examples", []):
-                take(ex)
-    return ids, fens
+    return reserved_from_packs((*PACK_FILES.values(), *PHASE1_PACK_FILES.values(), PHASE1_LEARN_FILE))
 
 
 def _parse_ply(game_url: str) -> tuple[str, int] | None:
@@ -76,10 +57,7 @@ def _parse_ply(game_url: str) -> tuple[str, int] | None:
 
 
 def _load_candidates(conn: sqlite3.Connection, reserved_ids: set[str], reserved_fens: set[str]) -> list[dict]:
-    themes_by_id: dict[str, list[str]] = defaultdict(list)
-    for cid, theme in conn.execute("SELECT candidate_id, theme FROM candidate_themes"):
-        themes_by_id[cid].append(theme)
-
+    themes_by_id = load_themes(conn)
     rows = conn.execute(
         """
         SELECT id, fen, start_fen, moves, solver_moves, rating, rd, popularity, plays, game_url
@@ -123,43 +101,13 @@ def _load_candidates(conn: sqlite3.Connection, reserved_ids: set[str], reserved_
             "themes": themes,
             "theme_set": set(themes),
             "side_to_move": "white" if chess.Board(start_fen).turn == chess.WHITE else "black",
-            "strict": (
-                pop >= STRICT_QUALITY.min_popularity
-                and plays >= STRICT_QUALITY.min_plays
-                and rd <= STRICT_QUALITY.max_rd
-            ),
+            "strict": STRICT_QUALITY.accepts(pop, plays, rd),
         })
     return out
 
 
-def _matches_track(cand: dict, track_key: str) -> bool:
-    track = PART1_TRACK_BY_KEY[track_key]
-    ts = cand["theme_set"]
-    return all(t in ts for t in track.themes) if track.match == "all" else any(t in ts for t in track.themes)
-
-
 def _fetch_games(game_ids: list[str], batch_size: int = 200) -> dict[str, dict]:
-    games: dict[str, dict] = {}
-    unique = list(dict.fromkeys(game_ids))
-    for i in range(0, len(unique), batch_size):
-        chunk = unique[i:i + batch_size]
-        req = Request(
-            "https://lichess.org/api/games/export/_ids",
-            data=",".join(chunk).encode("ascii"),
-            headers={"Accept": "application/x-ndjson", "Content-Type": "text/plain"},
-        )
-        try:
-            with urlopen(req, timeout=90) as resp:
-                raw = resp.read()
-        except HTTPError as exc:
-            print(f"WARN: Lichess export batch {i // batch_size + 1} failed: HTTP {exc.code}")
-            continue
-        for line in raw.splitlines():
-            if line.strip():
-                g = json.loads(line)
-                games[g["id"]] = g
-        print(f"Fetched {len(games)} / {len(unique)} games")
-    return games
+    return fetch_games_ndjson(game_ids, batch_size=batch_size, log=True)
 
 
 def _pick_and_verify(
@@ -255,7 +203,7 @@ def main() -> None:
     reserved_ids, reserved_fens = _reserved()
     print(f"Reserved existing puzzles: {len(reserved_ids)} IDs, {len(reserved_fens)} FENs")
 
-    conn = sqlite3.connect(CANDIDATES_DB)
+    conn = open_candidates_ro(CANDIDATES_DB)
     try:
         candidates = _load_candidates(conn, reserved_ids, reserved_fens)
     finally:
@@ -274,11 +222,15 @@ def main() -> None:
     used_fens = set(reserved_fens)
     histories: dict[str, dict] = {}
 
-    # V.0: First 10 tracks x 5 puzzles, rating 1000-1500, depths (0, 1, 2, 2, 3)
+    # V.0 groups puzzles by track.
     pv0_entries: list[dict] = []
     # Process scarcer tracks first so abundant themes don't starve rare ones.
     v0_pools = {
-        tk: [c for c in candidates if PV_0_RATING_LO <= c["rating"] <= PV_0_RATING_HI and _matches_track(c, tk)]
+        tk: [
+            c for c in candidates
+            if PV_0_RATING_LO <= c["rating"] <= PV_0_RATING_HI
+            and track_matches(PART1_TRACK_BY_KEY[tk], c["theme_set"])
+        ]
         for tk in PV_0_TRACKS
     }
     picked_by_track: dict[str, list[tuple[dict, dict]]] = {}
@@ -304,12 +256,13 @@ def main() -> None:
                 )
             )
 
-    # V.1: 9 bands x 4 sets x 9 puzzles, shuffled within each set, depths 0..8
+    # V.1 shuffles puzzles within each set.
     pv1_entries: list[dict] = []
     set_index = 0
     for lo, hi in PV_1_BANDS:
-        upper_ok = (lambda r, h=hi: r <= h) if hi == PV_1_BANDS[-1][1] else (lambda r, h=hi: r < h)
-        band_pool = [c for c in candidates if c["ply"] >= 8 and lo <= c["rating"] and upper_ok(c["rating"])]
+        # Adjacent bands share an endpoint. Only the last includes its upper bound.
+        upper = hi if hi == PV_1_BANDS[-1][1] else hi - 1
+        band_pool = [c for c in candidates if c["ply"] >= 8 and lo <= c["rating"] <= upper]
         ranked = _rank_pool(band_pool, rng, prefer_categorized=True)
         need = PV_1_SETS_PER_BAND * PV_1_SET_SIZE
         chosen = _pick_and_verify(ranked, need, 8, used_ids, used_fens, games, offline_only=args.offline)

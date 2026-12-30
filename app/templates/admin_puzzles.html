@@ -96,7 +96,7 @@
             <a class="mono" href="/admin/puzzle/{{ e.id }}?back={{ current_url | urlencode }}">{{ e.id }}</a>
             {% if row.swapped %}<div class="tiny muted">slot <a class="mono" href="/admin/puzzle/{{ row.slot_id }}?back={{ current_url | urlencode }}">{{ row.slot_id }}</a></div>{% endif %}
           </td>
-          <td><span class="badge {% if row.pack == 'p2_1' %}green{% elif row.pack in ('p3_1', 'p3_2', 'p1_tagged') %}blue{% else %}purple{% endif %}">{{ row.pack | upper }}</span></td>
+          <td><span class="badge {{ pack_badge(row.pack)[0] }}">{{ row.pack | upper }}</span></td>
           <td class="small">{{ e.track or '—' }}</td>
           <td class="num">{{ e.rating }}</td>
           <td>

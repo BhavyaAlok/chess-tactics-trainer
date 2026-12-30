@@ -2,7 +2,28 @@
 
 Notable changes to Chess Tactics Player, newest first.
 
+## 2026-12-30
+
+### Progress saves across tabs
+
+- Fixed a bug that could lose mistake recovery progress when the same puzzle
+  was open in the Mistake Notebook and its original pack. Both SQLite and
+  IndexedDB now reject stale saves and ask you to reload.
+- Local puzzle completions now fetch only the current puzzle state and user
+  rating through `/api/outcome-input`. This avoids loading the full training
+  catalog and progress history on each save.
+- Added regression tests for cross-tab recovery, conflict rollback and local
+  save requests. The board layout test now waits for the rating to render.
+  All 98 tests passed.
+
 ## 2026-12-26
+
+### Single JS gameplay engine & maintainability refactor (`maintainability-updates`)
+
+- **JavaScript is now the sole gameplay engine** in both the local FastAPI app and static GitHub Pages (`app/static/js/engine.js`), eliminating duplicate chess rules, simulated HTTP routing (`staticRequest`), and legacy Python gameplay routes (`app/routes/puzzles.py`, `app/services/completion.py`, `app/domain/public.py`, `/api/phase1/{attempt,hint,solution}`).
+- **Defect fixes:** isolated per-visit save state (`B01`), fixed Visualize timer loss/freeze on tab hide via shared `createActiveClock()` (`B02`), hardened backup import validation in both runtimes (`B03`, `E6`), canonicalized set numbers and full cycle completion checks (`B04`), added persistent error/retry UI on Visualize load failure (`B05`), flushed active time on navigation (`B06`), and verified zero reachable Elo `.5` rounding differences (`B07`).
+- **Storage & catalog contract:** added `/api/content/*` readers and atomic `POST /api/commit` / `commitPrepared()` with collection revision + `expected_rating` compare-and-swap (`409` on conflict); slimmed static `data/meta.json` from `47,898 B` → `4,714 B` (`-90.2%`) with SHA-256 catalog versioning; removed hardcoded set counts (`123`/`180`/`36`) and dead Python helpers (`home_cards`, `phase2_overview`, `phase1_summary`, `dashboard`, `summarize_states`, `record_completion`, `build_deck`, `pre_index`).
+- **3D & CI:** consolidated `disposeObject3D()`/`disposeGroup()` in `board3d.js` (fixing stale `previewArrowMesh` and missing group disposal on `destroy()`), added zero-dependency Node unit test suite `tests/js/core.test.mjs`, and wired it into `.github/workflows/tests.yml`.
 
 ### Walnut 3D bishop vs. pawn readability tweak (`dev`)
 

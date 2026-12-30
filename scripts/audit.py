@@ -15,6 +15,9 @@ from tactics.config import (
 )
 
 
+MIXED_PACKS = (("part2", "Mixed Ladder"), ("part3", "Final Practice Test"))
+
+
 def _fmt_range(lo, hi) -> str:
     return f"{lo}–{hi}" if lo is not None and hi is not None else "—"
 
@@ -55,7 +58,7 @@ def main() -> int:
     lines.append(f"- After FEN dedupe: {report['deduped_pool']:,}\n")
     lines.append(f"- Build seed: {report['seed']}\n\n")
 
-    lines.append("## Part 1 tracks\n\n")
+    lines.append("## Thematic Practice tracks\n\n")
     lines.append("| Track | Requested | Selected | Actual range | Quality | Sub-buckets | Filled | Notes |\n")
     lines.append("|---|---:|---:|---|---|---|---:|---|\n")
     for t in report["part1"]["tracks"]:
@@ -67,12 +70,12 @@ def main() -> int:
             f"{subs} | {t['filled']} | {notes} |\n"
         )
     lines.append(
-        f"\nPart 1 total: **{report['part1']['count']}** "
+        f"\nThematic Practice total: **{report['part1']['count']}** "
         f"({_fmt_range(report['part1']['min_rating'], report['part1']['max_rating'])})\n\n"
     )
 
-    lines.append("## Part 2 and Part 3\n\n")
-    for key, label in (("part2", "Part 2 — mixed ladder"), ("part3", "Part 3 — shuffled test")):
+    lines.append("## Mixed Ladder and Final Practice Test\n\n")
+    for key, label in MIXED_PACKS:
         p = report[key]
         lines.append(
             f"- **{label}**: {p['count']} puzzles, {_fmt_range(p['min_rating'], p['max_rating'])}, "
@@ -86,13 +89,12 @@ def main() -> int:
     lines.append(
         "- The pool is a strict uniform 100k sample. High-rating tails may be thinner than the full DB.\n"
         "- Ratings are relaxed before counts are reduced, per project decision.\n"
-        "- Lichess has no native overloading or stalemate tag; those tracks use the closest available motifs.\n"
     )
 
     AUDIT_MD.write_text("".join(lines), encoding="utf-8")
 
     # Console summary
-    print("\nPart 1")
+    print("\nThematic Practice")
     print(f"{'Track':28} {'Req':>4} {'Sel':>4}  {'Range':>9}  {'Quality':>8}  Sub-buckets")
     for t in report["part1"]["tracks"]:
         subs = ", ".join(f"{k}={v}" for k, v in t["sub_buckets"].items()) or "-"
@@ -100,8 +102,8 @@ def main() -> int:
             f"{t['label'][:28]:28} {t['requested']:>4} {t['selected']:>4}  "
             f"{_fmt_range(t['min_rating'], t['max_rating']):>9}  {t['quality']:>8}  {subs}"
         )
-    print(f"Part 1 total: {report['part1']['count']}")
-    for key, label in (("part2", "Part 2"), ("part3", "Part 3")):
+    print(f"Thematic Practice total: {report['part1']['count']}")
+    for key, label in MIXED_PACKS:
         p = report[key]
         print(
             f"{label}: {p['count']} puzzles, {_fmt_range(p['min_rating'], p['max_rating'])}, "

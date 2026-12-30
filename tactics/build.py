@@ -7,7 +7,12 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .candidate_pool import reserved_from_packs
 from .config import (
+    PACK_FILES,
+    PHASE1_LEARN_FILE,
+    PHASE1_PACK_FILES,
+    PHASE_V_PACK_FILES,
     MAX_ANY_SOLVER_MOVES,
     MAX_RATING,
     MIN_RATING,
@@ -15,7 +20,6 @@ from .config import (
     PART1_MAX_SOLVER_MOVES,
     PART1_TOTAL,
     PART1_TRACKS,
-    PART1_TRACK_BY_KEY,
     PART2_COUNT,
     PART2_HI,
     PART2_LO,
@@ -24,7 +28,6 @@ from .config import (
     PART3_HI,
     PART3_LO,
     PART3_MAX_SOLVER_MOVES,
-    TACTICAL_THEMES,
 )
 from .lichess import parse_puzzle
 from .models import Puzzle, Selected, TrackReport
@@ -92,7 +95,7 @@ def _merge_curriculum(part1: list[Selected]) -> None:
 def _fill_part1_deficit(
     pool: Pool, part1: list[Selected], need: int
 ) -> int:
-    """Last-resort Part 1 fill. Keeps the requested 1,100 count."""
+    """Last-resort Part 1 fill. Keeps the requested count."""
     if need <= 0:
         return 0
     preferred = ("fork", "mateIn2", "deflection", "pin", "skewer")
@@ -196,22 +199,28 @@ def _part1_report_dict(part1: list[Selected], reports: list[TrackReport]) -> dic
     }
 
 
-def build_part1_only(
-    puzzles: list[Puzzle],
-    *,
-    reserved_ids: set[str],
-    reserved_fens: set[str],
-) -> tuple[list[Selected], list[TrackReport], dict]:
-    """Rebuild Part 1 while excluding puzzles already committed to Parts 2 & 3."""
+def _selection_pool(puzzles: list[Puzzle], *, practice_only: bool = False) -> Pool:
+    """Audit and build against the same positions, excluding packs we preserve."""
     pool = Pool(dedupe_fens(puzzles))
-    pool.used_ids.update(reserved_ids)
-    pool.used_fens.update(reserved_fens)
+    pool.used_ids, pool.used_fens = reserved_from_packs((
+        PHASE1_LEARN_FILE, *PHASE1_PACK_FILES.values(), PACK_FILES["p3_1"], *PHASE_V_PACK_FILES.values()
+    ))
+    if practice_only:
+        ids, fens = reserved_from_packs((PACK_FILES["p3_2"], PACK_FILES["p3_3"]), required=True)
+        pool.used_ids.update(ids)
+        pool.used_fens.update(fens)
+    return pool
+
+
+def build_part1_only(puzzles: list[Puzzle]) -> tuple[list[Selected], list[TrackReport], dict]:
+    """Rebuild Thematic Practice while preserving all other packs."""
+    pool = _selection_pool(puzzles, practice_only=True)
     part1, reports = _select_part1(pool)
     return part1, reports, _part1_report_dict(part1, reports)
 
 
 def build_all(puzzles: list[Puzzle], seed: int) -> BuildResult:
-    pool = Pool(dedupe_fens(puzzles))
+    pool = _selection_pool(puzzles)
     part1, reports = _select_part1(pool)
 
     # Build the test before the mixed ladder so the scarce high-rating tail

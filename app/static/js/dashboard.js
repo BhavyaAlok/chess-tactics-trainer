@@ -1,5 +1,5 @@
-import {apiJson, appUrl, setLabel} from "./backend.js";
-import {PACK_CODES} from "./packs.js";
+import {appUrl, getTraining, saveCollections, setLabel} from "./backend.js";
+import {PACK_CODES, PACK_TITLES, PHASE1_PACKS, PHASE3_PACKS, START_RATING, isPhaseV} from "./packs.js";
 import {fresh, packProgress, startPack, perCorrect, bests, runSummary, combine,
   accuracy, outcomes, groupSetsByRange} from "./runs.js";
 
@@ -8,11 +8,9 @@ const page = document.body.dataset.page;
 const root = $("training-view");
 const params = new URLSearchParams(location.search);
 const codes = PACK_CODES;
-const names = {p1_tagged:"Tagged practice", p1_mixed:"Untagged practice", p2_1:"Thematic practice",
-  p3_1:"Daily Mixed Sets", p3_2:"Mixed Ladder", p3_3:"Final Practice Test", pre:"Pre-alignment",
-  pv_0:"Visualize trial", pv_1:"Visualize elementary"};
-const mixed = ["p3_1","p3_2","p3_3"];
-const phases = [["p1_tagged","p1_mixed"], ["p2_1"], mixed];
+const names = PACK_TITLES;
+const mixed = PHASE3_PACKS;
+const phases = [PHASE1_PACKS, ["p2_1"], mixed];
 const phaseNames = ["Learning","Practice","Apply the Concepts"];
 const pct = n => n == null ? "—" : Math.round(n*100)+"%";
 const rate = r => pct(accuracy(r));
@@ -94,7 +92,7 @@ function home() {
   const rows = [];
   for (const {key,data} of runs) {
     const [pack,part] = key.split(":");
-    if (!data.active || seen.has(pack) || pack==="pre" || (mixed.includes(pack) && !part)) continue;
+    if (!data.active || seen.has(pack) || (mixed.includes(pack) && !part)) continue;
     const r = runSummary(data);
     const first = !rows.length;
     rows.push(`<div class="tr-row tr-resume${first?' tr-recent':''}">
@@ -124,7 +122,7 @@ function home() {
 
 async function save(changes,hash) {
   try {
-    await apiJson("/api/collections",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(changes)});
+    await saveCollections(changes);
     if (hash) location.hash = hash;
     location.reload();
   } catch(error) {
@@ -275,7 +273,7 @@ function applyPage(pack,detail=false) {
 
 function notebook(by=0) {
   const pack = params.get("pack"), track = params.get("track");
-  const isV = p => p === "pv_0" || p === "pv_1";
+  const isV = isPhaseV;
   const rows = filtered(pack,track).filter(r=>r.times_failed);
   const mistakes = rows.filter(open);
   const drillable = mistakes.filter(r=>!isV(r.pack));
@@ -358,7 +356,7 @@ function motifs() {
 }
 
 function eloChart() {
-  const values = [1500,...tables.rating_history.map(r=>Number(r.rating))];
+  const values = [START_RATING,...tables.rating_history.map(r=>Number(r.rating))];
   const lo = Math.min(...values), hi = Math.max(...values);
   if (values.length===1) return small("No rated puzzles yet.");
   const points = values.map((v,i)=>[300*i/(values.length-1),58-54*(v-lo)/(hi-lo||1)].join(","));
@@ -382,7 +380,7 @@ function overview() {
   const total = sum(Object.values(catalog.totals))+lessons.total;
   const current = outcomes(states);
   const cards = [
-    ["Puzzle Elo",rating.toLocaleString("en-US"),signed(rating-1500)+" since start"],
+    ["Puzzle Elo",rating.toLocaleString("en-US"),signed(rating-START_RATING)+" since start"],
     ["Coverage",pct((states.length+lessons.done)/total),(states.length+lessons.done).toLocaleString("en-US")+" / "+total.toLocaleString("en-US")+" covered"],
     ["Clean rate",rate(current),rate(outcomes(states,true))+" first try"],
     ["Avg / correct",speed(current),delta==null?"Latest clean solves":"Repeat runs "+signed(Number(delta.toFixed(1)))+"s vs run 1"],
@@ -449,32 +447,14 @@ function stats() {
   $("tr-content").innerHTML = html;
 }
 
-async function prealignment() {
-  const rows = await apiJson("/api/collections");
-  const items = [...document.querySelectorAll("[data-pre-set]")];
-  let next;
-  for (const a of items) {
-    const d = rows.find(r=>r.key==="pre:"+a.dataset.preSet)?.data;
-    if (!d?.count) next ||= a;
-    if (d?.active || d?.count) a.insertAdjacentHTML("beforeend",strip(Number(d.count),runSummary(d)));
-  }
-  if (next) {
-    $("pre-merged-cta").href = next.href;
-    $("pre-merged-cta").textContent = "Open set "+next.dataset.preSet;
-  }
-}
-
 async function boot() {
-  if (!root) {
-    if (document.querySelector("[data-pre-set]")) await prealignment();
-    return;
-  }
-  ({catalog,tables} = await apiJson("/api/training"+(page==="stats"?"?history=1":"")));
+  if (!root) return;
+  ({catalog,tables} = await getTraining(page==="stats"));
   states = tables.puzzle_state.filter(s=>Object.hasOwn(catalog.puzzles,s.puzzle_id) && Object.hasOwn(catalog.totals,s.pack)).map(s=>{
     const [rating,motif] = catalog.puzzles[s.puzzle_id];
     return {...s,rating,motif};
   });
-  rating = Number(tables.meta.find(r=>r.key==="user_rating")?.value||1500);
+  rating = Number(tables.meta.find(r=>r.key==="user_rating")?.value||START_RATING);
   runs = tables.collections.filter(({key})=>{
     const [pack,part] = key.split(":");
     if (!Object.hasOwn(catalog.totals,pack) || key.split(":").length>2) return false;

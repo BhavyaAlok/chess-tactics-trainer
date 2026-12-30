@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_vdemo.html" import vdemo_block %}
 {% block title %}Visualize{% endblock %}
 {% block content %}
 <div class="training" id="visualize-hub">
@@ -45,8 +46,7 @@
 
   <details id="v-howto" class="tr-trial">
     <summary>How to visualize <span class="small muted">interactive 2-ply Mate in 2 tutorial</span></summary>
-    <p class="vdemo-lead">Left board shows the <strong>actual</strong> position. Follow the glowing yellow target on the <strong>right</strong> (frozen) board — in real puzzles there are no helper dots!</p>
-    <div id="v-hub-demo"></div>
+    {{ vdemo_block('v-hub-demo') }}
   </details>
 </div>
 <script id="visualize-totals" type="application/json">{{ overview.totals_map | default({}) | tojson }}</script>

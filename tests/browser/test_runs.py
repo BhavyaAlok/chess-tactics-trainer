@@ -1,11 +1,9 @@
 """Play the same flows with real Chromium against SQLite and a subpath Pages build."""
-import http.server
 import json
-import threading
 
 import pytest
 
-from scripts.build_static import build_static
+from tests.browser._helpers import serve_static
 
 pytestmark = pytest.mark.browser
 
@@ -13,28 +11,8 @@ pytestmark = pytest.mark.browser
 @pytest.fixture(scope="module")
 def static_site(tmp_path_factory):
     root = tmp_path_factory.mktemp("pages")
-    # Match live_server's clean admin state so private swaps cannot change the pools.
-    from app.content import admin_state
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(admin_state, "PATH", root / "admin.json")
-        patch.setattr(admin_state, "_state", None)
-        build_static(root / "tactics", base_path="/tactics")
-
-    class Handler(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, directory=str(root), **kwargs)
-
-        def log_message(self, *args):
-            pass
-
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}/tactics"
-        finally:
-            server.shutdown()
-            thread.join()
+    with serve_static(root) as base:
+        yield base
 
 
 @pytest.fixture(scope="module")
@@ -52,23 +30,56 @@ def site(request, chromium, static_site, live_server, http):
     base = live_server if local else static_site
     if local:
         http.post("/api/reset", json={"confirm":"RESET"}).raise_for_status()
-    page = chromium.new_page()
+    context = chromium.new_context()
+    page = context.new_page()
     page.set_default_timeout(6500)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("dialog", lambda dialog: dialog.accept())
     yield page, base
-    page.close()
+    context.close()
     if local:
         http.post("/api/reset", json={"confirm":"RESET"}).raise_for_status()
     assert not errors
+
+
+def test_cross_tab_recovery(site):
+    page, base = site
+    other = page.context.new_page()
+    solve = """async clean => {
+      const api = await import(window.CTP.basePath + '/static/js/backend.js');
+      const puzzle = {id:'recovery', pack:'p2_1', track:'fork', rating:1500};
+      return (await api.commitOutcome(puzzle, {clean, elapsed_ms:1234})).state;
+    }"""
+    try:
+        for tab in (page, other):
+            tab.goto(base + "/")
+            tab.evaluate("async () => { await import(window.CTP.basePath + '/static/js/backend.js') }")
+        requests = []
+        page.on("request", lambda request: requests.append(request.url))
+        failed = page.evaluate(solve, False)
+        assert other.evaluate(solve, True)["recovery_count"] == 1
+        assert page.evaluate(solve, True)["recovery_count"] == 2
+        if page.evaluate("Boolean(window.CTP.staticMode)"):
+            assert page.evaluate("""async stale => {
+              const db = await import(window.CTP.basePath + '/static/js/database.js');
+              try {
+                await db.commitPrepared({expected_state: stale, puzzle_state: stale});
+                return false;
+              } catch (e) { return e.message.includes('another tab'); }
+            }""", failed)
+        else:
+            assert any("/api/outcome-input?" in url for url in requests)
+            assert not any("/api/training" in url for url in requests)
+    finally:
+        other.close()
 
 
 def backup(page):
     # Use the same versioned adapter as Settings, without opening another trainer tab.
     return page.evaluate("""async () => {
       const api = await import(window.CTP.basePath + '/static/js/backend.js');
-      return api.apiJson('/api/export');
+      return api.exportProgress();
     }""")
 
 
@@ -188,7 +199,8 @@ def test_indexeddb_migration_and_exchange(chromium, static_site, http):
     page.set_default_timeout(8000)
     page.on("dialog", lambda dialog: dialog.accept())
     page.goto(static_site+"/data/meta.json")
-    pid = http.get("/api/deck?pack=p2_1&track=fork").json()["items"][0]["id"]
+    entries = http.get("/api/content/pack/p2_1").json()["entries"]
+    pid = sorted([e for e in entries if e.get("track") == "fork"], key=lambda e: e.get("track_index", 0))[0]["id"]
     old = {"version":1,"tables":{"puzzle_state":[dict(puzzle_id=pid,pack="p1",track="fork",
         attempts=2,solved=1,wrong=0,last_seen_at="2026-12-01",total_time_ms=5000)],
         "attempts":[dict(id=1,puzzle_id=pid,result="missed",elapsed_ms=4000),
@@ -226,7 +238,8 @@ def test_clean_board_recovery_and_pause(site, http):
     hint(page)
     pid = backup(page)["tables"]["puzzle_state"][0]["puzzle_id"]
     assert backup(page)["tables"]["puzzle_state"][0]["first_time_ms"] >= 300
-    moves = http.get("/api/solution", params={"puzzle_id":pid}).json()["moves"]
+    entries = http.get("/api/content/pack/p2_1").json()["entries"]
+    moves = [{"uci": u} for u in next(e for e in entries if e["id"] == pid)["moves"][1:]]
     for expected in (1,2):
         open_board(page, base+"/play?mode=mistakes")
         uci = moves[0]["uci"]
@@ -295,15 +308,14 @@ def test_conflict_and_import_rollback(site):
     before = backup(page)
     assert len(before["tables"]["rating_history"]) == 1
     errors = page.evaluate("""async payload => {
-      const {apiJson} = await import(window.CTP.basePath + '/static/js/backend.js');
-      const post = (url,body) => apiJson(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const {saveCollections, importProgress} = await import(window.CTP.basePath + '/static/js/backend.js');
       const messages = [];
       const row = payload.tables.collections[0];
-      try { await post('/api/collections',[{...row,revision:0}]); }
+      try { await saveCollections([{...row,revision:0}]); }
       catch (error) { messages.push(error.message); }
       payload.tables.puzzle_state = [];
       row.data.active.results = null;
-      try { await post('/api/import',payload); }
+      try { await importProgress(payload); }
       catch (error) { messages.push(error.message); }
       return messages;
     }""",before)
@@ -349,26 +361,13 @@ def test_mobile_dashboard_and_launches(site):
     page.locator(".tr-path").first.click()
     page.locator(".tr-band summary").first.wait_for()
     assert page.locator(".tr-path").count() == 0
-    for suffix in ("p1_mixed","p2_1&track=all","p3_1&set=2","pre&set=1"):
+    for suffix in ("p1_mixed","p2_1&track=all","p3_1&set=2"):
         open_board(page,base+"/play?pack="+suffix)
         assert page.locator("#board svg.cm-chessboard").first.is_visible()
         hint(page)
     rows = records(page)
-    assert set(rows) == {"p1_mixed","p2_1:all","p3_1:2","pre:1"}
-    assert len(backup(page)["tables"]["rating_history"]) == 3
-
-
-def test_timeout_counts_once(site):
-    page,base = site
-    page.clock.install()
-    open_board(page,base+"/play?pack=pre&set=1")
-    page.clock.fast_forward(600100)
-    page.locator("#next-btn").wait_for(timeout=15000)
-    t = backup(page)["tables"]
-    assert len(t["puzzle_state"]) == len(t["rating_history"]) == 1
-    assert t["puzzle_state"][0]["times_failed"] == 1
-    assert t["puzzle_state"][0]["latest_time_ms"] >= 600000
-    assert len(t["collections"][0]["data"]["active"]["results"]) == 1
+    assert set(rows) == {"p1_mixed","p2_1:all","p3_1:2"}
+    assert len(backup(page)["tables"]["rating_history"]) == 2
 
 
 def test_skip_wrap_and_isolated_track(site):
@@ -406,7 +405,7 @@ def test_backup_reminder_and_download(site):
 
 def test_trial_difficulty_and_stable_draw(site, http):
     page,base = site
-    pools = http.get("/api/trial-pools").json()
+    pools = http.get("/api/content/trial-pools").json()
     assert [p["pack"] for p in pools] == ["p1_tagged","p2_1","p3_1","p3_2"]
     drawn = set()
     for number,pool in enumerate(pools,1):
@@ -428,14 +427,13 @@ def test_manual_overall_run_and_partial_progress(site):
     page,base = site
     page.goto(base+"/phase3/2")
     page.evaluate("""async () => {
-      const {apiJson} = await import(window.CTP.basePath+'/static/js/backend.js');
+      const {saveCollections} = await import(window.CTP.basePath+'/static/js/backend.js');
       const now = new Date().toISOString();
       const h = {number:1, total:1101,solved:1000,elapsed_ms:2000000,correct_ms:1000000,
         started_at:now,completed_at:now};
       const row = {key:'p3_2',revision:0,data:{title:'Mixed Ladder',history:[h],
         count:1,lifetime_ms:0,best_accuracy:1000/1101,best_per_correct_ms:1000}};
-      await apiJson('/api/collections',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify([row])});
+      await saveCollections([row]);
     }""")
     page.reload()
     page.locator("#start-pack").filter(has_text="Start overall cycle 2").wait_for()

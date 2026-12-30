@@ -1,6 +1,16 @@
 import { Chess } from "../vendor/chess.js";
-import { apiJson, appUrl, isStaticMode } from "./backend.js";
+import { appUrl, isStaticMode, loadVisualizeBundle } from "./backend.js";
 import { readSettings, writeSettings } from "./settings.js";
+import { PACK_CODES, PACK_META } from "./packs.js";
+import { rememberExit } from "./database.js";
+import {
+  bindBoard3DToggle,
+  buildNumberedMoveRows,
+  copyTextWithToast,
+  createActiveClock,
+  fmtClock,
+  mountTrainerChrome,
+} from "./trainer_chrome.js";
 import { VisualizeSession, notation, notationMoves } from "./visualize/session.js";
 import { mountVisualizeBoard } from "./visualize/board.js";
 import { mountVisualizeDemo } from "./visualize_demo.js";
@@ -13,48 +23,29 @@ let payload = JSON.parse($("visualize-payload").textContent);
 let deck = payload.items || [];
 let board, session, index = 0, cursor = 0;
 let training = null;
-let failed = false, assisted = false, startedAt = 0, baseElapsed = 0, tickTimer = null, timerStarted = false;
+let failed = false, assisted = false;
 
-const fmtTime = ms => {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-};
-
-function currentElapsed() {
-  if (!startedAt) return baseElapsed;
-  return baseElapsed + (document.hidden ? 0 : Math.max(0, Date.now() - startedAt));
-}
-
-function stopTimer() {
-  baseElapsed = currentElapsed();
-  startedAt = 0;
-  clearInterval(tickTimer);
-  tickTimer = null;
-}
-
-function resetTimer(initialMs = 0) {
-  stopTimer();
-  timerStarted = false;
-  baseElapsed = initialMs;
-  $("timer").textContent = fmtTime(initialMs);
-}
-
-function startTimer(initialMs = baseElapsed) {
-  if (timerStarted) return;
-  stopTimer();
-  timerStarted = true;
-  baseElapsed = initialMs;
-  startedAt = document.hidden ? 0 : Date.now();
-  $("timer").textContent = fmtTime(currentElapsed());
-  let ticks = 0;
-  tickTimer = setInterval(() => {
-    const ms = currentElapsed();
+const fmtTime = fmtClock;
+const clock = createActiveClock({
+  onTick: ms => {
     $("timer").textContent = fmtTime(ms);
-    ticks += 1;
-    if (ticks % 5 === 0 && training && !training.replay && !training.recorded && session?.phase !== "review") {
+  },
+  onCheckpoint: ms => {
+    if (training && !training.replay && !training.recorded && session?.phase !== "review") {
       training.checkpoint(ms).catch(() => {});
     }
-  }, 1000);
+  },
+});
+
+const currentElapsed = () => clock.elapsed();
+const stopTimer = () => clock.pause();
+const resetTimer = (initialMs = 0) => clock.reset(initialMs);
+const startTimer = (initialMs) => clock.start(initialMs);
+
+function flushActiveVisit() {
+  if (!training || !clock.isStarted() || session?.phase === "review") return;
+  const ms = stopTimer();
+  if (ms > training.saved) training.checkpoint(ms).catch(() => {});
 }
 
 function feedback(message, kind = "info") {
@@ -106,30 +97,12 @@ function renderVMoveTable(activeFrameIdx = null) {
   const hasTactic = allFrames.length - 1 > leadEnd;
   if (legend) legend.hidden = !hasTactic;
 
-  const startFields = (allFrames[startIdx]?.fen || "").split(" ");
-  let moveNum = Number(startFields[5]) || 1;
-  let whiteToMove = startFields[1] !== "b";
-  const rows = [];
-
-  for (let i = startIdx + 1; i < allFrames.length; i++) {
-    const entry = {
-      text: allFrames[i].label,
-      frameIdx: i,
-      isTactic: i > leadEnd,
-    };
-    if (whiteToMove) {
-      rows.push({ num: moveNum, white: entry, black: null });
-      whiteToMove = false;
-    } else {
-      if (!rows.length) {
-        rows.push({ num: moveNum, white: null, black: entry });
-      } else {
-        rows[rows.length - 1].black = entry;
-      }
-      whiteToMove = true;
-      moveNum += 1;
-    }
-  }
+  const startFen = allFrames[startIdx]?.fen || "";
+  const items = allFrames.slice(startIdx + 1).map((frame, offset) => {
+    const frameIdx = startIdx + 1 + offset;
+    return { text: frame.label, frameIdx, isTactic: frameIdx > leadEnd };
+  });
+  const rows = buildNumberedMoveRows(startFen, items);
 
   container.innerHTML = "";
   rows.forEach((row) => {
@@ -296,44 +269,24 @@ function updateTagUI(item, forceShow = false) {
 async function resolveStaticPayload() {
   const params = new URLSearchParams(location.search);
   const pack = params.get("pack") || "pv_0";
-  const track = params.get("track");
-  const setNo = params.get("set") ? Number(params.get("set")) : null;
-  const res = await fetch(appUrl("/data/visualize_v.json"));
-  const bundle = await res.json();
   if (pack === "proto") {
-    return {
-      pack: "proto", track: null, set: null,
-      title: "Visualize · Prototype",
-      subtitle: "Available in local dev only.",
-      show_tags: false, can_show_tag: false, lock_depth: false, tracked: false,
-      items: [],
-    };
+    return { pack, title: "Visualize · Prototype", subtitle: "Available in local dev only.", items: [] };
   }
-  if (pack === "pv_0") {
-    const selected = track || "mate_in_1";
-    const items = selected === "all"
-      ? (bundle.pv_0 || [])
-      : (bundle.pv_0 || []).filter(p => p.track === selected);
-    const title = selected === "all"
-      ? "V.0 · All Trial Themes"
-      : "V.0 · " + (items[0]?.track_label || selected);
-    return {
-      pack: "pv_0", track: selected, set: null,
-      title,
-      subtitle: "How to play: click the piece's square, then its destination square (no helper dots). Repeat until solved.",
-      show_tags: true, can_show_tag: false, lock_depth: true, tracked: true,
-      items,
-    };
-  }
-  const num = setNo || 1;
-  const items = (bundle.pv_1 || []).filter(p => Number(p.set_index) === num);
-  const band = items[0]?.band || "";
+  const bundle = await loadVisualizeBundle();
+  const trial = pack === "pv_0";
+  const mode = trial ? "pv_0" : "pv_1";
+  const track = trial ? params.get("track") || bundle.default_track : null;
+  const set = trial ? null : Number(params.get("set")) || 1;
+  const items = bundle[mode].filter(p => trial
+    ? track === "all" || p.track === track
+    : Number(p.set_index) === set);
+  const first = items[0];
+  const label = trial
+    ? (track === "all" ? "All Trial Themes" : first?.track_label || track)
+    : `${first?.band || ""} · Set ${first?.band_index ?? set}`;
   return {
-    pack: "pv_1", track: null, set: num,
-    title: `V.1 · ${band} · Set ${items[0] ? ((num - 1) % 4) + 1 : num}`,
-    subtitle: "Unrated · Visualize the moves in your head, then play the winning move.",
-    show_tags: false, can_show_tag: true, lock_depth: true, tracked: true,
-    items,
+    ...bundle.options[mode], track, set, items,
+    title: `${PACK_CODES[mode]} · ${label}`,
   };
 }
 
@@ -342,21 +295,10 @@ function populateJump() {
   sel.innerHTML = deck.map((_, i) => `<option value="${i}">Puzzle ${i + 1}</option>`).join("");
 }
 
-function recordFailure(ply = 0) {
+function recordFailure() {
   if (!training || failed || training.recorded || training.replay) return;
   failed = true;
-  training.send(
-    "/api/finish",
-    {
-      puzzle_id: deck[index].id,
-      result: "revealed",
-      elapsed_ms: currentElapsed(),
-      hints: assisted ? 1 : 0,
-      wrong_moves: assisted ? 0 : 1,
-      ply,
-    },
-    "failed",
-  ).catch(() => {});
+  training.record(deck[index], currentElapsed(), "failed").catch(() => {});
 }
 
 function handleSelectChange(source) {
@@ -383,6 +325,7 @@ function updateFeedbackPrompt() {
 }
 
 function load(n = index) {
+  flushActiveVisit();
   board?.destroy();
   index = Math.max(0, Math.min(deck.length - 1, n));
   const item = deck[index];
@@ -417,7 +360,6 @@ function load(n = index) {
     ? "Live"
     : `${depth} ${depth === 1 ? "ply" : "plies"}`;
   $("deck-label").textContent = payload.pack === "proto" ? "Learning examples" : "Set progress";
-  $("line").hidden = true;
   $("solution").textContent = "Solution";
   syncVModeButtons();
   updateVHint();
@@ -440,10 +382,6 @@ function updateCopy(redrawBoard = true) {
   const { history, offset, remaining, side, phase } = session;
   if (redrawBoard) board.render();
   const isLive = history.length === 1;
-  $("history-box").hidden = true;
-  if (!isLive) {
-    $("history").textContent = notation(history, offset) || "All moves revealed";
-  }
   refreshAnalysisLinks();
   $("one").hidden = $("reveal").hidden = isLive;
   $("one").disabled = $("reveal").disabled = !remaining;
@@ -469,12 +407,6 @@ function render() {
   updateCopy(true);
 }
 
-function showLine(frames, label) {
-  $("line").hidden = false;
-  $("line-label").textContent = label;
-  $("played").textContent = notation(frames);
-}
-
 function handleAttempt(result) {
   if (result.status === "retry") {
     recordFailure();
@@ -482,7 +414,6 @@ function handleAttempt(result) {
   }
   if (result.status === "solved") return finish(result);
   updateTurnBanner();
-  $("played").textContent = notation(session.played);
   feedback("Correct. Opponent played " + result.reply + ". Your move.", "ok");
 }
 
@@ -490,22 +421,8 @@ function finish(result) {
   stopTimer();
   const puzzle = deck[index];
   if (training && result && !failed && !assisted && !training.recorded && !training.replay) {
-    training.send(
-      "/api/attempt",
-      {
-        puzzle_id: puzzle.id,
-        uci: result.uci,
-        ply: result.ply,
-        elapsed_ms: currentElapsed(),
-        hints: 0,
-        wrong_moves: 0,
-      },
-      "solved",
-    ).catch(() => {});
+    training.record(puzzle, currentElapsed(), "solved").catch(() => {});
   }
-  // Keep legacy duplicate boxes hidden — all moves live in the single Moves table.
-  $("history-box").hidden = true;
-  $("line").hidden = true;
   renderVMoveTable(session.review.length - 1);
   $("one").disabled = $("reveal").disabled = true;
   $("next").hidden = index !== deck.length - 1;
@@ -543,35 +460,34 @@ if (howtoBtn && howtoDialog) {
   };
   howtoDialog.addEventListener("close", () => demo?.pause());
 }
+const chrome = mountTrainerChrome({
+  menuBtnId: "v-menu-btn",
+  menuId: "v-menu",
+  settingsBtnId: "v-settings-btn",
+  settingsId: "v-settings-menu",
+  fullscreenBtnId: "v-fullscreen-btn",
+  mobileToolsId: "v-mobile-tools",
+  iconToolsId: "v-icon-tools",
+});
+
 const analysisBtn = $("analysis-btn");
 const analysisPanel = $("analysis-panel");
 if (analysisBtn && analysisPanel) {
-  const closeAnalysis = () => {
-    analysisPanel.classList.add("hidden");
-    analysisBtn.setAttribute("aria-expanded", "false");
-  };
   analysisBtn.onclick = event => {
     event.stopPropagation();
     const open = analysisPanel.classList.contains("hidden");
+    chrome.closeSettings();
     if (open) refreshAnalysisLinks();
     analysisPanel.classList.toggle("hidden", !open);
     analysisBtn.setAttribute("aria-expanded", String(open));
   };
-  document.addEventListener("click", event => {
-    if (!event.target.closest(".analysis")) closeAnalysis();
-  });
   const copyFenBtn = $("analysis-copy-fen");
   if (copyFenBtn) {
     copyFenBtn.onclick = async () => {
       const links = buildVisualizeAnalysisLinks();
       if (!links) return;
-      try {
-        await navigator.clipboard.writeText(links.fen);
-        window.toast("FEN copied.");
-      } catch {
-        window.toast(links.fen);
-      }
-      closeAnalysis();
+      await copyTextWithToast(links.fen, "FEN copied.");
+      chrome.closeAnalysis();
     };
   }
 }
@@ -602,39 +518,25 @@ $("back").onclick = () => board.step(cursor - 1);
 $("forward").onclick = () => board.step(cursor + 1);
 $("last").onclick = () => board.step(session.review.length - 1);
 $("flip").onclick = () => board.flip();
-const toggle3dBtn = $("toggle-3d");
-function sync3dButton() {
-  if (!toggle3dBtn) return;
-  const on = Boolean(settings.board3d);
-  toggle3dBtn.setAttribute("aria-pressed", String(on));
-  toggle3dBtn.classList.toggle("primary", on);
-  toggle3dBtn.textContent = on ? "2D board" : "3D board";
-}
-if (toggle3dBtn) {
-  sync3dButton();
-  toggle3dBtn.onclick = () => {
-    settings.board3d = !settings.board3d;
-    writeSettings(settings);
-    sync3dButton();
-    updateVHint();
-    if (session && deck.length) {
-      board?.destroy();
-      board = mountVisualizeBoard({
-        host: $("board"),
-        promotionDialog: $("promotion"),
-        session,
-        settings,
-        onAttempt: handleAttempt,
-        onFrame: showFrame,
-        onInteract: () => { if (training) startTimer(); },
-        onStart: () => updateCopy(false),
-        onSelectChange: handleSelectChange,
-      });
-      if (session.phase === "review") board.step(cursor);
-      else board.render(false);
-    }
-  };
-}
+bindBoard3DToggle($("toggle-3d"), settings, writeSettings, () => {
+  updateVHint();
+  if (session && deck.length) {
+    board?.destroy();
+    board = mountVisualizeBoard({
+      host: $("board"),
+      promotionDialog: $("promotion"),
+      session,
+      settings,
+      onAttempt: handleAttempt,
+      onFrame: showFrame,
+      onInteract: () => { if (training) startTimer(); },
+      onStart: () => updateCopy(false),
+      onSelectChange: handleSelectChange,
+    });
+    if (session.phase === "review") board.step(cursor);
+    else board.render(false);
+  }
+});
 document.querySelectorAll(".v-mode-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     const modeSel = $("mode");
@@ -652,108 +554,30 @@ $("jump").onchange = () => load(Number($("jump").value));
 $("prev").onclick = () => load(index - 1);
 $("advance").onclick = $("next").onclick = () => load(index + 1);
 document.addEventListener("visibilitychange", () => {
-  if (!training || !timerStarted || session?.phase === "review") return;
+  if (!training || !clock.isStarted() || session?.phase === "review") return;
   if (document.hidden) {
-    const ms = currentElapsed();
-    stopTimer();
+    const ms = stopTimer();
     training.checkpoint(ms).catch(() => {});
   } else {
-    startedAt = Date.now();
+    clock.resume();
   }
 });
-function closeVMenu() {
-  $("v-menu")?.classList.add("hidden");
-  $("v-menu-btn")?.setAttribute("aria-expanded", "false");
-}
-
-function closeVSettings() {
-  $("v-settings-menu")?.classList.add("hidden");
-  $("v-settings-btn")?.setAttribute("aria-expanded", "false");
-}
-
-function setVFullscreen(on) {
-  document.body.classList.toggle("play-fullscreen", on);
-  const btn = $("v-fullscreen-btn");
-  if (btn) {
-    btn.setAttribute("aria-pressed", String(on));
-    btn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
-    btn.title = on ? "Exit full screen (Esc)" : "Full screen";
-    btn.classList.toggle("is-active", on);
-  }
-}
-
-$("v-menu-btn")?.addEventListener("click", event => {
-  event.stopPropagation();
-  const menu = $("v-menu");
-  const open = menu.classList.contains("hidden");
-  closeVSettings();
-  menu.classList.toggle("hidden", !open);
-  $("v-menu-btn").setAttribute("aria-expanded", String(open));
-});
-$("v-settings-btn")?.addEventListener("click", event => {
-  event.stopPropagation();
-  const menu = $("v-settings-menu");
-  const open = menu.classList.contains("hidden");
-  closeVMenu();
-  menu.classList.toggle("hidden", !open);
-  $("v-settings-btn").setAttribute("aria-expanded", String(open));
-});
-function setVDrawer(open) {
-  const panel = $("play-panel");
-  const backdrop = $("play-drawer-backdrop");
-  const peek = $("play-drawer-peek");
-  if (!panel) return;
-  panel.classList.toggle("is-open", open);
-  if (backdrop) backdrop.hidden = !open;
-  peek?.setAttribute("aria-expanded", String(open));
-}
-$("play-drawer-peek")?.addEventListener("click", () => {
-  setVDrawer(!$("play-panel")?.classList.contains("is-open"));
-});
-$("play-drawer-close")?.addEventListener("click", () => setVDrawer(false));
-$("play-drawer-backdrop")?.addEventListener("click", () => setVDrawer(false));
-
-const mobileVMq = window.matchMedia("(max-width: 959px)");
-function syncVChromePlacement() {
-  const mobileTools = $("v-mobile-tools");
-  const timerRow = document.querySelector(".play-timer-row");
-  const panelActions = document.querySelector(".play-panel-actions");
-  const iconTools = $("v-icon-tools");
-  const timerEl = $("timer");
-  if (mobileVMq.matches) {
-    if (mobileTools && timerEl && !mobileTools.contains(timerEl)) mobileTools.prepend(timerEl);
-    if (mobileTools && iconTools && !mobileTools.contains(iconTools)) mobileTools.append(iconTools);
-  } else {
-    setVDrawer(false);
-    if (timerRow && timerEl && !timerRow.contains(timerEl)) timerRow.prepend(timerEl);
-    if (panelActions && iconTools && !panelActions.contains(iconTools)) panelActions.prepend(iconTools);
-  }
-}
-syncVChromePlacement();
-mobileVMq.addEventListener?.("change", syncVChromePlacement);
-
-$("v-fullscreen-btn")?.addEventListener("click", () => {
-  setVFullscreen(!document.body.classList.contains("play-fullscreen"));
-});
-document.addEventListener("click", event => {
-  const menu = $("v-menu");
-  if (menu && !menu.classList.contains("hidden") && !menu.contains(event.target) && !$("v-menu-btn")?.contains(event.target)) {
-    closeVMenu();
-  }
-  const sMenu = $("v-settings-menu");
-  if (sMenu && !sMenu.classList.contains("hidden") && !sMenu.contains(event.target) && !$("v-settings-btn")?.contains(event.target)) {
-    closeVSettings();
-  }
+window.addEventListener("pagehide", () => {
+  if (!training || !clock.isStarted() || session?.phase === "review") return;
+  const ms = stopTimer();
+  rememberExit(training.row, training.id, ms, training.saved, training.free);
+  training.checkpoint(ms).catch(() => {});
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
-    if ($("play-panel")?.classList.contains("is-open")) {
-      setVDrawer(false);
+    if (chrome.isDrawerOpen()) {
+      chrome.setDrawer(false);
       return;
     }
-    if (document.body.classList.contains("play-fullscreen")) setVFullscreen(false);
-    closeVMenu();
-    closeVSettings();
+    if (chrome.isFullscreen()) chrome.setFullscreen(false);
+    chrome.closeMenu();
+    chrome.closeSettings();
+    chrome.closeAnalysis();
     board?.clearInput();
   }
   if (session?.phase !== "review" || event.target.matches("select")) return;
@@ -769,19 +593,11 @@ async function boot() {
   }
   const backLink = $("visualize-back-link");
   if (backLink) {
-    if (payload.pack === "pv_0") {
-      backLink.href = appUrl("/visualize/0");
-      backLink.textContent = "← V.0 Trial";
-      if ($("v-back-mobile")) $("v-back-mobile").href = appUrl("/visualize/0");
-    } else if (payload.pack === "pv_1") {
-      backLink.href = appUrl("/visualize/1");
-      backLink.textContent = "← V.1 Elementary";
-      if ($("v-back-mobile")) $("v-back-mobile").href = appUrl("/visualize/1");
-    } else {
-      backLink.href = appUrl("/visualize");
-      backLink.textContent = "← Visualize";
-      if ($("v-back-mobile")) $("v-back-mobile").href = appUrl("/visualize");
-    }
+    const dest = PACK_META[payload.pack]?.backUrl || "/visualize";
+    const backLabels = { pv_0: "← V.0 Trial", pv_1: "← V.1 Elementary" };
+    backLink.href = appUrl(dest);
+    backLink.textContent = backLabels[payload.pack] || "← Visualize";
+    if ($("v-back-mobile")) $("v-back-mobile").href = appUrl(dest);
   }
   if (!deck.length) {
     feedback("No visualization puzzles found for this selection.", "bad");
@@ -792,21 +608,41 @@ async function boot() {
   if (payload.tracked) {
     $("run-state").hidden = false;
     $("v-stats").hidden = false;
-    training = new Training();
-    const resumeId = await training.open(
-      { pack: payload.pack, track: payload.track, set: payload.set },
-      deck,
-      payload.title,
-      { sets: 36 },
-      () => { stopTimer(); },
-    ).catch(err => {
+    const candidate = new Training();
+    try {
+      const resumeId = await candidate.open(
+        { pack: payload.pack, track: payload.track, set: payload.set },
+        deck,
+        payload.title,
+        { sets: payload.sets || 0 },
+        () => { stopTimer(); },
+      );
+      training = candidate;
+      if (resumeId) {
+        const idx = deck.findIndex(p => p.id === resumeId);
+        if (idx >= 0) startIndex = idx;
+      }
+    } catch (err) {
       console.warn(err);
       training = null;
-      return null;
-    });
-    if (resumeId) {
-      const idx = deck.findIndex(p => p.id === resumeId);
-      if (idx >= 0) startIndex = idx;
+      const runState = $("run-state");
+      runState.textContent = "Progress unavailable · ";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "btn sm";
+      retry.textContent = "Retry";
+      retry.onclick = () => location.reload();
+      const untracked = document.createElement("button");
+      untracked.type = "button";
+      untracked.className = "btn sm ghost";
+      untracked.textContent = "Practice untracked";
+      untracked.onclick = () => {
+        runState.textContent = "Untracked practice (not saved)";
+        load(startIndex);
+      };
+      runState.append(retry, " ", untracked);
+      feedback("Could not load saved progress: " + (err?.message || "unknown error") + ". Retry or choose untracked practice.", "bad");
+      return;
     }
   }
   load(startIndex);

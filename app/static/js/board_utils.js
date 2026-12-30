@@ -1,5 +1,6 @@
 import {
   BORDER_TYPE,
+  INPUT_EVENT_TYPE,
   Chessboard,
 } from "../vendor/cm-chessboard/src/Chessboard.js";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../vendor/cm-chessboard/src/extensions/markers/Markers.js";
 import { RightClickAnnotator } from "../vendor/cm-chessboard/src/extensions/right-click-annotator/RightClickAnnotator.js";
 import { Chess } from "../vendor/chess.js";
+import { buildStepFrames } from "./engine.js";
 
 export { ARROW_TYPE, MARKER_TYPE };
 
@@ -65,9 +67,6 @@ class Board3DProxy {
     if (this._fen !== undefined) inst.setPosition(this._fen, false);
     if (this._arrows.length || this._markers.length) {
       inst.setAnnotations?.({ arrows: this._arrows, markers: this._markers });
-    } else {
-      for (const a of this._arrows) inst.addArrow?.(a.type, a.from, a.to);
-      for (const m of this._markers) inst.addMarker?.(m.type, m.square);
     }
     if (this._legalDots.length) inst.addLegalMovesMarkers?.(this._legalDots);
     if (this._selectHandler) inst.enableSquareSelect?.("click", this._selectHandler);
@@ -203,7 +202,7 @@ export function clearLegalMoveHints(board) {
   board.removeLegalMovesMarkers?.();
 }
 
-export function showLegalMoveHints(board, game, from) {
+function showLegalMoveHints(board, game, from) {
   if (!board || !game || !from) return;
   try {
     clearLegalMoveHints(board);
@@ -214,7 +213,7 @@ export function showLegalMoveHints(board, game, from) {
   }
 }
 
-export function tryProbeMove(game, from, to) {
+function tryProbeMove(game, from, to) {
   if (!game || !from || !to) return null;
   try {
     const probe = game.move({ from, to, promotion: "q" });
@@ -226,28 +225,54 @@ export function tryProbeMove(game, from, to) {
   }
 }
 
-export function buildStepFrames(fen, moves = []) {
-  const g = new Chess(fen);
-  const frames = [{ fen: g.fen(), label: "Start" }];
-  const tokens = Array.isArray(moves)
-    ? moves
-    : String(moves || "").trim().split(/[\s,]+/).filter(Boolean);
-  for (const tok of tokens) {
-    let mv = null;
-    if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(tok)) {
-      mv = g.move({
-        from: tok.slice(0, 2).toLowerCase(),
-        to: tok.slice(2, 4).toLowerCase(),
-        promotion: tok[4]?.toLowerCase(),
-      });
-    } else {
-      mv = g.move(tok);
-    }
-    if (!mv) break;
-    frames.push({ fen: g.fen(), label: mv.san });
+// Board and game can be replaced between puzzles or after changing board settings.
+export function bindChessInput({ getBoard, getGame, canMove, orientation, promoEl, submitMove }) {
+  let pending = null;
+
+  function cancelPromotion() {
+    pending = null;
+    promoEl?.classList.add("hidden");
   }
-  return frames;
+
+  promoEl?.querySelectorAll("[data-promo]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!pending) return;
+      const { from, to } = pending;
+      cancelPromotion();
+      submitMove(from, to, btn.dataset.promo);
+    });
+  });
+
+  function handleInput({ type, squareFrom: from, squareTo: to }) {
+    if (type === INPUT_EVENT_TYPE.moveInputStarted) {
+      showLegalMoveHints(getBoard(), getGame(), from);
+      return true;
+    }
+    if (type === INPUT_EVENT_TYPE.moveInputFinished || type === INPUT_EVENT_TYPE.moveInputCanceled) {
+      clearLegalMoveHints(getBoard());
+      return false;
+    }
+    if (type !== INPUT_EVENT_TYPE.validateMoveInput) return false;
+    clearLegalMoveHints(getBoard());
+    if (!canMove()) return false;
+    const probe = tryProbeMove(getGame(), from, to);
+    if (!probe) return false;
+    if (probe.isPromotion) {
+      pending = { from, to };
+      showPromotionDialog(promoEl, orientation());
+      return false;
+    }
+    submitMove(from, to, null);
+    return true;
+  }
+
+  return {
+    enable: () => getBoard().enableMoveInput(handleInput, orientation()),
+    cancelPromotion,
+  };
 }
+
+export { buildStepFrames };
 
 export function showPromotionDialog(promoEl, orientation) {
   if (!promoEl) return;

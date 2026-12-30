@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_play_macros.html" import promotion_dialog %}
 {% block title %}1.1 · {{ chapter.title }}{% endblock %}
 {% block content %}
 <div class="play-head">
@@ -91,14 +92,7 @@
       </div>
       <div class="board-shell example-board-shell">
         <div class="mini-board" id="ex-board-{{ loop.index0 }}"></div>
-        <div class="promotion hidden" id="ex-promo-{{ loop.index0 }}">
-          <div class="box">
-            <button type="button" data-promo="q">♕</button>
-            <button type="button" data-promo="r">♖</button>
-            <button type="button" data-promo="b">♗</button>
-            <button type="button" data-promo="n">♘</button>
-          </div>
-        </div>
+        {{ promotion_dialog('ex-promo-' ~ loop.index0, true) }}
       </div>
     </div>
 

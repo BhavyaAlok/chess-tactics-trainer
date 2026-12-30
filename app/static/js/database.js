@@ -1,3 +1,5 @@
+import { HISTORY_CAP, START_RATING, isRated } from "./packs.js";
+import { nextPuzzleState } from "./engine.js";
 import { project } from "./runs.js";
 
 // Browser persistence. No live database changes until an entire transaction commits.
@@ -86,10 +88,29 @@ export function rememberExit(row, id, elapsed, saved, free) {
   } catch { /* normal checkpoint remains available when localStorage is full */ }
 }
 
+function clearExitRecord() {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.removeItem(exitKey());
+  } catch { /* ignore storage restrictions */ }
+}
+
 async function recoverExit() {
   const raw = localStorage.getItem(exitKey());
   if (!raw) return;
-  const event = JSON.parse(raw);
+  let event;
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    clearExitRecord();
+    return;
+  }
+  if (!event || typeof event.key !== "string" || !Number.isInteger(event.revision) ||
+      typeof event.id !== "string" || !Number.isInteger(event.elapsed) ||
+      !Number.isInteger(event.delta) || event.delta <= 0) {
+    clearExitRecord();
+    return;
+  }
   await transaction(["collections"], "readwrite", async table => {
     const store = table("collections");
     const row = await request(store.get(event.key));
@@ -98,7 +119,7 @@ async function recoverExit() {
     next.revision++;
     store.put(next);
   });
-  if (localStorage.getItem(exitKey()) === raw) localStorage.removeItem(exitKey());
+  if (localStorage.getItem(exitKey()) === raw) clearExitRecord();
 }
 
 export async function openDatabase(normalize) {
@@ -130,39 +151,97 @@ export async function snapshot(stores = names) {
   });
 }
 
-export async function replaceDatabase(payload, normalize, onlyEmpty = false) {
-  if (![1,2].includes(payload?.version) || !Array.isArray(payload.tables?.puzzle_state))
+const isPlainObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const isNonNegInt = v => Number.isInteger(v) && v >= 0;
+const isValidIso = v => typeof v === "string" && v.length > 0 && !Number.isNaN(Date.parse(v));
+
+function assertUniqueKey(seen, key, label) {
+  if (seen.has(key)) throw Error(`Duplicate ${label}`);
+  seen.add(key);
+}
+
+// Pure validation for v1/v2 backup payloads. Throws before any store is cleared.
+export function validateBackupPayload(payload, normalize = x => x) {
+  if (!isPlainObject(payload) || ![1, 2].includes(payload.version) || !isPlainObject(payload.tables))
     throw Error("Invalid backup or unsupported version");
-  const data = payload.version === 1 ? migrate(payload.tables) : payload.tables;
-  for (const name of names) if (!Array.isArray(data[name])) throw Error("Missing " + name);
+  const allowed = payload.version === 1 ? [...names, "attempts", "sessions"] : names;
+  for (const key of Object.keys(payload.tables)) {
+    if (!allowed.includes(key)) throw Error("Unknown backup table: " + key);
+  }
+  if (!Array.isArray(payload.tables.puzzle_state))
+    throw Error("Invalid backup or unsupported version");
+  const raw = payload.version === 1 ? migrate(payload.tables) : payload.tables;
+  const data = {};
+  for (const name of names) {
+    if (!Array.isArray(raw[name])) throw Error("Missing " + name);
+    data[name] = raw[name].map(r => structuredClone(r));
+  }
+  const validResult = v =>
+    isPlainObject(v) &&
+    isNonNegInt(v.total) &&
+    isNonNegInt(v.solved) &&
+    v.solved <= v.total &&
+    isNonNegInt(v.elapsed_ms) &&
+    (v.correct_ms === undefined || v.correct_ms === null || isNonNegInt(v.correct_ms));
+
+  const seenPuzzles = new Set();
   for (const r of data.puzzle_state) {
-    if (!r.puzzle_id || !r.pack || !r.last_played_at || !["solved","failed"].includes(r.status)
-        || ![0,1,2].includes(r.recovery_count) || !Number.isInteger(r.times_failed))
+    if (!isPlainObject(r) || typeof r.puzzle_id !== "string" || !r.puzzle_id ||
+        typeof r.pack !== "string" || !r.pack || !isValidIso(r.last_played_at) ||
+        !["solved", "failed"].includes(r.status) ||
+        ![0, 1, 2].includes(r.recovery_count) || !isNonNegInt(r.times_failed) ||
+        (r.first_time_ms !== undefined && r.first_time_ms !== null && !isNonNegInt(r.first_time_ms)) ||
+        (r.latest_time_ms !== undefined && r.latest_time_ms !== null && !isNonNegInt(r.latest_time_ms)))
       throw Error("Invalid puzzle record");
+    assertUniqueKey(seenPuzzles, r.puzzle_id, "puzzle record");
     r.pack = normalize(r.pack);
   }
+  const seenCollections = new Set();
   for (const r of data.collections) {
+    if (!isPlainObject(r) || !isPlainObject(r.data)) throw Error("Invalid collection");
     const d = r.data;
-    const validResult = v => ["solved","total","elapsed_ms"].every(k => Number.isInteger(v?.[k]));
-    if (!d || typeof r.key !== "string" || !Number.isInteger(r.revision) || r.revision < 0 ||
-        typeof d.title !== "string" || !Number.isInteger(d.lifetime_ms) || d.lifetime_ms < 0 ||
-        !Number.isInteger(d.count) || !Array.isArray(d.history) || d.history.length !== Math.min(7,d.count) ||
-        d.history.some(v => !validResult(v) || typeof v.completed_at !== "string" || !Number.isInteger(v.number)))
+    if (typeof r.key !== "string" || !r.key || !isNonNegInt(r.revision) ||
+        typeof d.title !== "string" || !isNonNegInt(d.lifetime_ms) ||
+        !isNonNegInt(d.count) || !Array.isArray(d.history) ||
+        d.history.length !== Math.min(HISTORY_CAP, d.count) ||
+        d.history.some(v => !validResult(v) || !isValidIso(v.completed_at) || !isNonNegInt(v.number)))
       throw Error("Invalid collection");
+    assertUniqueKey(seenCollections, r.key, "collection");
     const a = d.active;
-    if (a && (!Number.isInteger(a.total) || !a.pending || !a.results ||
-        !Object.values(a.results).every(validResult) ||
-        !Object.values(a.pending).every(t => Number.isInteger(t) && t >= 0)))
-      throw Error("Invalid active run");
+    if (a !== undefined) {
+      if (!isPlainObject(a) || !isNonNegInt(a.total) ||
+          !isPlainObject(a.pending) || !isPlainObject(a.results) ||
+          !Object.values(a.results).every(validResult) ||
+          !Object.values(a.pending).every(isNonNegInt))
+        throw Error("Invalid active run");
+    }
   }
-  for (const r of data.meta)
-    if (typeof r.value !== "string" || (["extra_ms","user_rating"].includes(r.key) && !/^\d+$/.test(r.value)))
+  const seenMeta = new Set();
+  for (const r of data.meta) {
+    if (!isPlainObject(r) || typeof r.key !== "string" || !r.key || typeof r.value !== "string" ||
+        (["extra_ms", "user_rating"].includes(r.key) && !/^\d+$/.test(r.value)))
       throw Error("Invalid progress settings");
-  for (const r of data.rating_history)
-    if (!Number.isInteger(r.rating) || !Number.isInteger(r.delta) || typeof r.created_at !== "string")
+    assertUniqueKey(seenMeta, r.key, "progress setting");
+  }
+  const seenRatings = new Set();
+  for (const r of data.rating_history) {
+    if (!isPlainObject(r) || !Number.isInteger(r.rating) || !Number.isInteger(r.delta) ||
+        !isValidIso(r.created_at))
       throw Error("Invalid rating history");
-  for (const r of data.phase0_learn_progress)
-    if (!r.chapter_key || !r.example_id || !r.completed_at) throw Error("Invalid learning history");
+    if (r.id !== undefined) assertUniqueKey(seenRatings, r.id, "rating history entry");
+  }
+  const seenLearn = new Set();
+  for (const r of data.phase0_learn_progress) {
+    if (!isPlainObject(r) || typeof r.chapter_key !== "string" || !r.chapter_key ||
+        typeof r.example_id !== "string" || !r.example_id || !isValidIso(r.completed_at))
+      throw Error("Invalid learning history");
+    assertUniqueKey(seenLearn, `${r.chapter_key}\0${r.example_id}`, "learning history entry");
+  }
+  return data;
+}
+
+export async function replaceDatabase(payload, normalize, onlyEmpty = false) {
+  const data = validateBackupPayload(payload, normalize);
   const replaced = await transaction(names, "readwrite", async table => {
     if (onlyEmpty && (await Promise.all(names.map(n => request(table(n).count())))).some(Boolean))
       return false;
@@ -172,18 +251,93 @@ export async function replaceDatabase(payload, normalize, onlyEmpty = false) {
     }
     return true;
   });
+  if (replaced) clearExitRecord();
   return replaced;
 }
 
 export async function erase() {
   await transaction(names, "readwrite", table => names.forEach(n => table(n).clear()));
   localStorage.removeItem(legacyKey);
-  localStorage.removeItem(exitKey());
+  clearExitRecord();
 }
 
 export function saveExample(row) {
   return transaction(["phase0_learn_progress"], "readwrite", table => {
     table("phase0_learn_progress").put(row);
+  });
+}
+
+export function readOutcomeInput(id) {
+  return transaction(["puzzle_state", "meta"], "readonly", async table => {
+    const state = await request(table("puzzle_state").get(id));
+    const rating = await request(table("meta").get("user_rating"));
+    return {state: state ?? null, rating: Number(rating?.value || START_RATING)};
+  });
+}
+
+// Puzzle rows contain only scalar fields. Imported rows may have a different key order.
+function sameState(current, expected) {
+  if (!current || !expected) return current === expected;
+  const keys = Object.keys(current);
+  return keys.length === Object.keys(expected).length &&
+    keys.every(key => current[key] === expected[key]);
+}
+
+export async function commitPrepared({
+  changes = [],
+  puzzle_state = null,
+  expected_state = null,
+  expected_rating = null,
+  rating_after = null,
+  rating_delta = null,
+  puzzle_rating = null,
+  now = null,
+  learn_row = null,
+} = {}) {
+  const hasRating = rating_after !== null || rating_delta !== null || expected_rating !== null;
+  const stores = ["collections"];
+  if (puzzle_state) stores.push("puzzle_state");
+  if (hasRating) {
+    stores.push("meta", "rating_history");
+  }
+  if (learn_row) stores.push("phase0_learn_progress");
+  return transaction(stores, "readwrite", async table => {
+    for (const row of changes) {
+      const old = await request(table("collections").get(row.key));
+      if ((old?.revision || 0) !== row.revision)
+        throw Error("Progress changed in another tab. Reload to continue.");
+    }
+    if (puzzle_state) {
+      const current = await request(table("puzzle_state").get(puzzle_state.puzzle_id));
+      if (!sameState(current ?? null, expected_state))
+        throw Error("Progress changed in another tab. Reload to continue.");
+    }
+    if (hasRating) {
+      const current = Number((await request(table("meta").get("user_rating")))?.value || START_RATING);
+      if (current !== expected_rating)
+        throw Error("Progress changed in another tab. Reload to continue.");
+    }
+    for (const row of changes) {
+      table("collections").put({...row, revision: row.revision + 1});
+    }
+    if (puzzle_state) table("puzzle_state").put(puzzle_state);
+    if (hasRating) {
+      table("meta").put({key: "user_rating", value: String(rating_after)});
+      table("rating_history").add({
+        created_at: now || puzzle_state?.last_played_at || new Date().toISOString(),
+        rating: rating_after,
+        delta: rating_delta,
+        puzzle_id: puzzle_state?.puzzle_id ?? null,
+        puzzle_rating,
+      });
+    }
+    if (learn_row) table("phase0_learn_progress").put(learn_row);
+    return {
+      ok: true,
+      state: puzzle_state,
+      rating_after: hasRating ? rating_after : null,
+      delta: hasRating ? rating_delta : 0,
+    };
   });
 }
 
@@ -199,19 +353,10 @@ export async function commit(changes, outcome) {
     if (!outcome) return {};
     const {puzzle, clean, elapsed, now, rate} = outcome;
     const old = await request(table("puzzle_state").get(puzzle.id));
-    const failures = old?.times_failed || 0;
-    const status = clean ? "solved" : "failed";
-    const state = {
-      puzzle_id:puzzle.id, pack:puzzle.pack, track:puzzle.track ?? null, status,
-      first_result:old ? old.first_result : status,
-      first_time_ms:old ? old.first_time_ms : elapsed, latest_time_ms:elapsed,
-      last_played_at:now, last_solved_at:clean ? now : old?.last_solved_at ?? null,
-      times_failed:failures + Number(!clean),
-      recovery_count:clean && failures ? Math.min(2, old.recovery_count + 1) : 0,
-    };
+    const state = nextPuzzleState(old, puzzle, {clean, elapsed, now});
     table("puzzle_state").put(state);
-    const before = Number((await request(table("meta").get("user_rating")))?.value || 1500);
-    const rated = !old && !puzzle.pack.startsWith("p1_") && !puzzle.pack.startsWith("pv_");
+    const before = Number((await request(table("meta").get("user_rating")))?.value || START_RATING);
+    const rated = !old && isRated(puzzle.pack);
     const delta = rated ? rate(before) : 0;
     const after = Math.max(400, Math.min(3000, before + delta));
     if (rated) {

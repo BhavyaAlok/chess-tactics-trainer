@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import csv
 import json
-import sqlite3
 from collections import Counter
 from pathlib import Path
 
+from .candidate_pool import open_candidates_ro
 from .config import (
     CANDIDATES_DB,
     PART1_TRACKS,
@@ -80,9 +80,7 @@ def compute_sample_analysis(sample_path: Path = SAMPLE_PATH) -> dict | None:
             plays = int(row["NbPlays"])
             if (
                 1 <= solver_moves <= 3
-                and pop >= STRICT_QUALITY.min_popularity
-                and plays >= STRICT_QUALITY.min_plays
-                and rd <= STRICT_QUALITY.max_rd
+                and STRICT_QUALITY.accepts(pop, plays, rd)
                 and 1200 <= rating <= 2300
             ):
                 strict_p1_counts[key] += 1
@@ -100,7 +98,7 @@ def compute_candidates_analysis(db_path: Path = CANDIDATES_DB) -> dict | None:
     """Compute priority-exclusive counts on the 400k replacement pool SQLite DB."""
     if not db_path.exists():
         return None
-    con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
+    con = open_candidates_ro(db_path)
     try:
         assigned: dict[str, str] = {}
         for key, _, tags in PRIORITY_CATEGORIES:
@@ -151,61 +149,33 @@ def build_report(p1_entries: list[dict], all_entries: list[dict]) -> dict:
     all_packs = analyze_entries(all_entries)
     sample = load_or_compute_sample_analysis()
 
-    rows = []
-    for idx, (key, label, tags) in enumerate(PRIORITY_CATEGORIES, start=1):
+    def _row(key: str, label: str, *, priority: int | None, themes: list[str], assigned: int) -> dict:
         p1_prio = p1["priority"].get(key, 0)
-        p1_assigned = p1["assigned"].get(key, 0)
-        rows.append(
-            {
-                "priority": idx,
-                "key": key,
-                "label": label,
-                "themes": sorted(tags),
-                "p1_assigned": p1_assigned,
-                "p1_priority": p1_prio,
-                "p1_pct": (p1_prio / p1["total"] * 100.0) if p1["total"] else 0.0,
-                "p1_bands": p1["bands"].get(key, [0, 0, 0, 0]),
-                "all_packs_priority": all_packs["priority"].get(key, 0),
-                "sample_priority": sample["sample_priority"].get(key, 0) if sample and "sample_priority" in sample else None,
-                "sample_pct": (
-                    sample["sample_priority"].get(key, 0) / sample["sample_total"] * 100.0
-                    if sample and sample.get("sample_total") and "sample_priority" in sample
-                    else None
-                ),
-                "strict_p1_priority": sample["strict_p1_priority"].get(key, 0) if sample and "strict_p1_priority" in sample else None,
-                "candidates_priority": sample["candidates_priority"].get(key, 0) if sample and "candidates_priority" in sample else None,
-                "candidates_pct": (
-                    sample["candidates_priority"].get(key, 0) / sample["candidates_total"] * 100.0
-                    if sample and sample.get("candidates_total")
-                    else None
-                ),
-            }
-        )
+        has_sample = bool(sample and "sample_priority" in sample)
+        sample_total = sample.get("sample_total") if sample else None
+        cand_total = sample.get("candidates_total") if sample else None
+        return {
+            "priority": priority,
+            "key": key,
+            "label": label,
+            "themes": themes,
+            "p1_assigned": assigned,
+            "p1_priority": p1_prio,
+            "p1_pct": (p1_prio / p1["total"] * 100.0) if p1["total"] else 0.0,
+            "p1_bands": p1["bands"].get(key, [0, 0, 0, 0]),
+            "all_packs_priority": all_packs["priority"].get(key, 0),
+            "sample_priority": sample["sample_priority"].get(key, 0) if has_sample else None,
+            "sample_pct": (sample["sample_priority"].get(key, 0) / sample_total * 100.0) if has_sample and sample_total else None,
+            "strict_p1_priority": sample["strict_p1_priority"].get(key, 0) if sample and "strict_p1_priority" in sample else None,
+            "candidates_priority": sample["candidates_priority"].get(key, 0) if sample and "candidates_priority" in sample else None,
+            "candidates_pct": (sample["candidates_priority"].get(key, 0) / cand_total * 100.0) if sample and cand_total else None,
+        }
 
-    other_row = {
-        "priority": None,
-        "key": "other",
-        "label": "Other / Uncategorised",
-        "themes": [],
-        "p1_assigned": 0,
-        "p1_priority": p1["priority"].get("other", 0),
-        "p1_pct": (p1["priority"].get("other", 0) / p1["total"] * 100.0) if p1["total"] else 0.0,
-        "p1_bands": p1["bands"].get("other", [0, 0, 0, 0]),
-        "all_packs_priority": all_packs["priority"].get("other", 0),
-        "sample_priority": sample["sample_priority"].get("other", 0) if sample and "sample_priority" in sample else None,
-        "sample_pct": (
-            sample["sample_priority"].get("other", 0) / sample["sample_total"] * 100.0
-            if sample and sample.get("sample_total")
-            else None
-        ),
-        "strict_p1_priority": sample["strict_p1_priority"].get("other", 0) if sample and "strict_p1_priority" in sample else None,
-        "candidates_priority": sample["candidates_priority"].get("other", 0) if sample and "candidates_priority" in sample else None,
-        "candidates_pct": (
-            sample["candidates_priority"].get("other", 0) / sample["candidates_total"] * 100.0
-            if sample and sample.get("candidates_total")
-            else None
-        ),
-    }
+    rows = [
+        _row(key, label, priority=idx, themes=sorted(tags), assigned=p1["assigned"].get(key, 0))
+        for idx, (key, label, tags) in enumerate(PRIORITY_CATEGORIES, start=1)
+    ]
+    other_row = _row("other", "Other / Uncategorised", priority=None, themes=[], assigned=0)
 
     return {
         "rows": rows,

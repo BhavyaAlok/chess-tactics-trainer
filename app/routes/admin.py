@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from app.content import admin_state, candidates
-from app.content.store import store
+from app.content.store import lookup_replacement, store
 from app.deps import require_admin
 from app.domain import packs
 from app.services import admin_catalog
@@ -180,7 +180,7 @@ class SwapIn(BaseModel):
 @router.post("/api/admin/swap")
 def admin_swap(body: SwapIn):
     pack, effective, original = _resolved_or_404(body.puzzle_id)
-    replacement = admin_state.get_custom(body.new_id) or candidates.get(body.new_id)
+    replacement = lookup_replacement(body.new_id)
     if replacement is None:
         raise HTTPException(404, "unknown replacement puzzle")
     slot_id = original["id"]

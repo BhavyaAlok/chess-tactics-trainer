@@ -8,9 +8,9 @@ from pathlib import Path
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
-from tactics.config import PART1_TRACKS
-
 from . import features, progress
+from .domain.packs import pack_badge
+from .progress.rating import START_RATING
 
 APP_DIR = Path(__file__).resolve().parent
 
@@ -40,16 +40,14 @@ def make_url(path: str, base_path: str = "") -> str:
 
 
 def admin_enabled() -> bool:
-    raw = os.environ.get("ENABLE_ADMIN", "true").strip().lower()
-    return raw not in ("0", "false", "no", "off")
+    return features.parse_bool(os.environ.get("ENABLE_ADMIN", "true"), default=True)
 
 
 def _apply_defaults(context: dict, *, pack_totals: dict[str, int], base_path: str, static_mode: bool, rating: int | None = None) -> dict:
     context.setdefault("rating", progress.user_rating() if rating is None else rating)
     context.setdefault("active", "")
     context.setdefault("pack_totals", pack_totals)
-    context.setdefault("total_puzzles", sum(pack_totals.values()))
-    context.setdefault("track_count", len(PART1_TRACKS))
+    context.setdefault("pack_badge", pack_badge)
     context.setdefault("asset_v", ASSET_VERSION)
     context.setdefault("base_path", base_path)
     context.setdefault("static_mode", static_mode)
@@ -81,6 +79,6 @@ def render_html(name: str, *, pack_totals: dict[str, int], base_path: str = "", 
         pack_totals=pack_totals,
         base_path=base_path,
         static_mode=static_mode,
-        rating=context.get("rating", 1500),
+        rating=context.get("rating", START_RATING),
     )
     return templates.get_template(name).render(context)

@@ -5,15 +5,6 @@ import chess
 
 from .models import Puzzle
 
-PIECE_VALUES = {
-    chess.PAWN: 1,
-    chess.KNIGHT: 3,
-    chess.BISHOP: 3,
-    chess.ROOK: 5,
-    chess.QUEEN: 9,
-    chess.KING: 0,
-}
-
 WHITE_SAC_TARGETS = {"f7", "g7", "h7"}
 BLACK_SAC_TARGETS = {"f2", "g2", "h2"}
 

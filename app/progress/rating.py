@@ -20,12 +20,8 @@ def k_factor(pack: str) -> int:
 
 
 def score_for(*, clean_solve: bool, stored_result: str) -> float | None:
-    """Elo score of a first completion, or None when it must not be rated."""
-    if clean_solve:
-        return 1.0
-    if stored_result == "skipped":
-        return None
-    return 0.0
+    """Elo score of a first completion."""
+    return 1.0 if clean_solve else 0.0
 
 
 def rating_change(

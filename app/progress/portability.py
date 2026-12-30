@@ -65,6 +65,19 @@ def migrate(tables):
             "meta": [*tables.get("meta", []), {"key": "extra_ms", "value": str(total)}]}
 
 
+def _insert_rows(conn: sqlite3.Connection, table: str, rows: list[dict]) -> None:
+    if not rows:
+        return
+    cols = list(rows[0])
+    if any(set(r) != set(cols) for r in rows):
+        raise ValueError("Inconsistent backup columns")
+    sql = (
+        f"INSERT INTO {table} ({', '.join(cols)}) "
+        f"VALUES ({', '.join('?' for _ in cols)})"
+    )
+    conn.executemany(sql, [tuple(r.get(c) for c in cols) for r in rows])
+
+
 def initialize(conn, schema):
     columns = {r["name"] for r in conn.execute("PRAGMA table_info(puzzle_state)")}
     if columns and "status" not in columns:
@@ -80,22 +93,35 @@ def initialize(conn, schema):
             conn.execute(statement)
     if migrated:
         for name in ("puzzle_state", "meta"):
-            for row in migrated[name]:
-                conn.execute(f"INSERT INTO {name} ({','.join(row)}) VALUES ({','.join('?' for _ in row)})",
-                             tuple(row.values()))
+            _insert_rows(conn, name, migrated[name])
     migrate_legacy_packs(conn)
+
+
+def _is_non_neg_int(val: object) -> bool:
+    return type(val) is int and val >= 0
+
+
+def _valid_result(v: object) -> bool:
+    if not isinstance(v, dict):
+        return False
+    if not all(_is_non_neg_int(v.get(k)) for k in ("total", "solved", "elapsed_ms")):
+        return False
+    if v["solved"] > v["total"]:
+        return False
+    cm = v.get("correct_ms")
+    return cm is None or _is_non_neg_int(cm)
 
 
 def validate_collection(row):
     """Validate the bounded parts used by resume, comparison and checkpointing."""
     d = row.get("data")
-    if not isinstance(d, dict) or not isinstance(row.get("key"), str):
+    if not isinstance(d, dict) or not isinstance(row.get("key"), str) or not row["key"]:
         raise ValueError("Invalid collection")
-    if not isinstance(row.get("revision"), int) or row["revision"] < 0:
+    if not _is_non_neg_int(row.get("revision")):
         raise ValueError("Invalid revision")
-    if not isinstance(d.get("title"), str) or not isinstance(d.get("count"), int):
+    if not isinstance(d.get("title"), str) or not _is_non_neg_int(d.get("count")):
         raise ValueError("Missing collection title or count")
-    if not isinstance(d.get("lifetime_ms"), int) or d["lifetime_ms"] < 0:
+    if not _is_non_neg_int(d.get("lifetime_ms")):
         raise ValueError("Invalid training time")
     history = d.get("history")
     if not isinstance(history, list) or len(history) != min(d["count"], 7):
@@ -103,18 +129,17 @@ def validate_collection(row):
     for h in history:
         if not isinstance(h, dict) or not isinstance(h.get("completed_at"), str):
             raise ValueError("Invalid run summary")
-        if not all(isinstance(h.get(k), int) for k in ("total", "solved", "number", "elapsed_ms")):
+        if not _valid_result(h) or not _is_non_neg_int(h.get("number")):
             raise ValueError("Invalid run totals")
     if "active" in d:
         a = d["active"]
-        if not isinstance(a, dict) or not isinstance(a.get("total"), int):
+        if not isinstance(a, dict) or not _is_non_neg_int(a.get("total")):
             raise ValueError("Invalid active run")
         if not isinstance(a.get("results"), dict) or not isinstance(a.get("pending"), dict):
             raise ValueError("Invalid puzzle progress")
-        for v in a["results"].values():
-            if not isinstance(v, dict) or not all(isinstance(v.get(k), int) for k in ("total", "solved", "elapsed_ms")):
-                raise ValueError("Invalid active result")
-        if any(not isinstance(t, int) or t < 0 for t in a["pending"].values()):
+        if not all(_valid_result(v) for v in a["results"].values()):
+            raise ValueError("Invalid active result")
+        if any(not _is_non_neg_int(t) for t in a["pending"].values()):
             raise ValueError("Invalid unfinished time")
 
 
@@ -163,14 +188,7 @@ def import_all(data: dict) -> dict[str, int]:
                     for r in rows:
                         if r.get("key") in ("user_rating", "extra_ms"):
                             int(r["value"])
-                cols = list(rows[0])
-                if any(set(r) != set(cols) for r in rows):
-                    raise ValueError("Inconsistent backup columns")
-                sql = (
-                    f"INSERT INTO {table} ({', '.join(cols)}) "
-                    f"VALUES ({', '.join('?' for _ in cols)})"
-                )
-                conn.executemany(sql, [tuple(r.get(c) for c in cols) for r in rows])
+                _insert_rows(conn, table, rows)
             migrate_legacy_packs(conn)
     except (sqlite3.Error, KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f"export file does not fit the schema: {exc}") from exc

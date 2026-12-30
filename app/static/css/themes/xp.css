@@ -3,8 +3,6 @@
   color-scheme: light;
   --bg: #ece9d8;
   --bg-2: #e2dec8;
-  --bg-glow-1: rgba(36, 94, 219, 0.06);
-  --bg-glow-2: rgba(60, 158, 50, 0.05);
   --sidebar-bg: linear-gradient(180deg, #7aa1e6 0%, #638be0 48%, #547bd3 100%);
   --panel: #ffffff;
   --panel-2: #f5f3ea;
@@ -26,7 +24,6 @@
   --purple-2: #8a5cc2;
   --yellow: #a86400;
   --red: #c41e1e;
-  --orange: #e68b2c;
   --radius: 6px;
   --radius-sm: 4px;
   --shadow: 2px 3px 8px rgba(0, 29, 79, 0.18);
@@ -96,33 +93,22 @@
 
 :root[data-ui-theme="xp"] .sidebar .rating-chip .value { color: #0054e3; }
 :root[data-ui-theme="xp"] .sidebar .rating-chip .label,
-:root[data-ui-theme="xp"] .sidebar .rating-chip .sub,
-:root[data-ui-theme="xp"] .sidebar-note { color: #1f3354; }
+:root[data-ui-theme="xp"] .sidebar .rating-chip .sub { color: #1f3354; }
 :root[data-ui-theme="xp"] .sidebar-note { color: #e8f0ff; }
 
 :root[data-ui-theme="xp"] .panel-box,
-:root[data-ui-theme="xp"] .card,
 :root[data-ui-theme="xp"] .track,
 :root[data-ui-theme="xp"] .stat,
-:root[data-ui-theme="xp"] .trainer-panel,
-:root[data-ui-theme="xp"] .rating-card,
 :root[data-ui-theme="xp"] .all-card,
-:root[data-ui-theme="xp"] .choice,
 :root[data-ui-theme="xp"] .chapter-card,
 :root[data-ui-theme="xp"] .lesson-tabs {
   border-color: #7f9db9;
   box-shadow: 0 2px 6px rgba(0, 44, 115, 0.10);
 }
 
-:root[data-ui-theme="xp"] .choice:hover,
 :root[data-ui-theme="xp"] .chapter-card:hover {
   border-color: #003c74;
   background: #eef4ff;
-}
-
-:root[data-ui-theme="xp"] .choice-label,
-:root[data-ui-theme="xp"] .choice-cta {
-  color: #0054e3;
 }
 
 :root[data-ui-theme="xp"] .lesson-tabs .tab.done-pill {

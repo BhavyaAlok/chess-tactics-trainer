@@ -15,7 +15,6 @@ from tactics.config import (
     PACK_FILES,
     PHASE1_LEARN_FILE,
     PHASE1_PACK_FILES,
-    PREALIGNMENT_PACK_FILE,
 )
 
 TRANSIENT_FIELDS = ("pack", "slot_id", "swapped_from")
@@ -47,10 +46,7 @@ def _effective_note(entry: dict, notes_map: dict[str, dict[str, str]]) -> dict[s
 
 
 def _pack_paths() -> dict[str, Path]:
-    paths: dict[str, Path] = {**PACK_FILES, **PHASE1_PACK_FILES}
-    if PREALIGNMENT_PACK_FILE.exists():
-        paths[packs.PRE] = PREALIGNMENT_PACK_FILE
-    return paths
+    return {**PACK_FILES, **PHASE1_PACK_FILES}
 
 
 def bake_admin_to_packs(

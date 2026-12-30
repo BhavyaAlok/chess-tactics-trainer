@@ -2,11 +2,9 @@
 # API return 404, its puzzle pack is not loaded, it is left out of navigation,
 # the home page and the static GitHub Pages build.
 #
-# Override without editing this file:  CTART_FEATURES=prealignment
-# (or CTART_FEATURES=prealignment=off to force it off).
+# Override without editing this file:  CTART_FEATURES=visualize=off
+# (or CTART_FEATURES=visualize to force it on).
 
 [features]
-# Pre-alignment: 10 timed, rated sets of 6 puzzles (/prealignment).
-prealignment = false
-# Visualize prototype using the 65 Learning examples.
+# Visualize (Phase V) trainer (/visualize).
 visualize = true

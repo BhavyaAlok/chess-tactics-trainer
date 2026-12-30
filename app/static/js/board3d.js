@@ -3,6 +3,7 @@ import { OrbitControls } from "../vendor/three/OrbitControls.js";
 import { RoomEnvironment } from "../vendor/three/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "../vendor/three/RoundedBoxGeometry.js";
 import { INPUT_EVENT_TYPE } from "../vendor/cm-chessboard/src/Chessboard.js";
+import { PIECES_3D_SETS } from "./settings.js";
 
 const STAUNTON_BASE = new URL("../vendor/staunton/", import.meta.url).href;
 const CHESS3D_BASE = new URL("../vendor/chess3d/", import.meta.url).href;
@@ -37,7 +38,6 @@ function writeCustomView(view) {
   }
 }
 
-const SQUARE_SIZE = 1.0;
 const BOARD_SPAN = 8.0;
 const BORDER_WIDTH = 0.88;
 const TOTAL_SPAN = BOARD_SPAN + BORDER_WIDTH * 2;
@@ -558,7 +558,8 @@ function createContactShadowTexture() {
 }
 
 function loadPieceSet(setId = "walnut") {
-  const id = ["staunton", "walnut", "deco"].includes(setId) ? setId : "walnut";
+  const validIds = Object.keys(PIECES_3D_SETS);
+  const id = validIds.includes(setId) ? setId : "walnut";
   if (cachedSetPromises.has(id)) return cachedSetPromises.get(id);
 
   const buildUvGeo = (buf, info) => {
@@ -806,7 +807,6 @@ function createArrowMesh(from, to, colorHex) {
   const shaftLen = Math.max(0.16, len - startPad - 0.36);
   const shaftW = 0.135;
   const headW = 0.31;
-  const headLen = 0.36;
 
   const shape = new THREE.Shape();
   shape.moveTo(startPad, -shaftW);
@@ -845,6 +845,20 @@ function createArrowMesh(from, to, colorHex) {
 
 function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3);
+}
+
+function disposeObject3D(obj) {
+  if (!obj) return;
+  obj.geometry?.dispose?.();
+  if (Array.isArray(obj.material)) obj.material.forEach((m) => m?.dispose?.());
+  else obj.material?.dispose?.();
+}
+
+function disposeGroup(group) {
+  if (!group) return;
+  while (group.children.length) {
+    disposeObject3D(group.children.pop());
+  }
 }
 
 export class Chessboard3D {
@@ -887,7 +901,7 @@ export class Chessboard3D {
     this._initScene();
     this._bindEvents();
     this._applyOrientation(true);
-    this._setCameraPreset(this.orientation === "b" ? "default" : "default", true);
+    this._setCameraPreset("default", true);
     this._loadPiecesAndRender();
     this._scheduleFrame();
   }
@@ -1463,11 +1477,7 @@ export class Chessboard3D {
   }
 
   _rebuildMarkers() {
-    while (this.markersGroup.children.length) {
-      const m = this.markersGroup.children.pop();
-      m.geometry?.dispose();
-      m.material?.dispose();
-    }
+    disposeGroup(this.markersGroup);
     const allItems = this.markers.concat(this.legalDots);
     for (const item of allItems) {
       const style = markerStyle(item.type);
@@ -1535,8 +1545,6 @@ export class Chessboard3D {
         this.markersGroup.add(pad);
 
         // Crisp glowing frame border
-        const borderGeo = new THREE.PlaneGeometry(0.98, 0.98);
-        borderGeo.rotateX(-Math.PI / 2);
         const shape = new THREE.Shape();
         const o = 0.49;
         const inner = 0.42;
@@ -1552,7 +1560,6 @@ export class Chessboard3D {
         hole.lineTo(inner, -inner);
         hole.closePath();
         shape.holes.push(hole);
-        borderGeo.dispose();
         const frameGeo = new THREE.ShapeGeometry(shape);
         frameGeo.rotateX(-Math.PI / 2);
         const frame = new THREE.Mesh(
@@ -1574,11 +1581,8 @@ export class Chessboard3D {
   }
 
   _rebuildArrows() {
-    while (this.arrowsGroup.children.length) {
-      const m = this.arrowsGroup.children.pop();
-      m.geometry?.dispose();
-      m.material?.dispose();
-    }
+    disposeGroup(this.arrowsGroup);
+    this.previewArrowMesh = null;
     for (const a of this.arrows) {
       const mesh = createArrowMesh(a.from, a.to, arrowColor(a.type));
       if (mesh) this.arrowsGroup.add(mesh);
@@ -1611,15 +1615,26 @@ export class Chessboard3D {
     this._rebuildMarkers();
   }
 
-  _cancelDrag(fireEvent = true) {
-    if (!this.dragging) return;
-    const { square, node } = this.dragging;
+  _resetDraggedPiece(square, node) {
     const w = squareToWorld(square);
     node.group.position.set(w.x, 0, w.z);
     if (node.contact) {
       node.contact.position.y = 0.005;
       node.contact.material.opacity = 0.72;
     }
+  }
+
+  _pointerDist(e) {
+    return Math.hypot(
+      e.clientX - this.pointerDownPos.x,
+      e.clientY - this.pointerDownPos.y,
+    );
+  }
+
+  _cancelDrag(fireEvent = true) {
+    if (!this.dragging) return;
+    const { square, node } = this.dragging;
+    this._resetDraggedPiece(square, node);
     this.dragging = null;
     this.needsRender = true;
     this._scheduleFrame();
@@ -1649,8 +1664,7 @@ export class Chessboard3D {
   _setPreviewArrow(from, to, kind) {
     if (this.previewArrowMesh) {
       this.arrowsGroup.remove(this.previewArrowMesh);
-      this.previewArrowMesh.geometry?.dispose();
-      this.previewArrowMesh.material?.dispose();
+      disposeObject3D(this.previewArrowMesh);
       this.previewArrowMesh = null;
     }
     if (from && to && from !== to) {
@@ -1751,10 +1765,7 @@ export class Chessboard3D {
         return;
       }
       if (e.button !== 0 || !this.pointerDownPos) return;
-      const dist = Math.hypot(
-        e.clientX - this.pointerDownPos.x,
-        e.clientY - this.pointerDownPos.y,
-      );
+      const dist = this._pointerDist(e);
       this.pointerDownPos = null;
       this.controls.enabled = true;
       const square = this._pickSquareFromEvent(e);
@@ -1765,12 +1776,7 @@ export class Chessboard3D {
           const from = this.dragging.square;
           const node = this.dragging.node;
           this.dragging = null;
-          const fw = squareToWorld(from);
-          node.group.position.set(fw.x, 0, fw.z);
-          if (node.contact) {
-            node.contact.position.y = 0.005;
-            node.contact.material.opacity = 0.72;
-          }
+          this._resetDraggedPiece(from, node);
           if (square && square !== from) {
             this._clearSelectedMove();
             this._attemptMove(from, square);
@@ -2141,6 +2147,10 @@ export class Chessboard3D {
       el.removeEventListener("pointermove", this._onPointerMove);
       el.removeEventListener("pointerleave", this._onPointerLeave);
     }
+    disposeGroup(this.markersGroup);
+    disposeGroup(this.arrowsGroup);
+    this.previewArrowMesh = null;
+    disposeObject3D(this.hoverMesh);
     this.controls?.dispose();
     this.envRT?.dispose();
     this.backdropTex?.dispose();

@@ -8,12 +8,11 @@ from fastapi.staticfiles import StaticFiles
 
 from . import progress
 from .content.store import store
-from .routes import admin, admin_phase1, learner, pages, phase1, puzzles
-from .templating import APP_DIR, ASSET_VERSION, templates
+from .routes import admin, admin_phase1, learner, pages, phase1
+from .templating import APP_DIR
 
 ROUTERS = (
     pages.router,
-    puzzles.router,
     learner.router,
     phase1.router,
     admin.router,
@@ -27,8 +26,6 @@ async def lifespan(app: FastAPI):
     store.load()
     progress.init()
     app.state.pack_totals = store.pack_totals()
-    app.state.phase1_totals = store.phase1_totals()
-    app.state.track_meta = store.track_meta()
     yield
     progress.close()
 
@@ -44,8 +41,6 @@ def create_app() -> FastAPI:
         return response
 
     app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
-    app.state.templates = templates
-    app.state.asset_v = ASSET_VERSION
     for router in ROUTERS:
         app.include_router(router)
     return app

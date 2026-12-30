@@ -3,8 +3,6 @@
   color-scheme: dark;
   --bg: #004c54;
   --bg-2: #001a33;
-  --bg-glow-1: rgba(255, 0, 200, 0.16);
-  --bg-glow-2: rgba(0, 255, 200, 0.16);
   --sidebar-bg: linear-gradient(180deg, #001b48 0%, #15003b 100%);
   --panel: #c0c0c0;
   --panel-2: #d8d8d8;
@@ -26,7 +24,6 @@
   --purple-2: #c800ff;
   --yellow: #b35900;
   --red: #cc0000;
-  --orange: #d95f00;
   --radius: 2px;
   --radius-sm: 2px;
   --shadow: 4px 4px 0 #000000;
@@ -126,13 +123,9 @@
 :root[data-ui-theme="retro90s"] .sidebar-note { color: #00ffcc; }
 
 :root[data-ui-theme="retro90s"] .panel-box,
-:root[data-ui-theme="retro90s"] .card,
 :root[data-ui-theme="retro90s"] .track,
 :root[data-ui-theme="retro90s"] .stat,
-:root[data-ui-theme="retro90s"] .trainer-panel,
-:root[data-ui-theme="retro90s"] .rating-card,
 :root[data-ui-theme="retro90s"] .all-card,
-:root[data-ui-theme="retro90s"] .choice,
 :root[data-ui-theme="retro90s"] .chapter-card,
 :root[data-ui-theme="retro90s"] .lesson-tabs,
 :root[data-ui-theme="retro90s"] .overlay .modal {
@@ -142,21 +135,13 @@
   box-shadow: 4px 4px 0 #000000;
 }
 
-:root[data-ui-theme="retro90s"] .choice-label,
-:root[data-ui-theme="retro90s"] .choice-cta {
-  color: #000080;
-}
-
-:root[data-ui-theme="retro90s"] .choice-title,
-:root[data-ui-theme="retro90s"] .choice-sub,
 :root[data-ui-theme="retro90s"] .chapter-title,
 :root[data-ui-theme="retro90s"] .chapter-sub {
   color: #101010;
 }
 
 :root[data-ui-theme="retro90s"] .panel-box > h2,
-:root[data-ui-theme="retro90s"] .all-card h2,
-:root[data-ui-theme="retro90s"] .card .top h3 {
+:root[data-ui-theme="retro90s"] .all-card h2 {
   background: linear-gradient(90deg, #000080, #1084d0);
   color: #ffffff;
   padding: 5px 8px;

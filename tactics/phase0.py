@@ -1,27 +1,24 @@
-"""Build Phase 0 datasets (13 lesson chapters, 50-puzzle tagged check, 100-puzzle untagged test)
+"""Build Phase 1 datasets (13 lesson chapters, 50-puzzle tagged check, 100-puzzle untagged test)
 from the 400k candidates database.
 """
 from __future__ import annotations
 
 import json
 import random
-import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
 import chess
 
+from .candidate_pool import iter_candidates, reserved_from_packs, track_matches
 from .chess_utils import PIECE_VALUES, compute_tactical_annotations
 from .config import (
     CANDIDATES_DB,
     PACK_DIR,
     PACK_FILES,
     PART1_TRACKS,
-    PHASE1_CHAPTERS_DIR,
     PHASE1_LEARN_FILE,
     PHASE1_PACK_FILES,
-    PREALIGNMENT_PACK_FILE,
-    Track,
 )
 from .lichess import normalize_fen
 
@@ -67,66 +64,18 @@ MIXED_ENDGAME_CAP = 30
 TAGGED_ZUGZWANG_REALLOC = ("fork", "deflection")
 MIXED_ZUGZWANG_REALLOC = ("mate_in_2", "fork", "pin_skewer_xray", "deflection")
 
-PIECE_VALUES = {
-    chess.PAWN: 1,
-    chess.KNIGHT: 3,
-    chess.BISHOP: 3,
-    chess.ROOK: 5,
-    chess.QUEEN: 9,
-    chess.KING: 100,
-}
-
-
-def _track_matches(track: Track, themes: set[str]) -> bool:
-    if track.match == "all":
-        return all(t in themes for t in track.themes)
-    return any(t in themes for t in track.themes)
-
 
 def _load_candidates_by_track(db_path: Path) -> dict[str, list[dict]]:
     if not db_path.exists():
         raise FileNotFoundError(
             f"Missing candidate DB at {db_path}. Run: python -m scripts.build_candidates --rows 400000"
         )
-    con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
-    con.row_factory = sqlite3.Row
-    try:
-        rows = con.execute(
-            "SELECT id, fen, start_fen, moves, solver_moves, rating, rd, "
-            "popularity, plays, game_url, opening_tags FROM candidates "
-            "WHERE rating <= 2150"
-        ).fetchall()
-        theme_rows = con.execute(
-            "SELECT candidate_id, theme FROM candidate_themes"
-        ).fetchall()
-    finally:
-        con.close()
-
-    themes_map: dict[str, list[str]] = {}
-    for tr in theme_rows:
-        themes_map.setdefault(tr["candidate_id"], []).append(tr["theme"])
-
     by_track: dict[str, list[dict]] = {t.key: [] for t in PART1_TRACKS}
-    for row in rows:
-        th = themes_map.get(row["id"], [])
-        th_set = set(th)
-        entry = {
-            "id": row["id"],
-            "fen": row["fen"],
-            "start_fen": row["start_fen"],
-            "moves": row["moves"].split(),
-            "solver_moves": row["solver_moves"].split(),
-            "rating": int(row["rating"]),
-            "rd": int(row["rd"]),
-            "popularity": int(row["popularity"]),
-            "plays": int(row["plays"]),
-            "themes": sorted(th),
-            "game_url": row["game_url"] or "",
-            "opening_tags": (row["opening_tags"] or "").split(),
-            "norm_fen": normalize_fen(row["start_fen"]),
-        }
+    for entry in iter_candidates(db_path, high=2150):
+        entry["norm_fen"] = normalize_fen(entry["start_fen"])
+        themes = set(entry["themes"])
         for track in PART1_TRACKS:
-            if _track_matches(track, th_set):
+            if track_matches(track, themes):
                 by_track[track.key].append(entry)
     return by_track
 
@@ -324,20 +273,13 @@ def _pack_entry(
 
 
 def build_phase0_packs(db_path: Path = CANDIDATES_DB) -> dict:
-    """Build and write all three Phase 0 JSON packs from ``candidates.db``."""
+    """Build and write all three Phase 1 JSON packs from ``candidates.db``."""
     rng = random.Random(PHASE0_SEED)
     by_track = _load_candidates_by_track(db_path)
-    used_ids: set[str] = set()
-    used_fens: set[str] = set()
-    for path in PACK_FILES.values():
-        if path.exists():
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            for p in payload.get("puzzles", []):
-                used_ids.add(p["id"])
-                used_fens.add(normalize_fen(p["start_fen"]))
+    used_ids, used_fens = reserved_from_packs(PACK_FILES.values())
 
     # 1. Learn chapters (13 chapters x 5 progressive examples = 65 examples).
-    # Theory & concept diagrams live exclusively in data/phase0/chapters/<track>/lesson.json.
+    # Theory & concept diagrams live exclusively in data/phase1/chapters/<track>/lesson.json.
     chapters_out: list[dict] = []
     for ch_idx, track in enumerate(PART1_TRACKS):
         cands = by_track[track.key]
@@ -588,22 +530,9 @@ def _refine_pack(
 def refine_learning_sets(db_path: Path = CANDIDATES_DB) -> dict:
     """Keep clean puzzles in 1.2 (50) and 1.3 (100) and replace excess endgame / zugzwang slots."""
     by_track = _load_candidates_by_track(db_path)
-    used_ids: set[str] = set()
-    used_fens: set[str] = set()
-
-    def reserve(entry: dict) -> None:
-        used_ids.add(entry["id"])
-        used_fens.add(normalize_fen(entry["start_fen"]))
-
-    for path in (*PACK_FILES.values(), PREALIGNMENT_PACK_FILE, PHASE1_LEARN_PATH, PHASE1_TAGGED_PATH, PHASE1_MIXED_PATH):
-        if not path.exists():
-            continue
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        for entry in payload.get("puzzles", []):
-            reserve(entry)
-        for ch in payload.get("chapters", []):
-            for ex in ch.get("examples", []):
-                reserve(ex)
+    used_ids, used_fens = reserved_from_packs(
+        (*PACK_FILES.values(), PHASE1_LEARN_PATH, *PHASE1_PACK_FILES.values())
+    )
 
     tagged_payload = json.loads(PHASE1_TAGGED_PATH.read_text(encoding="utf-8"))
     mixed_payload = json.loads(PHASE1_MIXED_PATH.read_text(encoding="utf-8"))

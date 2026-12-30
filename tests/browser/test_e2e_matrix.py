@@ -231,12 +231,12 @@ def test_3d_board_loads_assets_and_accepts_move(runtime):
               || pack.entries.filter(e => e.track === 'mate_in_1').sort((a, b) => a.track_index - b.track_index)[0];
             return p.moves[1];
           }
-          const deck = await fetch('/api/deck?pack=p2_1&track=mate_in_1&filter=all').then(r => r.json());
+          const pack = await fetch('/api/content/pack/p2_1').then(r => r.json());
           const cols = await fetch('/api/collections').then(r => r.json());
           const col = cols.find(c => c.key === 'p2_1:mate_in_1');
-          const curId = col?.data?.active?.resume_at || deck.items[0].id;
-          const sol = await fetch('/api/solution?puzzle_id=' + encodeURIComponent(curId) + '&ply=0').then(r => r.json());
-          return sol.moves[0].uci;
+          const mate1 = pack.entries.filter(e => e.track === 'mate_in_1').sort((a, b) => a.track_index - b.track_index);
+          const curId = col?.data?.active?.resume_at || mate1[0].id;
+          return pack.entries.find(e => e.id === curId).moves[1];
         }""")
         assert move_uci and len(move_uci) >= 4
 
@@ -319,7 +319,8 @@ def test_quiet_play_layout_menus_rating_and_single_row_next(live_server):
         assert page.locator("#turn-bar #prev-puzzle-btn").is_visible()
         assert page.locator("#turn-bar #skip-btn").is_visible()
         assert page.locator("#turn-bar #next-btn").is_hidden()
-        assert page.locator("#play-rating").is_visible()
+        # The board mounts before the first puzzle's metadata is rendered.
+        page.locator("#play-rating").wait_for(state="visible")
         assert page.locator("#play-rating").inner_text().startswith("Rating ")
         assert page.locator("#play-tag").is_visible()
         assert len(page.locator("#play-tag").inner_text().strip()) > 0

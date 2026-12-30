@@ -1,7 +1,37 @@
 """Pack-independent helpers for verified visualization histories."""
+import json
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 
 import chess
+
+
+def fetch_games_ndjson(game_ids: list[str], *, batch_size: int = 200, log: bool = False) -> dict[str, dict]:
+    """Fetch Lichess game NDJSON exports by ID in batches."""
+    games: dict[str, dict] = {}
+    unique = list(dict.fromkeys(game_ids))
+    for i in range(0, len(unique), batch_size):
+        chunk = unique[i:i + batch_size]
+        req = Request(
+            "https://lichess.org/api/games/export/_ids",
+            data=",".join(chunk).encode("ascii"),
+            headers={"Accept": "application/x-ndjson", "Content-Type": "text/plain"},
+        )
+        try:
+            with urlopen(req, timeout=90) as resp:
+                raw = resp.read()
+        except HTTPError as exc:
+            if log:
+                print(f"WARN: Lichess export batch {i // batch_size + 1} failed: HTTP {exc.code}")
+            continue
+        for line in raw.splitlines():
+            if line.strip():
+                g = json.loads(line)
+                games[g["id"]] = g
+        if log:
+            print(f"Fetched {len(games)} / {len(unique)} games")
+    return games
 
 
 def reference(puzzle):

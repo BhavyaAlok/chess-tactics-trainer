@@ -26,12 +26,6 @@
    "count": 1101,
    "sha256": "c76071d2c7d155f5af4493bb0458e8bc43b052cd01d3532c0848112f63c3ff2f",
    "bytes": 740122
-  },
-  "pre": {
-   "file": "prealignment.json",
-   "count": 60,
-   "sha256": "af4d4736953f4fa674f80a7987097239aab2832d41b7c233858adb4904c30ec0",
-   "bytes": 47980
   }
  },
  "report": {

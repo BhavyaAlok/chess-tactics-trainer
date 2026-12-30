@@ -1,12 +1,9 @@
 """Exercise Phase V hub, V.0, V.1, and prototype modes on FastAPI and static subpath."""
-import http.server
 import re
-import threading
-from functools import partial
 
 import pytest
 
-from scripts.build_static import build_static
+from tests.browser._helpers import serve_static
 
 pytestmark = pytest.mark.browser
 
@@ -17,16 +14,8 @@ def visualize_base(request, tmp_path, monkeypatch, live_server):
         yield live_server, "local"
         return
     monkeypatch.setenv("CTART_FEATURES", "visualize")
-    build_static(tmp_path / "trainer", base_path="/trainer")
-    handler = partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path))
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}/trainer", "static"
-        finally:
-            server.shutdown()
-            thread.join()
+    with serve_static(tmp_path, base_path="/trainer") as base:
+        yield base, "static"
 
 
 def test_visualize_modes(live_server):
@@ -128,8 +117,8 @@ def test_visualize_modes(live_server):
             assert "Kh8" in page.inner_text("#turn-after")
             api.expect(page.locator("#turn-after .turn-after-lead")).to_be_visible()
             api.expect(page.locator("#turn-after .turn-after-played")).to_contain_text("Kh8")
-            api.expect(page.locator("#history-box")).to_be_hidden()
-            api.expect(page.locator("#line")).to_be_hidden()
+            api.expect(page.locator("#v-seq-box")).to_be_visible()
+            api.expect(page.locator("#v-seq-moves .v-mv-lead").first).to_be_visible()
             assert before == pieces.evaluate_all("xs => xs.map(x => x.outerHTML)")
             move("d1d8")
             assert page.inner_text("#feedback") == "Solved!"
@@ -214,7 +203,8 @@ def test_phase_v_hub_and_play(visualize_base):
         api.expect(page.locator("#depth-badge")).to_have_count(0)
         api.expect(page.locator("#start")).to_have_count(0)
         api.expect(page.locator("#badge")).to_contain_text("1 ply")
-        api.expect(page.locator("#history-box")).to_be_hidden()
+        api.expect(page.locator("#v-seq-box")).to_be_visible()
+        api.expect(page.locator("#v-seq-moves .v-mv-lead").first).to_be_visible()
         api.expect(page.locator("#turn")).to_contain_text("AFTER")
         api.expect(page.locator("#turn-after .turn-after-lead")).to_be_visible()
         api.expect(page.locator("#tag-badge")).to_be_visible()
@@ -236,7 +226,8 @@ def test_phase_v_hub_and_play(visualize_base):
         # V.1 hides tag until Show tag is clicked, dropdown omits ply suffix, and plies climb 1,1,2,2,3,4,5,6,7.
         page.goto(base + play_path + "?pack=pv_1&set=1")
         api.expect(page.locator("#badge")).to_contain_text("1 ply")
-        api.expect(page.locator("#history-box")).to_be_hidden()
+        api.expect(page.locator("#v-seq-box")).to_be_visible()
+        api.expect(page.locator("#v-seq-moves .v-mv-lead").first).to_be_visible()
         api.expect(page.locator("#turn-after .turn-after-lead")).to_be_visible()
         api.expect(page.locator("#jump option").first).to_have_text("Puzzle 1")
         api.expect(page.locator("#tag-badge")).to_be_hidden()
@@ -253,7 +244,8 @@ def test_phase_v_hub_and_play(visualize_base):
         page.click("#v-menu-btn")
         page.select_option("#jump", "8")
         api.expect(page.locator("#badge")).to_contain_text("7 plies")
-        api.expect(page.locator("#history-box")).to_be_hidden()
+        api.expect(page.locator("#v-seq-box")).to_be_visible()
+        api.expect(page.locator("#v-seq-moves .v-mv-lead").first).to_be_visible()
         api.expect(page.locator("#turn")).to_contain_text("AFTER")
         api.expect(page.locator("#turn-after .turn-after-lead")).to_be_visible()
         page.click("#analysis-btn")

@@ -1,3 +1,4 @@
+import { postJson, lichessEditorUrl } from "./admin_utils.js";
 import { readSettings } from "./settings.js";
 import {
   buildStepFrames,
@@ -7,6 +8,7 @@ import {
 } from "./board_utils.js";
 
 const data = JSON.parse(document.getElementById("admin-phase1-data").textContent);
+const apiBase = `/api/admin/phase1/${encodeURIComponent(data.track)}`;
 const settings = readSettings();
 const listEl = document.getElementById("concept-editor-list");
 const countEl = document.getElementById("concept-count");
@@ -167,7 +169,7 @@ function createConceptCard(concept) {
 
   function rebuildPreview() {
     const fen = fenEl.value.trim();
-    if (lichessEl) lichessEl.href = `https://lichess.org/editor/${fen.replace(/ /g, "_")}`;
+    if (lichessEl) lichessEl.href = lichessEditorUrl(fen);
     board.setOrientation(orientEl.value, false);
     try {
       frames = buildStepFrames(fen, movesEl.value);
@@ -223,25 +225,19 @@ function createConceptCard(concept) {
   card.querySelector(".js-save").addEventListener("click", async () => {
     fbEl.textContent = "Saving…";
     try {
-      const res = await fetch(`/api/admin/phase1/${encodeURIComponent(data.track)}/concept`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: conceptId,
-          title: titleEl.value,
-          status: statusEl.value,
-          summary: summaryEl.value,
-          bullets: bulletsEl.value.split("\n"),
-          fen: fenEl.value,
-          moves: movesEl.value,
-          orientation: orientEl.value,
-          caption: captionEl.value,
-          arrows: parseArrows(arrowsEl.value),
-          markers: parseMarkers(markersEl.value),
-        }),
-      });
-      const out = await res.json();
-      if (!res.ok) throw new Error(out.detail || "Save failed");
+      const out = await postJson(`${apiBase}/concept`, {
+        id: conceptId,
+        title: titleEl.value,
+        status: statusEl.value,
+        summary: summaryEl.value,
+        bullets: bulletsEl.value.split("\n"),
+        fen: fenEl.value,
+        moves: movesEl.value,
+        orientation: orientEl.value,
+        caption: captionEl.value,
+        arrows: parseArrows(arrowsEl.value),
+        markers: parseMarkers(markersEl.value),
+      }, "Save failed");
       conceptId = out.concept.id;
       fenEl.value = out.concept.fen;
       movesEl.value = (out.concept.moves || []).join(" ");
@@ -257,13 +253,10 @@ function createConceptCard(concept) {
   card.querySelector(".js-delete").addEventListener("click", async () => {
     if (!confirm("Delete this concept diagram?")) return;
     if (conceptId) {
-      const res = await fetch(`/api/admin/phase1/${encodeURIComponent(data.track)}/concept/delete`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: conceptId }),
-      });
-      if (!res.ok) {
-        window.toast("Delete failed", true);
+      try {
+        await postJson(`${apiBase}/concept/delete`, { id: conceptId }, "Delete failed");
+      } catch (err) {
+        window.toast(err.message, true);
         return;
       }
     }
@@ -300,16 +293,15 @@ document.getElementById("add-concept-btn")?.addEventListener("click", () => {
 
 document.getElementById("theory-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const res = await fetch(`/api/admin/phase1/${encodeURIComponent(data.track)}/theory`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  try {
+    await postJson(`${apiBase}/theory`, {
       title: document.getElementById("th-title").value,
       tagline: document.getElementById("th-tagline").value,
       basic_theory: document.getElementById("th-basic").value,
       checklist: document.getElementById("th-checklist").value.split("\n"),
-    }),
-  });
-  if (res.ok) window.toast("Theory saved");
-  else window.toast("Could not save theory", true);
+    }, "Could not save theory");
+    window.toast("Theory saved");
+  } catch (err) {
+    window.toast(err.message, true);
+  }
 });
